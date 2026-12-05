@@ -149,8 +149,8 @@ fun MusicScreen(deviceId: String, onBack: () -> Unit) {
                     tracks = r.data
                     tip = if (r.data.isEmpty()) "没找到，换个关键词试试" else "命中 ${r.data.size} 首 · 点歌播放"
                 }
-                is OpResult.Err -> { tracks = emptyList(); tip = "搜索失败：${r.reason}" }
-                is OpResult.Unknown -> { tracks = emptyList(); tip = "无法判定：${r.reason}" }
+                is OpResult.Err -> { tracks = emptyList(); tip = "搜索失败：${r.reason} · 点放大镜重试" }
+                is OpResult.Unknown -> { tracks = emptyList(); tip = "无法判定：${r.reason} · 稍后重试或换个关键词" }
             }
         }
     }

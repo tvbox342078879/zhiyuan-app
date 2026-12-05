@@ -32,6 +32,7 @@ music_shim.py — 取链内核：多源 fallback（搜歌 -> 逐源取链 -> 可
 """
 import sys
 import json
+import html as _html
 import time as _time
 import urllib.request
 import urllib.parse
@@ -85,8 +86,20 @@ def _post(action, params):
 
 
 def clean(x):
-    """TSV 字段清洗：去除 | 与换行，避免破坏行协议。"""
-    return str(x if x is not None else "").replace("|", " ").replace("\n", " ").replace("\r", " ")
+    """TSV 字段清洗（三层）：①协议保护——去 | 与换行，避免破坏行协议；
+    ②脏数据清洗（借鉴采集套件 clean 链）——HTML 标签剥离、常见实体解码、
+    全角/不间断空格归一、多空格折叠；③首尾 trim。"""
+    s = str(x if x is not None else "")
+    s = s.replace("|", " ").replace("\n", " ").replace("\r", " ")
+    s = _html.unescape(s) if ("&" in s and ";" in s) else s
+    for t in ("<br", "<p>", "</p>", "<b>", "</b>"):
+        s = s.replace(t, " ").replace(t.upper(), " ")
+    while ("<" in s and ">" in s and s.find("<") < s.find(">")):
+        s = s[:s.find("<")] + " " + s[s.find(">") + 1:]
+    s = s.replace("\u00a0", " ").replace("\u3000", " ")
+    while ("  " in s):
+        s = s.replace("  ", " ")
+    return s.strip()
 
 
 # ---------------------------------------------------------------------------
@@ -574,39 +587,89 @@ def _gray_url(songid, t="", sign=""):
 # ---------------------------------------------------------------------------
 # 多源聚合入口
 # ---------------------------------------------------------------------------
+_SEARCH_BUDGET_S = 6.0   # 多源聚合总时限：超时用已完成部分返回，不让慢源拖死整体（借鉴采集套件 classTimeoutMs）
+
+
+def _search_one(src, kw, page):
+    """单源分发：失败抛异常由调用方隔离。"""
+    if src == "migu":
+        return _migu_search(kw, page)
+    if src == "kugou":
+        return _kugou_search(kw, page)
+    if src == "qq":
+        return _qq_search(kw, page)
+    if src == "kuwo":
+        return _kuwo_search(kw, page)
+    if src == "5sing":
+        return _fivesing_search(kw, page)
+    if src == "netease":
+        return _netease_search(kw, page)
+    if src == "gray":
+        return _gray_search(kw, page)
+    return []
+
+
 def search_all(kw, page=1, sources=("migu", "kugou", "qq", "kuwo", "netease", "gray", "5sing")):
     """
     多源聚合搜索。输出 TSV（向后兼容 search，但多一列 platform，且尾部带取链所需 extra）：
       ok|<总数>
       row|platform|name|artist|songid|pic|copyrightId|resourceType|album_id
-    失败源静默跳过（三态：跳过 != 无结果，不伪造）；全失败返回 UNKNOWN|...。
+    健壮性（借鉴采集套件）：
+      - 并发拉取 + 总时限 _SEARCH_BUDGET_S：超时源标记跳过，用已完成部分返回，不整体白屏；
+      - 轮转合并：各源结果 A→B→C→A→B→C 交错排列，每源均匀露脸，大源不刷屏；
+      - 单源失败隔离（catch 记 errors，不拖垮整体）；失败源静默跳过≠伪造无结果（三态）；
+      - 全失败返回 UNKNOWN|...（带各源失败原因，说人话）。
     """
     if not kw or not kw.strip():
         return "ERR|关键词为空"
     kw = kw.strip()
-    collected = []
+    groups = {}                                              # src -> items（保持源顺序）
     errors = []
-    for src in sources:
+    try:
+        from concurrent.futures import ThreadPoolExecutor, as_completed
+        pool = ThreadPoolExecutor(max_workers=min(len(sources), 7))
         try:
-            if src == "migu":
-                items = _migu_search(kw, page)
-            elif src == "kugou":
-                items = _kugou_search(kw, page)
-            elif src == "qq":
-                items = _qq_search(kw, page)
-            elif src == "kuwo":
-                items = _kuwo_search(kw, page)
-            elif src == "5sing":
-                items = _fivesing_search(kw, page)
-            elif src == "netease":
-                items = _netease_search(kw, page)
-            elif src == "gray":
-                items = _gray_search(kw, page)
-            else:
-                continue
-            collected.extend(items)
-        except Exception as e:                               # noqa: BLE001
-            errors.append("%s:%s" % (src, str(e)[:40]))
+            futs = {pool.submit(_search_one, s, kw, page): s for s in sources}
+            try:
+                for fut in as_completed(futs, timeout=_SEARCH_BUDGET_S):
+                    s = futs[fut]
+                    try:
+                        groups[s] = fut.result() or []
+                    except Exception as e:                   # noqa: BLE001
+                        errors.append("%s:%s" % (s, str(e)[:40]))
+            except Exception:                                # noqa: BLE001 — 总时限到，收已完成部分
+                pass
+            for fut, s in futs.items():
+                if s in groups:
+                    continue
+                if fut.done():
+                    try:
+                        groups[s] = fut.result() or []
+                    except Exception as e:                   # noqa: BLE001
+                        errors.append("%s:%s" % (s, str(e)[:40]))
+                else:
+                    errors.append("%s:超时跳过" % s)
+        finally:
+            pool.shutdown(wait=False)
+    except Exception:                                        # noqa: BLE001 — 并发设施不可用，降级回串行
+        for s in sources:
+            try:
+                groups[s] = _search_one(s, kw, page) or []
+            except Exception as e:                           # noqa: BLE001
+                errors.append("%s:%s" % (s, str(e)[:40]))
+    # 轮转合并：各源均匀露脸
+    collected = []
+    idx = 0
+    while True:
+        pushed = False
+        for s in sources:
+            g = groups.get(s) or []
+            if idx < len(g):
+                collected.append(g[idx])
+                pushed = True
+        if not pushed:
+            break
+        idx += 1
     if not collected:
         if errors:
             return "UNKNOWN|全部搜索源失败: %s" % "; ".join(errors)

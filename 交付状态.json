@@ -1,11 +1,11 @@
 {
-  "ver": "0.2.24",
-  "code": 17,
-  "apk_path": "/workspace/交付/i安-v0.2.24-SOP旧线对账补漏版-debug.apk",
-  "md5": "fe57ba4a19ddf7c8472b66c8a6d0fae7",
-  "size": 75274184,
+  "ver": "0.2.25",
+  "code": 18,
+  "apk_path": "/workspace/交付/i安-v0.2.25-借鉴采集套件优化版-debug.apk",
+  "md5": "75fff3c01e9e55604e24c0fb8903d1da",
+  "size": 75274188,
   "ship_state": "COMPLETE",
   "可交付": true,
   "note": "机检通过，机器凭据 COMPLETE，可交付已验证",
-  "updated_at": 1796484044
+  "updated_at": 1796486290
 }

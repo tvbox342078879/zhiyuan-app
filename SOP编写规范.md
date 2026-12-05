@@ -48,6 +48,25 @@
 5. **同步脚本**：在 `scripts/apply_sop.py` 的 `SOP_PATCHES` 加同 id 条目（`ops` 逐字与修复后代码一致、`marker` 用现存锚点保证幂等）；补丁型（有未修复→已修复 swap）或验证型（`NOOP` + checks 证伪）二选一，不往源码插伪哨兵。
 6. **验证**：`python3 scripts/apply_sop.py verify <id>` 绿 → `gradle assembleDebug --offline` rc=0 → 解包 APK 验新条目进 dex → 更新 `PROGRESS.md`（P0 编号 + 结论 + 交付路径）。
 
+## 三·补、十字段省略后果表（漏填会炸在哪，照表自查）
+
+> 口径借自采集套件攻略（必填/默认/省略后果三列范式）；「机检红」= apply_sop/claim_gate 会拦，「静默坏」= 不报错但功能看不见/坏了，比机检红更危险。
+
+| 字段 | 必填 | 省略后果 |
+|---|---|---|
+| id | 是 | sync-kotlin 双向差集非 0，脚本对不上条目，机检红 |
+| platform | 是 | 列表卡片/详情页/导出 Markdown 全显示空板块，静默坏 |
+| domain | 是 | 五态 tab 筛不到该条，条目「消失」 |
+| title | 是 | 卡片无标题，详情页导航无锚点 |
+| symptom | 是 | 详情页开头空白；verify 不拦（内容类机检查不到） |
+| cause | 是 | 「根因」段空白，条目失去留痕价值 |
+| steps | 是 | 「一键复现」按钮组为空；SopStep 的 expect 可省 |
+| checks | 是 | verify 型条目没有断言=裸条目，verify 直接红 |
+| evidence | 是 | 违反 B-18（无出处），按规范标「⚠️ 无出处（推测）」；完全不写=条目不可信 |
+| fixedIn | 是 | 用户无法判断「装哪版才有这条修复」，误装旧包 |
+| CLOUD_STATE_OF 登记 | 云盘条目必填 | **漏登记 = 该条在任何 tab 都看不到**（第 4 步硬性 check），静默坏 |
+| SOP_PATCHES 同步 | 是 | 页面与脚本脱节（第四节两处同步纪律），机检红 |
+
 ## 四、两处同步纪律（P0.25 遗留，仍生效）
 
 - `TreasureScreen.kt` 的 steps/checks 与 `apply_sop.py` 的 `SOP_PATCHES` **一一对应，改一处必须同步两处**，否则页面与脚本脱节。

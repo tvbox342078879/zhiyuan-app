@@ -1,0 +1,56 @@
+{
+  "version": "v0.2.25",
+  "desc": "借鉴采集接口套件 2.0.0（用户拍板 A+B+C）：A 文档范式（SOP规范省略后果表 + pkg.sh 排错清单）；B 音乐搜索健壮性（search_all 并发+总时限+轮转+clean 三层清洗）；C 报错建议化（MusicScreen 附操作建议）",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.25/code18（末位 +0.01 步进）",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.25"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=18"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.25 | 18 |"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "B-1 并发+总时限：search_all 超时源跳过不拖死整体",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "_SEARCH_BUDGET_S = 6.0"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "as_completed(futs, timeout=_SEARCH_BUDGET_S)"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "超时跳过"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "B-2 轮转合并：各源均匀露脸大源不刷屏",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "轮转合并：各源均匀露脸"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "pushed"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "B-3 clean 三层清洗（协议保护/脏数据/trim）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "html as _html"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "\\u00a0"}
+      ]
+    },
+    {
+      "id": "C5",
+      "desc": "A 文档范式：SOP规范省略后果表 + pkg.sh 排错清单",
+      "checks": [
+        {"type": "contains", "file": "SOP编写规范.md", "needle": "十字段省略后果表"},
+        {"type": "contains", "file": "pkg.sh", "needle": "排错清单"}
+      ]
+    },
+    {
+      "id": "C6",
+      "desc": "C 报错建议化：搜索失败附操作建议",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "点放大镜重试"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "换个关键词"}
+      ]
+    }
+  ]
+}

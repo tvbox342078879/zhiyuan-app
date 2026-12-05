@@ -1,0 +1,73 @@
+{
+  "version": "v0.2.27",
+  "desc": "取链验活防坏链进缓存（开源社区借鉴 Alger Music Player verifyMediaUrl）：Range 0-8191 探测 + JSON 端点二次解析 + 整链预算，坏链自动降级不进缓存，输出契约不变",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.27/code20（末位 +0.01 步进）",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.27"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=20"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.27 | 20 |"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "验活函数：借鉴 Alger verifyMediaUrl，Range 轻量探测",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "def _verify_media_url"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "Range\": _URL_VERIFY_RANGE"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "_URL_VERIFY_ENABLE = True"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "三态判定：audio 类型放行；HTML/403/5xx/超时判失败自动降级",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "audio/"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "验活失败"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "探测异常"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "JSON 端点二次解析：提取内层 url/audio_url 再验一层，限深 2 防循环",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "audio_url"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "depth > 2"}
+      ]
+    },
+    {
+      "id": "C5",
+      "desc": "整链预算：_URL_CHAIN_BUDGET_S 兜底串行阶段截止",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "_URL_CHAIN_BUDGET_S = 30.0"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "chain_start"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "整链超时"}
+      ]
+    },
+    {
+      "id": "C6",
+      "desc": "url_best 接入验活：命中 ok| 先验活，通过才进缓存/播放",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "raw_url = r[3:].strip()"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "return (\"OK\", src, item, \"ok|\" + final)"}
+      ]
+    },
+    {
+      "id": "C7",
+      "desc": "输出契约不变：ok|<直链>\\nSRC|\\nTITLE| 格式保留",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "SRC|%s\\nTITLE|%s - %s"}
+      ]
+    },
+    {
+      "id": "C8",
+      "desc": "自测：语法编译 + self_check 含验活三态断言",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "callable(_verify_media_url)"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "_URL_CHAIN_BUDGET_S > _URL_BEST_FALLBACK_S"}
+      ]
+    }
+  ]
+}

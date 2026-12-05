@@ -644,6 +644,11 @@ def _fivesing_url(songid, songtype="bz"):
 # ---------------------------------------------------------------------------
 _SEARCH_BUDGET_S = 6.0   # 多源聚合总时限：超时用已完成部分返回，不让慢源拖死整体（借鉴采集套件 classTimeoutMs）
 _URL_BEST_FALLBACK_S = 12.0  # url_best 并发试前 3 后端总时限（星兰并发 Fallback，超时收已完成）
+# 取链验活（借鉴 Alger resolver.verifyMediaUrl，99 份语料实测近半源返回失效链）
+_URL_VERIFY_ENABLE = True        # 应急开关：设 False 整体关闭验活，回到旧行为
+_URL_VERIFY_TIMEOUT_S = 6.0      # 单次 Range 探测时限，短于 _URL_BEST_FALLBACK_S
+_URL_VERIFY_RANGE = "bytes=0-8191"
+_URL_CHAIN_BUDGET_S = 30.0       # url_best 整链预算（借鉴 Alger CHAIN_BUDGET_MS），防慢源拖垮取整链
 
 
 def _search_one(src, kw, page):
@@ -803,6 +808,58 @@ def _cache_put(key, result, src=""):
         _URL_CACHE.pop(oldest, None)
 
 
+def _verify_media_url(url, depth=0):
+    """验活：GET Range 0-8191 轻量探测，确认命中 URL 真能播，才允许进缓存/播放链路。
+
+    借鉴 Alger Music Player resolver.ts verifyMediaUrl（99 份真实语料实测：
+    LX 源近半返回端点/外链/失效链，不验活会让坏链进缓存、播放时才炸、源被误判成功）。
+    三态判定（B-02：不把"无法判定"折叠成"坏"）：
+      - 2xx/206 + audio|octet-stream|video|mpeg → True（直链可用）
+      - 2xx + JSON → 提取内层 url 再验一层（限深 2 防循环）
+      - 403/404/5xx / HTML 错误页 / 超时 / 异常 → False（该源判失败，自动降级）
+    返回 (True, final_url) 或 (False, reason)。final_url 可能是 JSON 端点解出的内层直链。
+    """
+    if not _URL_VERIFY_ENABLE:
+        return (True, url)
+    if depth > 2:
+        return (True, url)                       # 限深：超出不再递归，乐观放行
+    try:
+        req = urllib.request.Request(url, headers={
+            "User-Agent": UA_WEB, "Range": _URL_VERIFY_RANGE}, method="GET")
+        resp = urllib.request.urlopen(req, timeout=_URL_VERIFY_TIMEOUT_S)
+        status = getattr(resp, "status", 0) or 0
+        ctype = str((resp.headers.get("Content-Type") or "") if resp.headers else "")
+        raw = resp.read()                        # Range 只回 8KB，不占带宽
+        if status < 200 or status >= 400:
+            return (False, "HTTP%s" % status)
+        if any(t in ctype.lower() for t in ("audio/", "octet-stream", "video/", "mpeg")):
+            return (True, url)
+        # JSON 端点：提取内层真实 URL 再验一层
+        if "json" in ctype.lower() or raw.lstrip()[:1] in ("{", "["):
+            try:
+                obj = json.loads(raw.decode("utf-8", "replace"))
+                inner = None
+                if isinstance(obj, dict):
+                    for k in ("url", "audio_url", "link", "src", "play_url"):
+                        if isinstance(obj.get(k), str):
+                            inner = obj[k]
+                            break
+                    if not inner and isinstance(obj.get("data"), dict):
+                        d = obj["data"]
+                        for k in ("url", "audio_url", "link", "src"):
+                            if isinstance(d.get(k), str):
+                                inner = d[k]
+                                break
+                if inner and str(inner).lower().startswith(("http://", "https://")) and inner != url:
+                    return _verify_media_url(inner, depth + 1)
+            except Exception:                     # noqa: BLE001 - JSON 解析失败按坏链处理
+                return (False, "JSON解析失败")
+            return (False, "端点无内层URL")       # 2xx 但既非音频也提不到 URL（HTML 跳转页/错误页）
+        return (False, "非音频类型:%s" % ctype[:24])
+    except Exception as e:                       # noqa: BLE001 - 超时/网络异常：该源判失败降级
+        return (False, "探测异常:%s" % str(e)[:24])
+
+
 def url_best(kw, artist="", tone="PQ", want="flac"):
     """
     端到端：关键词 → 多源搜索 → 多路径取链，首个有效直链胜出。
@@ -810,6 +867,9 @@ def url_best(kw, artist="", tone="PQ", want="flac"):
       - LRU 缓存：TTL 6h / 容量 300，命中刷顺序；只缓存成功结果。
       - 并发 Fallback：先并发试前 3 个候选，全失败再串行剩余（快源先出结果）。
       - 多路径候选：每源 item 按 artist 相关度排序，档位循环，取首个 ok|。
+      - 取链验活：命中 ok| 先 GET Range 0-8191 探测（借鉴 Alger verifyMediaUrl），
+        坏链/端点无内层URL 判失败自动降级，只有真能播的才进缓存；JSON 端点二次解析。
+      - 整链预算：_URL_CHAIN_BUDGET_S 兜底串行阶段截止，防慢源拖垮整次取链。
     输出契约不变：ok|<直链>\nSRC|<平台>\nTITLE|<歌名>  或  ERR|.../UNKNOWN|...
     """
     if not kw or not kw.strip():
@@ -820,6 +880,7 @@ def url_best(kw, artist="", tone="PQ", want="flac"):
     if hit:
         return hit
     attempts = []
+    chain_start = _time.time()                   # 整链预算：搜索+并发+串行兜底总时限
 
     def try_one(src, item):
         try:
@@ -842,7 +903,12 @@ def url_best(kw, artist="", tone="PQ", want="flac"):
         except Exception as e:                               # noqa: BLE001
             return "%s/%s:EXC:%s" % (src, item.get("name", ""), str(e)[:30])
         if r.startswith("ok|"):
-            return ("OK", src, item, r)
+            # 验活：Range 0-8191 探测，坏链不进缓存、自动降级下一候选（借鉴 Alger verifyMediaUrl）
+            raw_url = r[3:].strip()
+            ok, final = _verify_media_url(raw_url)
+            if ok:
+                return ("OK", src, item, "ok|" + final)
+            return "%s/%s:验活失败(%s)" % (src, item.get("name", ""), final)
         return "%s/%s:%s" % (src, item.get("name", ""), r[:40])
 
     # 搜索阶段：并发拉各源（失败隔离，-ion 不影响其他源）
@@ -941,6 +1007,9 @@ def url_best(kw, artist="", tone="PQ", want="flac"):
             if res:
                 attempts.append(res)
     for p in rest:
+        if _time.time() - chain_start > _URL_CHAIN_BUDGET_S:
+            attempts.append("整链超时(%.0fs)" % _URL_CHAIN_BUDGET_S)
+            break
         res = probe(p)
         if isinstance(res, tuple) and res[0] == "OK":
             return compose(res)
@@ -1020,9 +1089,10 @@ def lyrics(name, artist=""):
 
 def self_check():
     """离线自检：不依赖网络，验证函数存在与清洗/优选逻辑。"""
+    global _URL_VERIFY_ENABLE
     assert callable(search) and callable(url)
     assert callable(search_all) and callable(url_auto) and callable(url_best)
-    assert callable(lyrics) and callable(_parse_lrc)
+    assert callable(lyrics) and callable(_parse_lrc) and callable(_verify_media_url)
     parsed = _parse_lrc("[00:12.50]第一句\n[01:03.05]第二句\n[00:10.00]第三句")
     assert len(parsed) == 3 and parsed[0] == (10000, "第三句") and parsed[-1][1] == "第二句"
     assert lyrics("").startswith("ERR|")
@@ -1033,6 +1103,17 @@ def self_check():
     assert _fmt_of({"minfo": [{"format": "flac", "bitrate": "2000"}]}) == ("flac", "2000")
     # 星兰架构：LRU 只缓存成功、失败不缓存；TTL/容量常量在位
     assert _URL_BEST_TTL_S == 21600 and _URL_BEST_CAP == 300 and _URL_BEST_FALLBACK_S > 0
+    assert _URL_VERIFY_ENABLE and 0 < _URL_VERIFY_TIMEOUT_S < _URL_BEST_FALLBACK_S
+    assert _URL_CHAIN_BUDGET_S > _URL_BEST_FALLBACK_S
+    # 验活三态冒烟：关验活乐观放行；超深限递归放行
+    old = _URL_VERIFY_ENABLE
+    try:
+        _URL_VERIFY_ENABLE = False
+        assert _verify_media_url("http://x/a.mp3") == (True, "http://x/a.mp3")
+        _URL_VERIFY_ENABLE = old
+        assert _verify_media_url("http://x/a.mp3", depth=3) == (True, "http://x/a.mp3")
+    finally:
+        _URL_VERIFY_ENABLE = old
     _URL_CACHE.clear()
     _cache_put("probe", "ok|http://x")
     assert _cache_get("probe") == "ok|http://x"

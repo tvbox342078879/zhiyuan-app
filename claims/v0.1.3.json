@@ -1,0 +1,73 @@
+{
+  "version": "v0.1.3",
+  "desc": "更新策略化：网盘转存点 + 作者开关写云端 + 强制更新锁页 + 自动下载作者豁免",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动：version.properties / RELEASES.md / build.gradle.kts 一致",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.1.3"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=4"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.1.3 | 4 |"},
+        {"type": "contains", "file": "app/build.gradle.kts", "needle": "version.properties"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "清单扩展三策略字段 + 三网盘转存链接",
+      "checks": [
+        {"type": "contains", "file": "release/update.json", "needle": "\"updateEnabled\": true"},
+        {"type": "contains", "file": "release/update.json", "needle": "\"autoDownload\": false"},
+        {"type": "contains", "file": "release/update.json", "needle": "\"panLinks\""},
+        {"type": "contains", "file": "release/update.json", "needle": "pan.baidu.com/s/19cK4FuLKBaKQm6muhx_kcg"},
+        {"type": "contains", "file": "release/update.json", "needle": "pan.quark.cn/s/d8b74f362e34"},
+        {"type": "contains", "file": "release/update.json", "needle": "drive.uc.cn/s/3c7f3dc93ee34"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "云函数 setpolicy：账号+hash 自证作者 + 写回 update.json",
+      "checks": [
+        {"type": "contains", "file": "signer_fn/index.py", "needle": "action == \"setpolicy\""},
+        {"type": "contains", "file": "signer_fn/index.py", "needle": "def _set_policy(p):"},
+        {"type": "contains", "file": "signer_fn/index.py", "needle": "require_author(_author_ledger(), p.get(\"account\", \"\"), p.get(\"hash\", \"\"))"},
+        {"type": "contains", "file": "signer_fn/index.py", "needle": "GithubLedger(repo=_repo)"},
+        {"type": "contains", "file": "signer_fn/index.py", "needle": "for k in (\"force\", \"autoDownload\", \"updateEnabled\"):"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "端侧 Info 解析策略 + setPolicy 写云端",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/UpdateClient.kt", "needle": "val panLinks: List<PanLink>"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/UpdateClient.kt", "needle": "val updateEnabled: Boolean"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/UpdateClient.kt", "needle": "fun setPolicy(ctx: Context"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/UpdateClient.kt", "needle": "action=setpolicy"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/UpdateClient.kt", "needle": "AccountStore.hash(ctx)"}
+      ]
+    },
+    {
+      "id": "C5",
+      "desc": "UI 三分支：网盘转存 + 作者控制台 + 强制锁页 + 自动下载作者豁免",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/UpdatePanel.kt", "needle": "网盘转存下载 · 支持作者"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/UpdatePanel.kt", "needle": "作者控制台"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/UpdatePanel.kt", "needle": "发现新版本，必须更新"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/UpdatePanel.kt", "needle": "val showAuto = isAuthor || (i.autoDownload && !i.force)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/UpdatePanel.kt", "needle": "PolicySwitch(\"强制更新开关\""}
+      ]
+    },
+    {
+      "id": "C6",
+      "desc": "强制锁：普通用户吞系统返回 + 底座 ◀ + 顶部返回钮；作者豁免",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/UpdatePanel.kt", "needle": "val locked = phase == 2 && info?.force == true && !isAuthor"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/UpdatePanel.kt", "needle": "AppNav.updateLocked = locked"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/UpdatePanel.kt", "needle": "BackHandler(enabled = locked)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/NavPad.kt", "needle": "if (updateLocked) return"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "if (!AppNav.updateLocked) {"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "if (rightsOpen == \"检查更新\") UpdatePanel(role)"}
+      ]
+    }
+  ]
+}

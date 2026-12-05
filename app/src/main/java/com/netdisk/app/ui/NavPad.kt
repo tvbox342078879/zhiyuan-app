@@ -53,6 +53,12 @@ object AppNav {
     var retryIdentity: (() -> Unit)? = null
     var whoamiErr: String = ""
     var whoamiBusy: Boolean = false
+    // v0.1.3 强制更新锁：普通用户强制态时吞掉系统返回与底座 ◀（作者豁免不受锁）。
+    // Compose State：改动触发顶部返回钮重组隐藏。
+    private val _updateLocked = mutableStateOf(false)
+    var updateLocked: Boolean
+        get() = _updateLocked.value
+        set(v) { _updateLocked.value = v }
 
     /**
      * P0.62 全局二级页返回栈：权益详情/工坊净化/宝藏层级等进入时注册 back，退出时注销。
@@ -63,10 +69,12 @@ object AppNav {
     val canBack: Boolean get() = stack.isNotEmpty()
     fun push(back: () -> Unit) { stack.add(back) }
     fun pop() {
+        if (updateLocked) return   // 强制更新锁：吞掉返回，不弹栈不回退 tab
         if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex).invoke()
         else back?.invoke()   // 栈空回退 tab
     }
     fun popIfPresent(): Boolean {
+        if (updateLocked) return true   // 已消费（底座 ◀ 不再回退 tab）
         if (stack.isEmpty()) return false
         stack.removeAt(stack.lastIndex).invoke(); return true
     }

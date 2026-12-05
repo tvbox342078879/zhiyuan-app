@@ -1,12 +1,31 @@
 {
-  "versionName": "0.1.2",
-  "versionCode": 3,
-  "apkUrl": "https://b32f-static-odd-junglefowl-d5gy72abpfc22682f-1540733190.cos.ap-shanghai.myqcloud.com/update/zhiyuan-v0.1.2.bin",
-  "apkFallback": "https://ghfast.top/https://github.com/tvbox342078879/zhiyuan-app/releases/download/v0.1.2/zhiyuan-v0.1.2.apk",
-  "md5": "3e5e7a78d2b126fddb2b374e9e076886",
-  "size": 73983588,
-  "notes": "v0.1.2 自动更新下载根治：进度按字节+速度实时显示（400ms 节流，不再取整卡 0%）；断点续传 Range 206，中断可续；COS 主链已开通（实测公有读 200），ghfast.top 加速镜像兜底，GitHub 原生三级兜底；读超时 60s。",
+  "versionName": "0.1.3",
+  "versionCode": 4,
+  "apkUrl": "https://b32f-static-odd-junglefowl-d5gy72abpfc22682f-1540733190.cos.ap-shanghai.myqcloud.com/update/zhiyuan-v0.1.3.bin",
+  "apkFallback": "https://ghfast.top/https://github.com/tvbox342078879/zhiyuan-app/releases/download/v0.1.3/zhiyuan-v0.1.3.apk",
+  "md5": "e669ee570661044dacd58699748cdf0a",
+  "size": 73999972,
+  "notes": "v0.1.3 更新策略化：检查更新内置作者三网盘转存链接（百度/夸克/UC）；作者控制台开关写云端；自动下载平时隐藏、作者豁免；强制更新锁页普通用户不可跳过。",
   "force": false,
+  "updateEnabled": true,
+  "autoDownload": false,
+  "panLinks": [
+    {
+      "name": "百度网盘",
+      "url": "https://pan.baidu.com/s/19cK4FuLKBaKQm6muhx_kcg",
+      "code": "love"
+    },
+    {
+      "name": "夸克网盘",
+      "url": "https://pan.quark.cn/s/d8b74f362e34",
+      "code": "yGJf"
+    },
+    {
+      "name": "UC 网盘",
+      "url": "https://drive.uc.cn/s/3c7f3dc93ee34",
+      "code": "tAcK"
+    }
+  ],
   "channel": "cos-primary",
-  "note": "主账号已给 usr sig-agent 挂 COS 写策略，static 桶实测 PUT ACL OK。COS 默认域名禁止分发 .apk 后缀（DownloadForbidden），故对象存为 .bin，App 端到本地另存为 .apk 不影响安装。apkUrl=COS .bin 主链（实测匿名 206，3.3MB/s）；apkFallback=ghfast.top 镜像。md5/size 不变，同一份 APK，断点续传跨源字节对齐。"
+  "note": "策略开关真源：force/autoDownload/updateEnabled 由作者在 App 内切换，经 action=setpolicy（账号+hash 自证 role=AUTHOR）写回本文件；panLinks 为作者网盘转存入口（公开分享链接，非凭证）。强制态下普通用户只走网盘转存，不给自动下载，保转存收益；作者号对自动下载豁免。COS 默认域名禁发 .apk，对象存为 .bin，端侧另存 .apk 不影响安装。"
 }

@@ -1,11 +1,11 @@
 {
-  "ver": "0.1.2",
-  "code": 3,
-  "apk_path": "/workspace/交付/知源-v0.1.2-更新加速版-debug.apk",
-  "md5": "3e5e7a78d2b126fddb2b374e9e076886",
-  "size": 73983588,
+  "ver": "0.1.3",
+  "code": 4,
+  "apk_path": "/workspace/交付/知源-v0.1.3-网盘转存策略版-debug.apk",
+  "md5": "e669ee570661044dacd58699748cdf0a",
+  "size": 73999972,
   "ship_state": "COMPLETE",
   "可交付": true,
   "note": "机检通过，机器凭据 COMPLETE，可交付已验证",
-  "updated_at": 1796453092
+  "updated_at": 1796457106
 }

@@ -3,6 +3,7 @@ package com.netdisk.app.control
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.FileProvider
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
@@ -25,6 +26,8 @@ object UpdateClient {
     // 慢链分级：连接 15s 快速失败；读 60s 容忍 15KB/s 原生链单次 64KB 块（~4s）与抖动。
     private const val READ_MS = 60_000
 
+    data class PanLink(val name: String, val url: String, val code: String)
+
     data class Info(
         val versionName: String,
         val versionCode: Int,
@@ -33,11 +36,45 @@ object UpdateClient {
         val md5: String,
         val size: Long,
         val notes: String,
-        val force: Boolean
+        val force: Boolean,
+        val updateEnabled: Boolean,
+        val autoDownload: Boolean,
+        val panLinks: List<PanLink>
     ) {
         /** md5 未回填时如实标注，不假装校验通过 */
         val canVerifyMd5: Boolean get() = md5.trim().matches(Regex("^[0-9a-fA-F]{32}$"))
     }
+
+    /** 作者切策略开关：force / autoDownload / updateEnabled 写回云端 update.json（作者 hash 自证）。 */
+    sealed class PolicyResult {
+        data class Ok(val info: Info) : PolicyResult()
+        data class Err(val msg: String) : PolicyResult()
+    }
+
+    private fun parseLinks(arr: JSONArray?): List<PanLink> {
+        if (arr == null) return emptyList()
+        return (0 until arr.length()).mapNotNull { i ->
+            val o = arr.optJSONObject(i) ?: return@mapNotNull null
+            val name = o.optString("name", "")
+            val url = o.optString("url", "")
+            if (name.isBlank() || !url.startsWith("https://")) null
+            else PanLink(name, url, o.optString("code", ""))
+        }
+    }
+
+    private fun infoOf(d: JSONObject): Info = Info(
+        versionName = d.optString("versionName", ""),
+        versionCode = d.optInt("versionCode", -1),
+        apkUrl = d.optString("apkUrl", ""),
+        apkFallback = d.optString("apkFallback", ""),
+        md5 = d.optString("md5", ""),
+        size = d.optLong("size", 0L),
+        notes = d.optString("notes", ""),
+        force = d.optBoolean("force", false),
+        updateEnabled = d.optBoolean("updateEnabled", true),
+        autoDownload = d.optBoolean("autoDownload", false),
+        panLinks = parseLinks(d.optJSONArray("panLinks"))
+    )
 
     sealed class Result {
         data class Ok(val info: Info) : Result()
@@ -66,17 +103,38 @@ object UpdateClient {
         val d = root.optJSONObject("data") ?: return@runCatching Result.Err("检查更新无法判定：云端返回缺少 data")
         val vc = d.optInt("versionCode", -1)
         if (vc <= 0) return@runCatching Result.Err("检查更新无法判定：版本号无效")
-        Result.Ok(Info(
-            versionName = d.optString("versionName", ""),
-            versionCode = vc,
-            apkUrl = d.optString("apkUrl", ""),
-            apkFallback = d.optString("apkFallback", ""),
-            md5 = d.optString("md5", ""),
-            size = d.optLong("size", 0L),
-            notes = d.optString("notes", ""),
-            force = d.optBoolean("force", false)
-        ))
+        Result.Ok(infoOf(d))
     }.getOrElse { Result.Err("检查更新无法判定：${it.message ?: "网络异常"}") }
+
+    /** 作者改策略：action=setpolicy，POST body 传 account/hash + 三项开关，服务端 require_author 校验。 */
+    fun setPolicy(ctx: Context, force: Boolean, autoDownload: Boolean, updateEnabled: Boolean): PolicyResult =
+        runCatching {
+            val account = com.netdisk.app.control.AccountStore.account(ctx)
+            val hash = com.netdisk.app.control.AccountStore.hash(ctx)
+            if (account.isBlank() || hash.isBlank())
+                return@runCatching PolicyResult.Err("请先登录作者账号")
+            val body = JSONObject().apply {
+                put("account", account); put("hash", hash)
+                put("force", force); put("autoDownload", autoDownload); put("updateEnabled", updateEnabled)
+            }
+            val conn = URL("$ENDPOINT?action=setpolicy").openConnection() as HttpURLConnection
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            conn.connectTimeout = CONNECT_MS
+            conn.readTimeout = CONNECT_MS
+            conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val code = conn.responseCode
+            val text = (if (code in 200..299) conn.inputStream else (conn.errorStream ?: conn.inputStream))
+                .bufferedReader().use { it.readText() }
+            conn.disconnect()
+            if (code !in 200..299) return@runCatching PolicyResult.Err("策略写入失败：HTTP $code")
+            val root = JSONObject(text)
+            if (root.optInt("code", -1) != 200)
+                return@runCatching PolicyResult.Err(root.optString("msg", "策略写入失败"))
+            val d = root.optJSONObject("data") ?: return@runCatching PolicyResult.Err("云端返回缺少 data")
+            PolicyResult.Ok(infoOf(d))
+        }.getOrElse { PolicyResult.Err("策略写入无法判定：${it.message ?: "网络异常"}") }
 
     /**
      * IO 线程调用。主链失败切备链；断点续传（Range）；进度按字节+速度回调（400ms 节流，

@@ -80,6 +80,35 @@ def _list_audit():
     return out
 
 
+_UPDATE_FILE = "release/update.json"
+
+
+def _update_ledger():
+    """更新策略账本：写入 UPDATE_REPO（zhiyuan-app，与 action=version 同源），非账号账本仓。"""
+    from account_store import GithubLedger
+    _repo = os.environ.get("UPDATE_REPO", "tvbox342078879/zhiyuan-app")
+    return GithubLedger(repo=_repo)
+
+
+def _set_policy(p):
+    """作者改更新策略：账号+hash 自证 + 账本 role=AUTHOR（与签发同真源），写回 update.json 三项开关。"""
+    from account_store import require_author, AccountError
+    require_author(_author_ledger(), p.get("account", ""), p.get("hash", ""))
+    db = _update_ledger()
+    upd = db.get(_UPDATE_FILE)
+    if not isinstance(upd, dict):
+        raise RuntimeError("update_json_missing")
+    for k in ("force", "autoDownload", "updateEnabled"):
+        if k not in p:
+            continue
+        v = str(p.get(k, "")).strip().lower()
+        if v not in ("true", "false"):
+            raise AccountError(400, k + " 必须是 true/false")
+        upd[k] = (v == "true")
+    db.put(_UPDATE_FILE, upd)
+    return upd
+
+
 def _params(event):
     p = {}
     if isinstance(event, dict):
@@ -95,7 +124,7 @@ def _params(event):
         for k in ("token", "device", "role", "plan", "days", "caller", "action",
                   "op", "account", "pwd", "salt", "invite", "hash", "id", "kind",
                   "text", "link", "status", "devicehash", "fingerprint", "ts", "ids", "tier",
-                  "items"):
+                  "items", "force", "autoDownload", "updateEnabled"):
             if event.get(k) and k not in p:
                 p[k] = event[k]
     return p
@@ -283,6 +312,18 @@ def main_handler(event, context):
                 return _resp(503, "version_unreachable_http_%d" % ex.code)
             except Exception as ex:
                 return _resp(503, "version_unreachable:" + type(ex).__name__)
+
+        # ── 作者改更新策略（账号+hash 自证，role=AUTHOR，写 git 清单）──
+        # force/autoDownload/updateEnabled 三项开关；返回更新后的完整清单供端侧刷新。
+        if action == "setpolicy":
+            try:
+                from account_store import AccountError
+                upd = _set_policy(p)
+                return _resp(200, "ok", upd)
+            except AccountError as e:
+                return _resp(e.code, e.msg)
+            except Exception as ex:
+                return _resp(500, "setpolicy_error:" + type(ex).__name__)
 
         # ── 统一判活（账号+hash 自证，免 ADMIN_TOKEN）────────────
         # 端侧只传 [{"id","link"}]，判据在云端 probe_engine 注册表：

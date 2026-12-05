@@ -8,3 +8,7 @@ local.properties
 __pycache__/
 *.pyc
 .DS_Store
+
+# 云函数部署凭证软链（真实文件在 /workspace/交付/，0600，绝不入库 B-05）
+author_private.b64
+签发口令.txt

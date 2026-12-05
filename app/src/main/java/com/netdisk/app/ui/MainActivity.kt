@@ -6922,9 +6922,11 @@ fun ProfileScreen(role: Role, license: LicenseInfo = LicenseInfo(), deviceId: St
     PageNavBack { rightsOpen = null }
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("◀ 返回权益", fontSize = 12.sp, color = CRYSTAL_PRIMARY,
-                modifier = Modifier.clickable { rightsOpen = null })
-            Spacer(Modifier.width(10.dp))
+            if (!AppNav.updateLocked) {
+                Text("◀ 返回权益", fontSize = 12.sp, color = CRYSTAL_PRIMARY,
+                    modifier = Modifier.clickable { rightsOpen = null })
+                Spacer(Modifier.width(10.dp))
+            }
             Text(rightsOpen!!, style = MaterialTheme.typography.titleLarge, color = CRYSTAL_PRIMARY)
         }
         InfoHint("网盘能力已接真身 pan.py；授权码离线验签（无服务器）；cookie 只存本机")
@@ -6945,7 +6947,7 @@ fun ProfileScreen(role: Role, license: LicenseInfo = LicenseInfo(), deviceId: St
             HistoryBoard(deviceId, role, ActivityLog.BUCKETS.first { it.label == rightsOpen }.key)
         // 阶段2 数据找回通道：台账上私有仓、端到端加密、换机从仓找回（通用层、人人可用）
         if (rightsOpen == "数据找回") DataRecoveryScreen(ctx, deviceId, RightsTable.can(role, "数据找回"))
-        if (rightsOpen == "检查更新") UpdatePanel()
+        if (rightsOpen == "检查更新") UpdatePanel(role)
         // v0.1.1 授权码升级三区（效果图2）：① 我的配备码 → ② 输入授权码 → ③ 作者签发区（仅作者可见）
         if (rightsOpen == "授权码升级") {
             // ① 我的配备码：原「当前等级」卡的设备号+复制搬入此处

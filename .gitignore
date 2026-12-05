@@ -8,6 +8,9 @@ local.properties
 __pycache__/
 *.pyc
 .DS_Store
+# npm 临时构建依赖（esbuild 打包 vendor 用，打包产物在 assets/lx/vendor/ 入库，源码不入库）
+node_modules/
+package-lock.json
 
 # 云函数部署凭证软链（真实文件在 /workspace/交付/，0600，绝不入库 B-05）
 author_private.b64

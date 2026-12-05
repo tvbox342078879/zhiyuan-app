@@ -909,8 +909,10 @@ def _referer_for(url):
     return ""
 
 
-def _verify_media_url(url, depth=0):
+def _verify_media_url(url, depth=0, ref_override=''):
     """验活环（逐环自愈 v0.2.30）：Range 探测 + Referer 防盗链 + 帧头探针 + 方法降级。
+
+    ref_override：插件链注入的 Referer（防盗链）。非空时优先于按 host 映射，仅供本次验活。
 
     业内一手源逐条落地（用户「去业内看，别漏具体原因」）：
       - UnblockNeteaseMusic match.js check()：Range bytes=0-8191 + 按 host 带 Referer +
@@ -930,7 +932,7 @@ def _verify_media_url(url, depth=0):
     import music_doctor as md
 
     attempts = []
-    referer = _referer_for(url)
+    referer = ref_override.strip() if ref_override and ref_override.strip() else _referer_for(url)
 
     def _probe(method, extra, tag):
         """一次探测，记录特征供内核判定；异常不吞、分类入特征。"""
@@ -999,7 +1001,7 @@ def _verify_media_url(url, depth=0):
                             inner = d[k]
                             break
             if inner and str(inner).lower().startswith(("http://", "https://")) and inner != url:
-                return _verify_media_url(inner, depth + 1)
+                return _verify_media_url(inner, depth + 1, ref_override)
         except Exception:                         # noqa: BLE001 - JSON 解析失败按坏链处理
             return (False, "JSON解析失败")
         return (False, "端点无内层URL")

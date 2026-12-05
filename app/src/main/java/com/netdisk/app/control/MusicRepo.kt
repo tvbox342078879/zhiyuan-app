@@ -77,14 +77,14 @@ object MusicRepo {
             // 显式归一到 MusicLink 类型：插件直链与内置直链才能进同一条判断链
             val forced: OpResult<MusicLink> = if (preferredLane.isPlugin) {
                 when (val r = LxPluginRepo.bestUrlFor(ctx, track, onlyId = preferredLane.id)) {
-                    is OpResult.Ok -> OpResult.Ok(MusicLink(r.data.url, "", "", ""))
+                    is OpResult.Ok -> OpResult.Ok(MusicLink(r.data.url, r.data.ua, r.data.ref, r.data.cookie))
                     is OpResult.Err -> OpResult.Err(r.reason, r.retryable)
                     is OpResult.Unknown -> OpResult.Unknown(r.reason)
                 }
             } else url(track)
             if (forced is OpResult.Ok) {
                 return OpResult.Ok(SmartLink(
-                    MusicLink(forced.data.url, "", "", ""),
+                    forced.data,                       // v0.2.31 保留验活回填的 ua/ref/cookie
                     "线路·${preferredLane.name}"))
             }
             // 指定线路失败 → 回落自动调度，原因保留在 via 里给用户看
@@ -111,7 +111,8 @@ object MusicRepo {
         val plugin = LxPluginRepo.bestUrlFor(ctx, track)
         if (plugin is OpResult.Ok) {
             return OpResult.Ok(SmartLink(
-                MusicLink(plugin.data.url, "", "", ""), "插件·${plugin.data.plugin.ifBlank { "LX" }}"))
+                MusicLink(plugin.data.url, plugin.data.ua, plugin.data.ref, plugin.data.cookie),
+                "插件·${plugin.data.plugin.ifBlank { "LX" }}"))
         }
         if (!MusicAccess.canBuiltin(ctx)) {
             val why = when (plugin) {

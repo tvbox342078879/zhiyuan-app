@@ -4256,6 +4256,40 @@ def cmd_music_lyrics(name, artist=''):
     return m.lyrics(name or '', artist or '')
 
 
+def cmd_music_verify(url, ref=''):
+    """验活门面（v0.2.31 插件链接线）：给一条直链做 Range+帧头+Referer 验活。
+
+    复用 music_shim._verify_media_url（与内置七源同一判据，单一真源，不重造）。
+    Kotlin 侧 LxPluginRepo 在 h.url() 拿到插件直链后调本门面，坏链换下一个插件。
+    返回协议（对齐 cmd_music_* 首行风格）：
+      OK|<final_url>          验活通过，可播
+      ERR|dead:<死因>         确认坏链（假音频/404/HTML假活），应换源
+      UNKNOWN|unknown:<原因>  无法判定（超时/403/5xx），交上层按三态降级策略处理
+    ref 为插件脚本提供的 Referer（防盗链），非空时作为本次验活的 Referer（优先于按 host 映射）。
+    三态：OK|直链=可播；ERR|dead:<死因>=确认坏链换源；UNKNOWN|<原因>=无法判定交上层降级。
+    """
+    m, err = _music_mod()
+    if err:
+        return 'ERR|' + err
+    url = (url or '').strip()
+    if not url.startswith(('http://', 'https://')):
+        return 'ERR|dead:非HTTP直链'
+    ok, reason = m._verify_media_url(url, ref_override=(ref or '').strip())
+    if ok:
+        final = str(reason if str(reason).startswith('http') else url)
+        # 回填 Referer：插件链脚本取不到 header，播放器请求头需要它防盗链（PlayerScreen 用 ref 字段）。
+        # 优先用传入 ref，否则按 host 映射。OK|<url>|<ref> 三字段，Kotlin 侧 split('|',2) 兼容旧两字段。
+        try:
+            effective_ref = (ref or '').strip() or m._referer_for(final)
+        except Exception:                                    # noqa: BLE001
+            effective_ref = ''
+        return 'OK|' + final + '|' + effective_ref
+    reason = str(reason or '坏链')
+    if reason.startswith('dead:'):
+        return 'ERR|' + reason[5:]
+    return 'UNKNOWN|' + reason.split(':', 1)[-1]
+
+
 def cmd_pan_fetch_direct(direct_url, dest_path, headers_json, expected_size='0', name=''):
     """直链下载执行（v0.7.14 P1-1）：门面 PanDownload 已取好直链+请求头（含游客 __pugs），
     本函数只把直链交给现成 dl_engine.download 执行——不取链、不新造引擎/通道。

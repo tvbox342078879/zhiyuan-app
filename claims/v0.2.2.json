@@ -1,0 +1,47 @@
+{
+  "version": "v0.2.2",
+  "desc": "统一入口（中台整页顶部铺开）+ builtin 发码闭环 + 通用入口 builtin 不提权",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.2/code13",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.2"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=13"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.2 | 13 |"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "中台整页切换：宫格与详情拆两分支，open==null 只渲染宫格后 return",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "fun ConsoleScreen(deviceId: String, role: Role = Role.AUTHOR, accountAuthor: Boolean = false)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "if (open == null) {"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "PageNavBack { open = null }"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "Text(\"◀ 返回中台\", fontSize = 12.sp, color = CRYSTAL_PRIMARY,"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "中台 tile 点击分支：无底部展开，改整页进入",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": ".clickable { open = t.key }"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "builtin 发码套餐 chip 进中台 SignCard",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "\"trial\" to \"体验24h\", \"builtin\" to \"内置解锁码\")"}
+      ]
+    },
+    {
+      "id": "C5",
+      "desc": "通用授权码入口 builtin 不提权：拒绝落角色/落盘，引导 i Music 内置解锁",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "if (info.status == LicenseStatus.VALID && info.plan == \"builtin\") {"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "detail = \"内置解锁码请到 i Music 页右上角「内置解锁」使用，不提升等级\")"}
+      ]
+    }
+  ]
+}

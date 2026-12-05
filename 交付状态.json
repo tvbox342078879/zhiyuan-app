@@ -1,11 +1,11 @@
 {
-  "ver": "0.2.1",
-  "code": 12,
-  "apk_path": "/workspace/交付/i安-v0.2.1-i Music内置权限版-debug.apk",
-  "md5": "190475e7fd63621ecf076a0ca3f1bb9e",
-  "size": 75241420,
+  "ver": "0.2.2",
+  "code": 13,
+  "apk_path": "/workspace/交付/i安-v0.2.2-统一入口+builtin发码版-debug.apk",
+  "md5": "318783227460eb7298012508a960d6ed",
+  "size": 75257800,
   "ship_state": "COMPLETE",
   "可交付": true,
   "note": "机检通过，机器凭据 COMPLETE，可交付已验证",
-  "updated_at": 1796472328
+  "updated_at": 1796474511
 }

@@ -206,12 +206,17 @@ class MainActivity : ComponentActivity() {
             CrystalTheme {
                 AppShell(role, license, deviceId, onLicense = { code ->
                     val info = lm.checkCode(deviceId, code.trim())
-                    if (info.status == LicenseStatus.VALID) {
+                    // v0.2.2：builtin 是独立解锁种类、只解 i Music 内置七源、不提权不改等级。
+                    // 通用「授权码升级」入口拒绝落角色/不落盘，引导去 i Music「内置解锁」（该链路只写独立标志）。
+                    if (info.status == LicenseStatus.VALID && info.plan == "builtin") {
+                        LicenseInfo(LicenseStatus.INVALID,
+                            detail = "内置解锁码请到 i Music 页右上角「内置解锁」使用，不提升等级")
+                    } else if (info.status == LicenseStatus.VALID) {
                         lm.saveCode(code.trim())
                         license = info
                         role = info.role ?: Role.GUEST
-                    }
-                    info
+                        info
+                    } else info
                 })
                 CrashReportDialog()
             }
@@ -6342,89 +6347,97 @@ fun ConsoleScreen(deviceId: String, role: Role = Role.AUTHOR, accountAuthor: Boo
         "监测聚合看板（全站链接）" to (stats?.let { "全站 ${it.total} 条 / 有效 ${it.pass} / 失效 ${it.fail} / 待定 ${it.unknown}\n来源：" + it.countries.entries.sortedByDescending { e -> e.value }.joinToString("、") { "${it.key} ${it.value}" } } ?: "拉取中或网络不可用…"),
         "需求汇总（别人在找的资源）" to demands,
     )
+    // v0.2.2：tiles/detailOf/labelOf 声明前置——宫格与详情走整页切换（照搬权益板块，详情从顶部铺开）
+    // v0.7.63 路线B统一：中台 9 格恒渲染，每格按 rightKey 独立判定；无权灰显🔒、点开进详情显示升级引导
+    val tiles = listOf(
+        ConsoleTile("issue", "🔑", "发授权码", Color(0xFFB8860B), rightKey = "发授权码 / 规则设置"),
+        ConsoleTile("rules", "📜", "规则设置", Color(0xFF5B7FC7), rightKey = "发授权码 / 规则设置"),
+        ConsoleTile("audit", "🧾", "审计导出", Color(0xFF8E6BB5), rightKey = "审计导出 / 签发台账"),
+        ConsoleTile("board", "📊", "监测看板", Color(0xFFC66A5B), rightKey = "监测看板"),
+        ConsoleTile("cloudmon", "📡", "云盘监测", Color(0xFFC66A5B), rightKey = "监测看板"),
+        ConsoleTile("demands", "💡", "需求汇总", Color(0xFF4A9D8E), rightKey = "需求汇总"),
+        ConsoleTile("ledger", "📒", "签发台账", Color(0xFF7A7F9A), rightKey = "审计导出 / 签发台账"),
+        ConsoleTile("users", "📇", "用户账台", Color(0xFF2E7D6B), rightKey = "用户账台"),
+        ConsoleTile("updatepolicy", "⚙️", "更新策略", Color(0xFF9B6BC7), rightKey = "发授权码 / 规则设置"),
+    )
+    val consoleOrder = remember(VaultState.hiddenVersion) { OrderStore.read(ctx, "console", tiles.map { it.key }) }
+    val tileList = orderedBy(consoleOrder, tiles, { it.key }, OrderStore.hiddenIds(ctx, "console"))
+    val detailOf = mapOf(
+        "issue" to items[0].second, "rules" to items[1].second, "audit" to items[2].second,
+        "board" to items[3].second, "demands" to items[4].second)
+    val labelOf = mapOf(
+        "issue" to "发授权码", "rules" to "规则设置", "audit" to "审计导出",
+        "board" to "监测看板", "cloudmon" to "云盘监测", "demands" to "需求汇总", "ledger" to "签发台账", "users" to "用户账台", "updatepolicy" to "更新策略")
+
+    if (open == null) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            InfoHint(if (RoleGate.canEditRules(role) || accountAuthor)
+                "作者中台 · 可签发授权码 / 查台账；规则读自 assets/rules；审计为本地真实日志；看板为公网真实统计"
+                else "钻石只读中台 · 可查看规则/审计/看板/需求与签发台账，但不能签发授权码或修改规则")
+            Text(if (RoleGate.canEditRules(role) || accountAuthor) "作者中台" else "中台（只读）",
+                style = MaterialTheme.typography.headlineSmall)
+            tileList.chunked(4).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEach { t ->
+                        val tileLocked = t.rightKey.isNotBlank() && !RightsTable.can(role, t.rightKey)
+                        PanelCard(Modifier.weight(1f).height(84.dp)
+                            .reorderDrag(t.key, consoleOrder, { OrderStore.write(ctx, "console", consoleOrder) }, columns = 4, cellDp = 84, ns = "console")
+                            .clickable { open = t.key }) {
+                            val badge = if (tileLocked) "🔒" else t.badge
+                            IconTile(t.icon, if (badge.isBlank()) t.label else "${t.label} $badge",
+                                if (tileLocked) Color.Gray else t.tint, heightDp = 84)
+                        }
+                    }
+                    repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+                Spacer(Modifier.height(10.dp))
+            }
+        }
+        return
+    }
+    // v0.2.2 二级页返回：系统返回键/底座 ◀ 回中台宫格（与权益板块同款，updateLocked 时隐藏文字返回）
+    PageNavBack { open = null }
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        InfoHint(if (RoleGate.canEditRules(role) || accountAuthor)
-            "作者中台 · 可签发授权码 / 查台账；规则读自 assets/rules；审计为本地真实日志；看板为公网真实统计"
-            else "钻石只读中台 · 可查看规则/审计/看板/需求与签发台账，但不能签发授权码或修改规则")
-        Text(if (RoleGate.canEditRules(role) || accountAuthor) "作者中台" else "中台（只读）",
-            style = MaterialTheme.typography.headlineSmall)
-
-        // v0.7.63 路线B统一：中台 7 格恒渲染（不再 if(canManage) 整组隐藏），
-        // 每格按矩阵 rightKey 独立判定——无权灰显🔒、点开弹升级引导；入口全员可见。
-        val tiles = listOf(
-            ConsoleTile("issue", "🔑", "发授权码", Color(0xFFB8860B), rightKey = "发授权码 / 规则设置"),
-            ConsoleTile("rules", "📜", "规则设置", Color(0xFF5B7FC7), rightKey = "发授权码 / 规则设置"),
-            ConsoleTile("audit", "🧾", "审计导出", Color(0xFF8E6BB5), rightKey = "审计导出 / 签发台账"),
-            ConsoleTile("board", "📊", "监测看板", Color(0xFFC66A5B), rightKey = "监测看板"),
-            ConsoleTile("cloudmon", "📡", "云盘监测", Color(0xFFC66A5B), rightKey = "监测看板"),
-            ConsoleTile("demands", "💡", "需求汇总", Color(0xFF4A9D8E), rightKey = "需求汇总"),
-            ConsoleTile("ledger", "📒", "签发台账", Color(0xFF7A7F9A), rightKey = "审计导出 / 签发台账"),
-            ConsoleTile("users", "📇", "用户账台", Color(0xFF2E7D6B), rightKey = "用户账台"),
-            ConsoleTile("updatepolicy", "⚙️", "更新策略", Color(0xFF9B6BC7), rightKey = "发授权码 / 规则设置"),
-        )
-        // 中台图标显示顺序：order 存 tile.key；业务展开 open/labelOf/detailOf 仍按 key 索引，重排不错位
-        val consoleOrder = remember(VaultState.hiddenVersion) { OrderStore.read(ctx, "console", tiles.map { it.key }) }
-        val tileList = orderedBy(consoleOrder, tiles, { it.key }, OrderStore.hiddenIds(ctx, "console"))
-        val detailOf = mapOf(
-            "issue" to items[0].second, "rules" to items[1].second, "audit" to items[2].second,
-            "board" to items[3].second, "demands" to items[4].second)
-        val labelOf = mapOf(
-            "issue" to "发授权码", "rules" to "规则设置", "audit" to "审计导出",
-            "board" to "监测看板", "cloudmon" to "云盘监测", "demands" to "需求汇总", "ledger" to "签发台账", "users" to "用户账台", "updatepolicy" to "更新策略")
-
-        tileList.chunked(4).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEach { t ->
-                    val tileLocked = t.rightKey.isNotBlank() && !RightsTable.can(role, t.rightKey)
-                    PanelCard(Modifier.weight(1f).height(84.dp)
-                        .reorderDrag(t.key, consoleOrder, { OrderStore.write(ctx, "console", consoleOrder) }, columns = 4, cellDp = 84, ns = "console")
-                        .clickable { open = if (open == t.key) null else t.key }) {
-                        val badge = if (tileLocked) "🔒" else t.badge
-                        IconTile(t.icon, if (badge.isBlank()) t.label else "${t.label} $badge",
-                            if (tileLocked) Color.Gray else t.tint, heightDp = 84)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (!AppNav.updateLocked) {
+                Text("◀ 返回中台", fontSize = 12.sp, color = CRYSTAL_PRIMARY,
+                    modifier = Modifier.clickable { open = null })
+                Spacer(Modifier.width(10.dp))
+            }
+            Text(labelOf[open] ?: open!!, style = MaterialTheme.typography.titleLarge, color = CRYSTAL_PRIMARY)
+        }
+        val cur = open!!
+        val curKey = tiles.firstOrNull { it.key == cur }?.rightKey ?: ""
+        val curLocked = curKey.isNotBlank() && !RightsTable.can(role, curKey)
+        val needLabel = RightsTable.minRoleOf(curKey)?.let { PanelActions.roleLabel(it) } ?: "对应"
+        PanelCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(labelOf[cur] ?: cur, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                    // 文档/日志类纯文本：一键复制整页内容（规则/审计/看板/需求/发授权码）——锁定态不给复制
+                    if (!curLocked && detailOf.containsKey(cur)) {
+                        Text("复制本页", fontSize = 12.sp, color = CRYSTAL_PRIMARY,
+                            modifier = Modifier.clickable {
+                                val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                cm.setPrimaryClip(android.content.ClipData.newPlainText("中台", "${labelOf[cur] ?: cur}\n${detailOf[cur]}"))
+                                Toast.makeText(ctx, "已复制本页", Toast.LENGTH_SHORT).show()
+                            })
+                        Spacer(Modifier.width(10.dp))
                     }
                 }
-                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
-            }
-            Spacer(Modifier.height(10.dp))
-        }
-        // 展开详情面板：点图标后在此显示，再点或点「收起」即空
-        val cur = open
-        if (cur != null) {
-            val curKey = tiles.firstOrNull { it.key == cur }?.rightKey ?: ""
-            val curLocked = curKey.isNotBlank() && !RightsTable.can(role, curKey)
-            val needLabel = RightsTable.minRoleOf(curKey)?.let { PanelActions.roleLabel(it) } ?: "对应"
-            PanelCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(14.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(labelOf[cur] ?: cur, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                        // 文档/日志类纯文本：一键复制整页内容（规则/审计/看板/需求/发授权码）——锁定态不给复制
-                        if (!curLocked && detailOf.containsKey(cur)) {
-                            Text("复制本页", fontSize = 12.sp, color = CRYSTAL_PRIMARY,
-                                modifier = Modifier.clickable {
-                                    val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                                    cm.setPrimaryClip(android.content.ClipData.newPlainText("中台", "${labelOf[cur] ?: cur}\n${detailOf[cur]}"))
-                                    Toast.makeText(ctx, "已复制本页", Toast.LENGTH_SHORT).show()
-                                })
-                            Spacer(Modifier.width(10.dp))
-                        }
-                        Text("收起", fontSize = 12.sp, color = Color.Gray,
-                            modifier = Modifier.clickable { open = null })
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    if (curLocked) {
-                        Text("🔒 该中台功能需 $needLabel 及以上等级", style = MaterialTheme.typography.bodyMedium, color = BAD)
-                        Spacer(Modifier.height(4.dp))
-                        Text("到「权益」页「授权码升级」输入对应授权码解锁", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
-                    } else when (cur) {
-                        // v0.1.1：中台「发授权码」给真入口——作者点开直接签发；非作者已被上面 curLocked 门禁拦住显示升级引导
-                        "issue" -> SignCard(ctx, deviceId)
-                        "ledger" -> SignLedgerBody()
-                        "users" -> AccountBoardBody()
-                        "cloudmon" -> CloudMonitorBoard(ctx)
-                        "updatepolicy" -> AuthorPolicyConsole()
-                        else -> Text(detailOf[cur] ?: "", style = MaterialTheme.typography.bodySmall)
-                    }
+                Spacer(Modifier.height(8.dp))
+                if (curLocked) {
+                    Text("🔒 该中台功能需 $needLabel 及以上等级", style = MaterialTheme.typography.bodyMedium, color = BAD)
+                    Spacer(Modifier.height(4.dp))
+                    Text("到「权益」页「授权码升级」输入对应授权码解锁", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                } else when (cur) {
+                    // v0.1.1：中台「发授权码」给真入口——作者点开直接签发；非作者已被上面 curLocked 门禁拦住显示升级引导
+                    "issue" -> SignCard(ctx, deviceId)
+                    "ledger" -> SignLedgerBody()
+                    "users" -> AccountBoardBody()
+                    "cloudmon" -> CloudMonitorBoard(ctx)
+                    "updatepolicy" -> AuthorPolicyConsole()
+                    else -> Text(detailOf[cur] ?: "", style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
@@ -6720,7 +6733,7 @@ private fun SignCard(ctx: android.content.Context, selfDevice: String) {
     var result by remember { mutableStateOf("") }
     var issued by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
-    val plans = listOf("month" to "月卡", "quarter" to "季卡", "year" to "年卡", "permanent" to "永久卡", "trial" to "体验24h")
+    val plans = listOf("month" to "月卡", "quarter" to "季卡", "year" to "年卡", "permanent" to "永久卡", "trial" to "体验24h", "builtin" to "内置解锁码")
     fun copy(text: String, label: String) {
         val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
         cm?.setPrimaryClip(android.content.ClipData.newPlainText(label, text))

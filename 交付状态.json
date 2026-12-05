@@ -1,11 +1,11 @@
 {
-  "ver": "0.1.5",
-  "code": 6,
-  "apk_path": "/workspace/交付/i安-v0.1.5-启动页版-debug.apk",
-  "md5": "49142b995217b062f5360f5c3ab46c1b",
-  "size": 73857191,
+  "ver": "0.1.6",
+  "code": 7,
+  "apk_path": "/workspace/交付/i安-v0.1.6-方案二图标版-debug.apk",
+  "md5": "1ee703e543f747440d3b863e2ee8679d",
+  "size": 75777136,
   "ship_state": "COMPLETE",
   "可交付": true,
   "note": "机检通过，机器凭据 COMPLETE，可交付已验证",
-  "updated_at": 1796461083
+  "updated_at": 1796462846
 }

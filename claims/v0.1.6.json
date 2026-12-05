@@ -1,0 +1,49 @@
+{
+  "version": "v0.1.6",
+  "desc": "按资料库方案二品牌包重做图标+开屏：app图标5档密度换方案二粉底白盾、启动页换材料整图、系统开屏图标同步方案二",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动：version.properties / RELEASES.md / build.gradle.kts 一致",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.1.6"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=7"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.1.6 | 7 |"},
+        {"type": "contains", "file": "app/build.gradle.kts", "needle": "version.properties"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "方案二图标落地：5档密度四层 PNG 存在",
+      "checks": [
+        {"type": "exists", "file": "app/src/main/res/mipmap-mdpi/ic_launcher.png"},
+        {"type": "exists", "file": "app/src/main/res/mipmap-hdpi/ic_launcher.png"},
+        {"type": "exists", "file": "app/src/main/res/mipmap-xhdpi/ic_launcher.png"},
+        {"type": "exists", "file": "app/src/main/res/mipmap-xxhdpi/ic_launcher.png"},
+        {"type": "exists", "file": "app/src/main/res/mipmap-xxxhdpi/ic_launcher.png"},
+        {"type": "exists", "file": "app/src/main/res/mipmap-xxxhdpi/ic_launcher_background.png"},
+        {"type": "exists", "file": "app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png"},
+        {"type": "exists", "file": "app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "启动页换材料整图 + 系统开屏图标同步方案二 + LAUNCHER 入口不变",
+      "checks": [
+        {"type": "exists", "file": "app/src/main/res/drawable-nodpi/ian_splash_bg.png"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/SplashActivity.kt", "needle": "setImageResource(R.drawable.ian_splash_bg)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/SplashActivity.kt", "needle": "ImageView.ScaleType.CENTER_CROP"},
+        {"type": "contains", "file": "app/src/main/res/values-v31/themes.xml", "needle": "@mipmap/ic_launcher"},
+        {"type": "contains", "file": "app/src/main/AndroidManifest.xml", "needle": "android:name=\".ui.SplashActivity\""}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "分享 SEND 入口仍在 MainActivity，分享不经过开屏",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/AndroidManifest.xml", "needle": "android:name=\"android.intent.action.SEND\""},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "ingestShareIntent(intent)"}
+      ]
+    }
+  ]
+}

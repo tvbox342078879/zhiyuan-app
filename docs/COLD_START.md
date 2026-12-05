@@ -17,7 +17,10 @@
 ## 1. 冷启动五步（按顺序，不跳）
 
 ```
-1. clone 真源仓  → git clone https://github.com/tvbox342078879/zhiyuan-app
+1. 拉真源仓（国内走腾讯云 COS 快照，秒级；两条路任选）：
+   - **极速（推荐）**：`mkdir -p /workspace && cd /workspace && curl -fL --retry 2 -o zhiyuan-app.tar.gz "https://b32f-static-odd-junglefowl-d5gy72abpfc22682f-1540733190.cos.ap-shanghai.myqcloud.com/repo/zhiyuan-app.tar.gz" && tar xzf zhiyuan-app.tar.gz && rm zhiyuan-app.tar.gz && cd zhiyuan-app`（含 .git，解压即完整仓，可直接 git log/push；包约 27M，排除编译产物）
+   - 兜底（COS 不可用时）：`git clone https://github.com/tvbox342078879/zhiyuan-app`
+   - 快照刷新（主线有实质提交后跑一次）：`bash scripts/repo_snapshot.sh`（零参数，公网 200 验证）
 2. 读真源四件套  → 本文件 → PROGRESS.md（进度） → RELEASES.md（版本台账，表顶=最新） → docs/项目地图.md（文件指针）
 3. 看近期提交    → git log -5（commit 格式：vX 做了什么 · 为什么）
 4. 对齐全局规则  → 见第 2 节（core-8 / 施工纪律从哪读、判据在哪）

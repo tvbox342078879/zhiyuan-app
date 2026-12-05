@@ -7483,46 +7483,79 @@ fun AccountCard(deviceId: String, onRefresh: () -> Unit = {}, accountRole: Strin
                     Text("登录 / 注册账号")
                 }
             } else {
-                Text("账号：$acct", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2F2B3A))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("当前身份：", fontSize = 11.sp, color = Color.Gray)
-                    LevelBadge(displayRole)
-                    Text("（验签身份，切档不改写）", fontSize = 11.sp, color = Color.Gray)
-                }
-                Spacer(Modifier.height(6.dp))
-                Text("我的邀请码：$invite", fontSize = 12.sp, color = CRYSTAL_PRIMARY,
-                    modifier = Modifier.clickable {
-                        val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        cm.setPrimaryClip(ClipData.newPlainText("邀请码", invite))
-                        Toast.makeText(ctx, "邀请码已复制", Toast.LENGTH_SHORT).show()
-                    })
-                Text("（点邀请码复制，发给好友即可邀请；每码最多邀 50 人）", fontSize = 10.sp, color = Color.Gray)
-                Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { showInvite = true }, modifier = Modifier.weight(1f)) {
-                        Text("🌱 我的邀请", fontSize = 12.sp)
+                // v0.2.22 重设计：头部（头像+账号名+徽章）→ 邀请码盒+复制 → 邀请好友主按钮+弱化退出 → 当前权益胶囊 → 作者档位区
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp))
+                        .background(CRYSTAL_PRIMARY), contentAlignment = Alignment.Center) {
+                        Text("👤", fontSize = 20.sp)
                     }
-                    TextButton(onClick = {
-                        AccountStore.logout(ctx)
-                        acct = ""; invite = ""; role = "GUEST"; msg = "已退出登录"
-                        onRefresh()
-                    }) { Text("退出登录", color = BAD, fontSize = 12.sp) }
+                    Spacer(Modifier.width(11.dp))
+                    Text(acct, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2F2B3A),
+                        maxLines = 1, modifier = Modifier.weight(1f))
+                    LevelBadge(displayRole)
+                }
+                Text("换机不丢资料", fontSize = 11.sp, color = Color(0xFF555570),
+                    modifier = Modifier.padding(start = 53.dp, top = 6.dp))
+                Spacer(Modifier.height(12.dp))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(CRYSTAL_PRIMARY.copy(alpha = 0.13f)))
+                Spacer(Modifier.height(12.dp))
+                Text("我的邀请码", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF555570))
+                Spacer(Modifier.height(7.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.weight(1f).clip(RoundedCornerShape(11.dp)).background(Color(0xFFF0EEFA))
+                        .padding(horizontal = 13.dp, vertical = 11.dp)) {
+                        Text(invite, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1A1A2E))
+                    }
+                    Box(Modifier.clip(RoundedCornerShape(11.dp)).background(Color(0xFFE8E3F8))
+                        .clickable {
+                            val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            cm.setPrimaryClip(ClipData.newPlainText("邀请码", invite))
+                            Toast.makeText(ctx, "邀请码已复制", Toast.LENGTH_SHORT).show()
+                        }
+                        .padding(horizontal = 15.dp, vertical = 13.dp)) {
+                        Text("复制", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = CRYSTAL_PRIMARY)
+                    }
+                }
+                Text("点「复制」发给好友即可邀请 · 每码最多邀 50 人", fontSize = 10.5.sp, color = Color(0xFF555570),
+                    modifier = Modifier.padding(top = 7.dp))
+                Spacer(Modifier.height(12.dp))
+                Button(onClick = { showInvite = true }, modifier = Modifier.fillMaxWidth().height(46.dp),
+                    shape = RoundedCornerShape(12.dp)) {
+                    Text("邀请好友", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                }
+                TextButton(onClick = {
+                    AccountStore.logout(ctx)
+                    acct = ""; invite = ""; role = "GUEST"; msg = "已退出登录"
+                    onRefresh()
+                }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                    Text("退出登录", color = Color(0xFF555570), fontSize = 12.sp)
                 }
                 // v0.7.58 去重：原「② 功能等级·当前生效」（徽章+配额+5项权限清单）删除——与「权益速览」重复。
                 // 等级权益唯一真源在「权益速览」；此处只留一行状态 + 跳转指针，两卡不再各说一遍当前等级。
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(6.dp))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(CRYSTAL_PRIMARY.copy(alpha = 0.13f)))
+                Spacer(Modifier.height(12.dp))
+                Text("当前权益", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF555570))
+                Spacer(Modifier.height(8.dp))
                 val curTier = Tier.baseOf(displayRole)
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
-                    .background(CRYSTAL_PRIMARY.copy(alpha = 0.10f))
-                    .padding(horizontal = 10.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text("当前生效 ${curTier.label}${if (authorBaseline) " · 作者" else ""} · " +
-                        "${if (Tier.isExempt(curTier)) "配额不限" else "${curTier.dailyQuota} 条/板块"}",
-                        fontSize = 11.sp, color = CRYSTAL_PRIMARY, modifier = Modifier.weight(1f))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("当前身份：", fontSize = 11.sp, color = Color.Gray)
+                    LevelBadge(displayRole)
+                    Box(Modifier.clip(RoundedCornerShape(7.dp)).background(Color(0xFFE8E3F8))
+                        .padding(horizontal = 9.dp, vertical = 4.dp)) {
+                        Text(if (authorBaseline) "作者" else curTier.label,
+                            fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = CRYSTAL_PRIMARY)
+                    }
+                    Box(Modifier.clip(RoundedCornerShape(7.dp)).background(Color(0xFFF0EEFA))
+                        .padding(horizontal = 9.dp, vertical = 4.dp)) {
+                        Text(if (Tier.isExempt(curTier)) "配额不限" else "${curTier.dailyQuota} 条/板块",
+                            fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF555570))
+                    }
+                    Spacer(Modifier.weight(1f))
                     Text("查看权益 →", fontSize = 11.sp, color = CRYSTAL_PRIMARY,
                         modifier = Modifier.clickable { onNavigate("权益速览") })
                 }
-                // ③ 作者切档区（五档 + 恢复作者后门）：仅作者 baseline 可见，普通用户永不见
+                // ③ 作者切档区（五档胶囊 + 恢复作者小字后门）：仅作者 baseline 可见，普通用户永不见
                 if (authorBaseline) {
                     Spacer(Modifier.height(10.dp))
                     Box(Modifier.fillMaxWidth().height(1.dp).background(BAD.copy(alpha = 0.25f)))
@@ -7969,8 +8002,9 @@ private fun AuthorTierSwitchCard(ctx: Context, onTierChanged: (String) -> Unit =
         busy = false
     }
 
+    // v0.2.22 重设计：五档改等宽胶囊（选中态渐变紫）、说明/查询居中小字、后门收成「高级 · 恢复作者身份」小字
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("作者测试档位", style = MaterialTheme.typography.titleSmall, color = CRYSTAL_PRIMARY)
+        Text("作者档位测试", style = MaterialTheme.typography.titleSmall, color = CRYSTAL_PRIMARY)
         info?.let {
             Text("账号 ${it.account} · 真实 ${it.realTier} · 当前有效 ${it.tier}" +
                 "（${if (it.quota >= 1000000000) "不限" else "${it.quota} 条/板块"}）" +
@@ -7979,30 +8013,43 @@ private fun AuthorTierSwitchCard(ctx: Context, onTierChanged: (String) -> Unit =
         }
         Text("当前登录号：${AccountStore.account(ctx)}（作者号免口令，账号即凭证）",
             fontSize = 11.sp, color = Color(0xFF6B6552))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             val tiers = listOf("bronze" to "青铜", "gold" to "黄金", "trial" to "体验⏱",
                 "diamond" to "钻石", "star" to "星耀")
             tiers.forEach { (code, label) ->
-                Button(onClick = {
-                    scope.launch { exec(label) { BoardClient.setTestTier(ctx, code) } }
-                }, enabled = !busy, modifier = Modifier.weight(1f)) { Text(label, fontSize = 10.sp) }
+                val active = info?.tier?.contains(code, ignoreCase = true) == true
+                Box(Modifier.weight(1f).clip(RoundedCornerShape(9.dp))
+                    .background(if (active) CRYSTAL_PRIMARY else Color(0xFFF0EEFA))
+                    .clickable(enabled = !busy) {
+                        scope.launch { exec(label) { BoardClient.setTestTier(ctx, code) } }
+                    }
+                    .padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+                    Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                        color = if (active) Color.White else Color(0xFF555570))
+                }
             }
         }
+        Text("切换档位立即影响该账号的发布配额 / 审核权限", fontSize = 11.sp, color = Color(0xFF555570),
+            modifier = Modifier.align(Alignment.CenterHorizontally))
+        Text(msg, fontSize = 11.sp, color = if (msg.contains("失败")) BAD else CRYSTAL_PRIMARY,
+            modifier = Modifier.align(Alignment.CenterHorizontally))
+        Text("查当前档位", fontSize = 11.5.sp, color = CRYSTAL_PRIMARY, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.align(Alignment.CenterHorizontally).clickable(enabled = !busy) {
+                scope.launch { exec("查询") { BoardClient.whoami(ctx) } }
+            })
         // 后门：绕过 tier 联动，清服务端 test_tier 并还原验签 baseline，防作者切青铜自锁
-        TextButton(onClick = {
-            scope.launch {
-                busy = true
-                val r = runCatching { withContext(Dispatchers.IO) { BoardClient.setTestTier(ctx, "off") } }
-                r.onSuccess {
-                    info = it; msg = "已恢复作者：当前 ${it.tier}"
-                    onTierChanged("STAR"); onRestoreAuthor()
+        Text("高级 · 恢复作者身份", fontSize = 11.5.sp, color = Color(0xFF555570),
+            modifier = Modifier.align(Alignment.CenterHorizontally).clickable(enabled = !busy) {
+                scope.launch {
+                    busy = true
+                    val r = runCatching { withContext(Dispatchers.IO) { BoardClient.setTestTier(ctx, "off") } }
+                    r.onSuccess {
+                        info = it; msg = "已恢复作者：当前 ${it.tier}"
+                        onTierChanged("STAR"); onRestoreAuthor()
+                    }
+                    r.onFailure { msg = "恢复失败：${it.message ?: "无法连接"}" }
+                    busy = false
                 }
-                r.onFailure { msg = "恢复失败：${it.message ?: "无法连接"}" }
-                busy = false
-            }
-        }, enabled = !busy) { Text("🔑 恢复作者（后门）", color = BAD, fontSize = 11.sp) }
-        TextButton(onClick = { scope.launch { exec("查询") { BoardClient.whoami(ctx) } } },
-            enabled = !busy) { Text("查当前档位") }
-        Text(msg, fontSize = 11.sp, color = if (msg.contains("失败")) BAD else CRYSTAL_PRIMARY)
+            }.padding(top = 4.dp))
     }
 }

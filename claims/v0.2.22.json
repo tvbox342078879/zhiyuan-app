@@ -1,0 +1,50 @@
+{
+  "version": "v0.2.22",
+  "desc": "账号卡重设计：头部（头像+账号名+星耀徽章）→ 邀请码盒+独立复制按钮 → 邀请好友主按钮+退出弱化 → 当前权益胶囊行 → 作者档位五胶囊+后门收小字",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.22/code15（末位 +0.01 步进）",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.22"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=15"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.22 | 15 |"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "账号卡头部重设计落地：头像块+账号名+LevelBadge 徽章同行",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "v0.2.22 重设计：头部（头像+账号名+徽章）"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "Text(\"换机不丢资料\", fontSize = 11.sp, color = Color(0xFF555570)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "Text(\"邀请好友\", fontSize = 14.sp, fontWeight = FontWeight.Bold)"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "邀请码独立复制按钮落地（码盒与复制分离）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "Text(\"我的邀请码\", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF555570))"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "Text(\"点「复制」发给好友即可邀请 · 每码最多邀 50 人\""}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "切档卡五档改等宽胶囊 + 后门收成小字（门禁锚点同步）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "v0.2.22 重设计：五档改等宽胶囊（选中态渐变紫）、说明/查询居中小字、后门收成「高级 · 恢复作者身份」小字"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "Text(\"高级 · 恢复作者身份\""},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "切换档位立即影响该账号的发布配额 / 审核权限"}
+      ]
+    },
+    {
+      "id": "C5",
+      "desc": "门禁锚点同步：account_gate G3 后门锚点更新为新文案，业务逻辑不动",
+      "checks": [
+        {"type": "contains", "file": "verify/account_gate.py", "needle": "'Text(\"高级 · 恢复作者身份\"'"},
+        {"type": "contains", "file": "verify/account_gate.py", "needle": "'BoardClient.setTestTier(ctx, \"off\")'"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "if (authorBaseline) AuthorTierSwitchCard(ctx, onTierChanged, onRestoreAuthor)"}
+      ]
+    }
+  ]
+}

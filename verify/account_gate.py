@@ -58,7 +58,7 @@ ANCHORS = {
     "G3_后门": (APP, [
         "onRestoreAuthor = { activeRole = Role.AUTHOR }",
         'BoardClient.setTestTier(ctx, "off")',
-        'Text("🔑 恢复作者（后门）"',
+        'Text("高级 · 恢复作者身份"',
         "if (authorBaseline) AuthorTierSwitchCard(ctx, onTierChanged, onRestoreAuthor)",
     ]),
     "G4_跨设备": (APP, [

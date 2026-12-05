@@ -48,6 +48,8 @@
 - 版本三联动：version.properties + RELEASES 表顶 + claims/vX.json，`release_check.py` 绿。
 - 出包正门 `bash pkg.sh`，零参数（内置预编译→dry-run→出包→复核）。
 - 凭证零明文进仓（B-05）；三态诚实，查询失败不误报"无新版"（B-02）。
-- 发版固定动作：版本号+1 → RELEASES 一行 → HANDOFF 更新 → commit/tag → Release 传 APK → 回填 update.json md5/size → push。
+- 发版门（门 2）唯一入口 `bash publish.sh`（零参数：COS+ACL → GH Release → 切清单 → push → 端到端；`--dry-run` 只校验）；**禁止手工逐条敲发版动作**（v0.2.21 起，原「发版固定动作」手工序列作废）。门 1 出包仍走 `pkg.sh`。
+- **发布询问纪律（i安项目 I-01，每轮 APK 交付必问）**：每轮施工只要有 APK 交付（pkg.sh 出包完成），交付回复**必须先问用户「是否执行第二道门发布（publish.sh）？」**；不问就发、或问了静默当「不发」均不允许。脚本必须有、常驻，但**是否上线由用户每轮单独点头**——答「发布」才跑门 2，答「不/先放着」只交本地 APK、线上不动。判据：人工回读交付回复，有 APK 交付而无询问即未做到。
+- **版本号步进（v0.2.21 起）**：自 v0.2.21/code14 起，versionName 末位 +0.01（0.2.21→0.2.22→…→0.2.30，不回退到 0.2.3），versionCode 每次 +1；tag/Release/APK 名/claim 名随 versionName。
 - 改关键文本先查 `verify/account_gate.py` 锚点（G5/G8/G9 本轮已同步），否则 `pkg.sh` dry-run 会 ACCOUNT_GATE FAIL。
 - **统一入口纪律（v0.2.2 起，全板块通用）**：任何宫格 tile 点开的功能，一律「整页从顶部铺开」——`open==null` 只渲染宫格后 return；非空时 `PageNavBack` + 「◀ 返回」+ 标题，详情从顶部排列，禁止接在宫格底部。已达标：权益/工坊/宝藏/中台。卡内折叠（云盘监测每盘看细节、步骤卡展开、帮助折叠）属另一类交互，不在此纪律内。新增板块照此实现，不再逐个等用户反馈。

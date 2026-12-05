@@ -25,18 +25,21 @@
 - **主线一句话**：probe-hub 4K 画质判据 + 钩子自证账本 + 云取借鉴收口等 v0.8.89 系列（详见 520pro `docs/handoff_latest.md`——那里是 520pro 交接的真源，**指针不复制**，新沙箱 clone 后先读它）
 - **关键结论**（只记跨项目有效的）：技能路由取决于放不放平台项目根，不是用户级/项目级之分；持久云电脑沙箱跨会话可用、手机临时沙箱不可用（git 可恢复）；经验库 `experience_recurrence.json` 为机器记账，AI 不手工记账
 
-## 4. 知源app 项目（当前主线）
+## 4. 知源app 项目（当前主线 = i安 / zhiyuan-app）
 
-- **主线**：七步工坊（贴链接→解析→测活→净化→登录→清单→台账→转存）持续迭代
-- **最新交付**：v0.7.104/156 `知源-v0.7.104-流程八项优化版-debug.apk`（md5=4979b9838cfd9d9f849d2f9ee23863e7），zip 版在资料库，待真机验证 P1-P8 八项流程优化
-- **出包正门**：`bash pkg.sh`（零参数：预编译→dry-run→出包→回填→复核）
-- **关键契约**：版本三联动（version.properties + RELEASES 表顶占位 + claims/vX.json）；黑名单 `~/.codebuddy/blacklist.json`（字符串=按文件名、dict(path)=按路径拦子树）；台账 `purify_ledger.json` 带 link 来源；`runPipeline(keepBatch)` 别改回 run()；PurifyLoginCard 签名尾随 lambda 绑最后形参
-- **待办（B-14）**：owner=用户——真机验八项；owner=我——反馈后逐项修复；owner=我——PROGRESS 98-103 欠账如需补录再排
+- **项目**：i安（正式名，包名 `com.netdisk.app`）；真源仓 `github.com/tvbox342078879/zhiyuan-app` main 分支。**新线自 v0.1.0/code1 起算**；旧 0.1.x～0.7.x 已归档 `archive/pre-0.1/`，勿用；旧线 netdisk-app 非 git 仓，仅非真源同步。
+- **最新上线**：v0.2.2/code13（统一入口整页铺开 + builtin 发码闭环 + 通用入口不提权），md5 `318783227460eb7298012508a960d6ed`；云函数 `action=version` 端到端 PASS。**v0.2.21/code14 为施工治理固化版**（发布正门/询问纪律/版本号步进/接手 SOP），见 `RELEASES.md` 表顶。
+- **两道门（v0.2.21 起）**：门 1 出包 `bash pkg.sh`（零参数：预编译→dry-run→出包→复核）；门 2 发布 `bash publish.sh`（零参数：COS+ACL→GH Release→切清单→push→端到端，`--dry-run` 只校验）。**发布询问纪律 I-01**：每轮 APK 交付必先问用户「是否执行第二道门发布」，脚本常驻但上线每轮单独点头（写入 PROGRESS 硬约束 + `docs/COLD_START.md`）。
+- **版本号步进**：自 v0.2.21/code14 起 versionName 末位 +0.01、versionCode +1，tag/Release/APK 名随 versionName。
+- **新模型接手 SOP**：`docs/COLD_START.md`（8 节，随仓走）——身份/五步/通用纪律/项目纪律/注意/资产/仓库/速查；README 顶部已加入口。
+- **关键契约**：版本三联动（version.properties + RELEASES 表顶占位 + claims/vX.json，`release_check.py` 绿）；黑名单 `~/.codebuddy/blacklist.json`；台账 `purify_ledger.json` 带 link 来源；`runPipeline(keepBatch)` 别改回 run()；PurifyLoginCard 签名尾随 lambda 绑最后形参；改关键文案先查 `verify/account_gate.py` 锚点。
+- **账号/权限**：账号锁 accounts.status + 设备锁 devices.status（中台作者号封/解），体验档 24h，存量豁免；i Music 内置七源仅作者/存量/解锁可用，内置解锁码 plan=builtin 不提权。
+- **待办（B-14）**：owner=用户——真机验九项流程/门禁；owner=我——反馈后逐项修复；旧包降级与 qq/kuwo/5sing 取链待排（见 PROGRESS 待办表）。
 
 ## 5. 跨会话资产索引（资料库「知源app」文件夹，node=eQksSpJbZZ2IPkYU2EK1VK）
 
 25 项：项目账目（PROGRESS/RELEASES/交付状态/claims×5/LEDGER）、脚本正门（pkg.sh/ship.sh/机检体系 zip）、交付包（APK zip）、交接摘要×2、效果图×2、全局记忆与规则（经验库复发记账/病号映射表/两份规则 md）。
-**源码注意**：netdisk-app 非 git 仓，`app/` 源码整仓 tar 已入库（「知源app-源码整仓.tar.gz」，新沙箱解包即续作）。
+**源码注意**：真源 zhiyuan-app **源码已随仓**（git 跟踪 104 个 `.kt`），clone 即得，不再靠 tar 解包；旧线 netdisk-app 非 git 仓、`app/` 整仓 tar 仅历史归档（勿作真源）。新沙箱接手优先 clone 真源仓 + 读 `docs/COLD_START.md`。
 
 ## 6. 平台层结论（2026-12-04 排查）
 

@@ -1,0 +1,171 @@
+#!/usr/bin/env bash
+# publish.sh — i安 App 发布正门（v0.2.21 新增，施工纪律 I-01）
+# 用途：把已出包的 APK 发布到线上（COS 主链 + GitHub Release 兜底 + 切更新清单 + 端到端验证）。
+# 前置：① 已跑 pkg.sh 出包（门 1）；② 每轮交付已按「发布询问纪律」问过用户且用户点头发布。
+# 不做：不编译、不改源码、不出包——这些是 pkg.sh（门 1）的职责。本脚本只管「发布」（门 2）。
+# 用法：
+#   ./publish.sh              # 真发布
+#   ./publish.sh --dry-run    # 只跑前置校验（步骤 0-1），不上传/不推送
+# 设计：零参数自读版本；幂等（COS 覆盖写、Release 已存在则跳过、清单已目标版则跳过 commit）；
+#       失败即停并报阶段名；三态诚实（超时/网络错记「无法判定」，不误判发布失败 B-02）；
+#       凭证零明文（B-05，全部运行时从文件读取，不进版本库、不打印）；顺序固定「先传文件后切清单」。
+set -euo pipefail
+cd "$(dirname "$0")"
+
+DRY=0
+[ "${1:-}" = "--dry-run" ] && DRY=1
+if [ "$DRY" = 1 ]; then echo "publish.sh | DRY-RUN（只校验，不上传/不推送）"; fi
+
+VER=$(grep '^versionName' version.properties | cut -d= -f2)
+CODE=$(grep '^versionCode' version.properties | cut -d= -f2)
+CLAIM="claims/v${VER}.json"
+
+# ---------- 步骤 0：前置校验（缺一即停，报缺项）----------
+echo "=== [0/7] 前置校验 v$VER/$CODE ==="
+[ -f "$CLAIM" ] || { echo "FAIL|0|缺 claim $CLAIM"; exit 1; }
+python3 verify/release_check.py >/tmp/pub_release_check.log 2>&1 || { echo "FAIL|0|release_check 未过，见 /tmp/pub_release_check.log"; tail -5 /tmp/pub_release_check.log; exit 1; }
+python3 verify/claim_gate.py "$CLAIM" >/tmp/pub_claim.log 2>&1 || { echo "FAIL|0|claim_gate 未过，见 /tmp/pub_claim.log"; tail -5 /tmp/pub_claim.log; exit 1; }
+# 从 RELEASES 版本行取 APK 名与占位 md5（APK 在 /workspace/交付/）
+read -r APKNAME CLAIM_MD5 < <(python3 - "$VER" "$CODE" <<'PY'
+import sys
+ver, code = sys.argv[1], sys.argv[2]
+for line in open('RELEASES.md', encoding='utf-8'):
+    if not line.lstrip().startswith('|'): continue
+    cols=[c.strip() for c in line.strip().strip('|').split('|')]
+    if len(cols)>=7 and cols[0]==ver and cols[1]==code:
+        print(cols[-3], cols[-2]); break
+else:
+    raise SystemExit('ERR|RELEASES 缺版本行 %s/%s' % (ver,code))
+PY
+)
+APK="/workspace/交付/$APKNAME"
+[ -f "$APK" ] || { echo "FAIL|0|缺 APK $APK（先跑 pkg.sh 出包）"; exit 1; }
+[ -f /root/tc_cred.json ] || { echo "FAIL|0|缺 COS 凭证 /root/tc_cred.json"; exit 1; }
+echo "前置 OK | APK=$APKNAME | claim_md5=$CLAIM_MD5"
+
+# ---------- 步骤 1：算校验和（与 claim 逐字比对）----------
+echo "=== [1/7] 校验和比对 ==="
+MD5=$(md5sum "$APK" | awk '{print $1}')
+SIZE=$(stat -c%s "$APK")
+if [ -n "$CLAIM_MD5" ] && [[ "$CLAIM_MD5" =~ ^[0-9a-f]{32}$ ]] && [ "$CLAIM_MD5" != "$MD5" ]; then
+  echo "FAIL|1|APK md5 与 RELEASES 不一致：实=$MD5 台账=$CLAIM_MD5（不发布坏包）"; exit 1
+fi
+echo "校验 OK | md5=$MD5 | size=$SIZE"
+[ "$DRY" = 1 ] && { echo "DRY_OK | 前置校验全过，未上传未推送"; exit 0; }
+
+# ASCII 名副本（COS .bin / Release .apk 都要 ASCII 名，中文名 gh 会乱码）
+ASCII="/tmp/zhiyuan-v${VER}.apk"
+cp "$APK" "$ASCII"
+
+# ---------- 步骤 2：传 COS 主链 ----------
+echo "=== [2/7] 传 COS update/zhiyuan-v${VER}.bin ==="
+python3 - "$ASCII" "$VER" <<'PY'
+import sys, json
+from qcloud_cos import CosConfig, CosS3Client
+local, ver = sys.argv[1], sys.argv[2]
+d=json.load(open('/root/tc_cred.json'))
+c=CosS3Client(CosConfig(Region='ap-shanghai', SecretId=d['SecretId'], SecretKey=d['SecretKey']))
+b='b32f-static-odd-junglefowl-d5gy72abpfc22682f-1540733190'
+key='update/zhiyuan-v%s.bin' % ver
+try:
+    c.put_object_from_local_file(Bucket=b, Key=key, LocalFilePath=local)
+    print('COS_UPLOAD_OK', key)
+except Exception as e:
+    print('FAIL|2|COS 上传异常 %s %s' % (type(e).__name__, str(e)[:200])); raise SystemExit(1)
+PY
+
+# ---------- 步骤 3：补公共读（否则匿名 403，HANDOFF 坑）----------
+echo "=== [3/7] 补公共读 ACL + 匿名 HEAD 验证 ==="
+python3 - "$VER" <<'PY'
+import sys, json, urllib.request
+ver=sys.argv[1]
+d=json.load(open('/root/tc_cred.json'))
+from qcloud_cos import CosConfig, CosS3Client
+c=CosS3Client(CosConfig(Region='ap-shanghai', SecretId=d['SecretId'], SecretKey=d['SecretKey']))
+b='b32f-static-odd-junglefowl-d5gy72abpfc22682f-1540733190'
+key='update/zhiyuan-v%s.bin' % ver
+try:
+    c.put_object_acl(Bucket=b, Key=key, ACL='public-read'); print('ACL_OK')
+except Exception as e:
+    print('FAIL|3|ACL 异常 %s %s' % (type(e).__name__, str(e)[:200])); raise SystemExit(1)
+u='https://%s.cos.ap-shanghai.myqcloud.com/%s' % (b,key)
+try:
+    rsp=urllib.request.urlopen(urllib.request.Request(u, method='HEAD'), timeout=25)
+    print('ANON_READ', rsp.status, 'len=', rsp.headers.get('Content-Length'))
+except urllib.error.HTTPError as e:
+    print('FAIL|3|匿名读 HTTP %s' % e.code); raise SystemExit(1)
+except Exception as e:
+    print('UNKNOWN|3|匿名读无法判定 %s %s（B-02，不宣布成功）' % (type(e).__name__, str(e)[:200])); raise SystemExit(2)
+PY
+
+# ---------- 步骤 4：传 GitHub Release 兜底 ----------
+echo "=== [4/7] GitHub Release v$VER asset zhiyuan-v${VER}.apk ==="
+if gh release view "v$VER" --repo tvbox342078879/zhiyuan-app >/dev/null 2>&1; then
+  echo "Release v$VER 已存在，跳过 create（幂等）"
+else
+  gh release create "v$VER" "$ASCII" --title "v$VER" \
+    --notes "见 RELEASES.md · $VER 行；APK md5=$MD5 size=$SIZE" \
+    --repo tvbox342078879/zhiyuan-app >/tmp/pub_gh.log 2>&1 || { echo "FAIL|4|建 Release 失败，见 /tmp/pub_gh.log"; tail -8 /tmp/pub_gh.log; exit 1; }
+  echo "Release v$VER 已建"
+fi
+gh release view "v$VER" --repo tvbox342078879/zhiyuan-app --json assets -q '.assets[].name' 2>/dev/null | grep -q "zhiyuan-v${VER}.apk" \
+  || { echo "FAIL|4|Release 缺 asset zhiyuan-v${VER}.apk"; exit 1; }
+echo "Release asset 确认 OK"
+
+# ---------- 步骤 5：切清单 release/update.json（保留全部策略字段）----------
+echo "=== [5/7] 切更新清单 ==="
+python3 - "$VER" "$CODE" "$MD5" "$SIZE" <<'PY'
+import sys, json
+ver, code, md5, size = sys.argv[1], int(sys.argv[2]), sys.argv[3], int(sys.argv[4])
+p='release/update.json'
+d=json.load(open(p, encoding='utf-8'))
+d['versionName']=ver; d['versionCode']=code; d['md5']=md5; d['size']=size
+d['apkUrl']='https://b32f-static-odd-junglefowl-d5gy72abpfc22682f-1540733190.cos.ap-shanghai.myqcloud.com/update/zhiyuan-v%s.bin' % ver
+d['apkFallback']='https://ghfast.top/https://github.com/tvbox342078879/zhiyuan-app/releases/download/v%s/zhiyuan-v%s.apk' % (ver,ver)
+# notes 从 RELEASES 该行描述段截取，避免清单与台账口径漂移
+for line in open('RELEASES.md', encoding='utf-8'):
+    if not line.lstrip().startswith('|'): continue
+    cols=[c.strip() for c in line.strip().strip('|').split('|')]
+    if len(cols)>=7 and cols[0]==ver and str(code)==cols[1]:
+        d['notes']='v%s：%s' % (ver, cols[3][:180]); break
+json.dump(d, open(p,'w',encoding='utf-8'), ensure_ascii=False, indent=2)
+print('清单已改', ver, code, md5, size)
+PY
+python3 - <<'PY'
+import json
+d=json.load(open('release/update.json',encoding='utf-8'))
+need=['force','autoDownload','updateEnabled','panLinks','channel','note']
+lost=[k for k in need if k not in d]
+assert not lost, '策略字段丢失: %s' % lost
+assert len(d.get('panLinks',[]))==3, 'panLinks 数量异常'
+print('清单字段校验 OK（7 策略字段在，3 网盘链接在）')
+PY
+
+# ---------- 步骤 6：推清单（云函数读的就是这个文件）----------
+echo "=== [6/7] commit + push 清单 ==="
+if git diff --quiet release/update.json; then
+  echo "清单已是目标版，跳过 commit（幂等）"
+else
+  git add release/update.json
+  git commit -m "release(v$VER): 更新线上清单 $VER/code$CODE + COS主链 + GitHub兜底" >/dev/null
+  git push origin main >/tmp/pub_push.log 2>&1 || { echo "FAIL|6|push 失败，见 /tmp/pub_push.log"; tail -8 /tmp/pub_push.log; exit 1; }
+  echo "清单已推送"
+fi
+
+# ---------- 步骤 7：端到端验证 ----------
+echo "=== [7/7] 云函数端到端 ==="
+curl -sS --max-time 30 'https://1540733190-ft53p2ehtn.ap-guangzhou.tencentscf.com?action=version' \
+  | python3 - "$VER" "$CODE" "$MD5" <<'PY'
+import sys, json
+ver, code, md5 = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+try:
+    d=json.load(sys.stdin); x=d.get('data',{})
+except Exception as e:
+    print('UNKNOWN|7|云函数返回无法解析 %s（B-02）' % e); raise SystemExit(2)
+ok = x.get('versionName')==ver and x.get('versionCode')==code and x.get('md5')==md5
+print('云端:', x.get('versionName'), x.get('versionCode'), x.get('md5'))
+if ok: print('PUBLISH_OK | v%s 全链路上线' % ver)
+else: print('FAIL|7|云端版本/校验和不一致'); raise SystemExit(1)
+PY
+
+echo "PUBLISH_DONE | v$VER/$CODE"

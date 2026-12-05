@@ -1,11 +1,11 @@
 {
-  "ver": "0.2.2",
-  "code": 13,
-  "apk_path": "/workspace/交付/i安-v0.2.2-统一入口+builtin发码版-debug.apk",
-  "md5": "318783227460eb7298012508a960d6ed",
+  "ver": "0.2.21",
+  "code": 14,
+  "apk_path": "/workspace/交付/i安-v0.2.21-施工治理固化版-debug.apk",
+  "md5": "cfe24ddee51fdccb001f5188c9383eaf",
   "size": 75257800,
   "ship_state": "COMPLETE",
   "可交付": true,
   "note": "机检通过，机器凭据 COMPLETE，可交付已验证",
-  "updated_at": 1796474511
+  "updated_at": 1796477141
 }

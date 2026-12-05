@@ -1,0 +1,53 @@
+{
+  "version": "v0.2.21",
+  "desc": "施工治理固化：publish.sh 发布正门 + 发布询问纪律 I-01 + 版本号步进 + COLD_START 接手 SOP",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.21/code14 + 版本号步进条文",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.21"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=14"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.21 | 14 |"},
+        {"type": "contains", "file": "PROGRESS.md", "needle": "末位 +0.01（0.2.21→0.2.22"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "publish.sh 发布正门存在且零参数、dry-run、幂等、端到端",
+      "checks": [
+        {"type": "exists", "file": "publish.sh", "needle": ""},
+        {"type": "contains", "file": "publish.sh", "needle": "./publish.sh --dry-run"},
+        {"type": "contains", "file": "publish.sh", "needle": "先传文件后切清单"},
+        {"type": "contains", "file": "publish.sh", "needle": "action=version"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "发布询问纪律 I-01 写入 PROGRESS 硬约束",
+      "checks": [
+        {"type": "contains", "file": "PROGRESS.md", "needle": "发布询问纪律（i安项目 I-01，每轮 APK 交付必问）"},
+        {"type": "contains", "file": "PROGRESS.md", "needle": "是否执行第二道门发布（publish.sh）？"},
+        {"type": "contains", "file": "PROGRESS.md", "needle": "是否上线由用户每轮单独点头"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "COLD_START 接手 SOP 8 节存在并含发布铁律",
+      "checks": [
+        {"type": "exists", "file": "docs/COLD_START.md", "needle": ""},
+        {"type": "contains", "file": "docs/COLD_START.md", "needle": "## 0. 身份定位"},
+        {"type": "contains", "file": "docs/COLD_START.md", "needle": "## 7. 速查表"},
+        {"type": "contains", "file": "docs/COLD_START.md", "needle": "发布铁律"}
+      ]
+    },
+    {
+      "id": "C5",
+      "desc": "README 顶部加入 COLD_START 入口 + handoff 更新到 v0.2.2 现状",
+      "checks": [
+        {"type": "contains", "file": "README.md", "needle": "docs/COLD_START.md"},
+        {"type": "contains", "file": "docs/handoff_latest.md", "needle": "v0.2.2"}
+      ]
+    }
+  ]
+}

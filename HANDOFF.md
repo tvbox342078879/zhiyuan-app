@@ -1,16 +1,17 @@
 # HANDOFF — 交接真源（每次交付更新）
 
-> 更新：2026-12-05 · 新线 v0.1.0 / code 1 · 身份 `netdisk-app-dev`「知源·Android网盘助手」
+> 更新：2026-12-05 · 新线 v0.1.1 / code 2 · 身份 `netdisk-app-dev`「知源·Android网盘助手」
 
 ## 当前状态
 
-- **新线已建立并推远端**：以资料库 0.7.105（播放优化版10）源码树为基线，版本 0.1.0/code1 起算。旧 0.7.x 线作废、进 `archive/pre-0.1/`。远端 `tvbox342078879/zhiyuan-app` main 分支，tag `base/0.1.0`、Release `v0.1.0`。
-- **五期已全部完工**：
-  - 第 0 期：基线包编译 rc=0（3m53s，73.9MB，JDK 20 可编）。
-  - 第 1 期：git 真源五件套（README/HANDOFF/PROGRESS/RELEASES/docs/项目地图）+ `.gitignore` + tag。
-  - 第 3 期：云函数 `action=version` 部署 SCF，`curl ?action=version` 返回 v0.1.0 清单 code 200；`release/update.json` + `docs/自动更新契约.md`。
-  - 第 4 期：权益宫格第 12 格「检查更新」+ `UpdateClient`（三态诚实/主备链/md5/FileProvider 安装）+ `UpdatePanel`；编译 rc=0（1m16s，新增代码无警告）；claim 6/6。
-  - 第 5 期：`./pkg.sh` 出包 SHIP_OK，APK md5 `583497eae91a370dc96cb8529b2b782d`、size 73983588；GitHub Release v0.1.0 asset 直链 200；回填 update.json 后云函数端到端返回新 md5。
+- **新线已建立并推远端**：以资料库 0.7.105（播放优化版10）源码树为基线，版本 0.1.1/code2 起算（基线 v0.1.0/code1）。旧 0.7.x 线作废、进 `archive/pre-0.1/`。远端 `tvbox342078879/zhiyuan-app` main 分支，tag `base/0.1.0`、Release `v0.1.0`（引导版）、`v0.1.1`（当前）。
+- **v0.1.1 授权码体系整理（用户实测 4 处反馈，本版已修）**：
+  1. 中台「发授权码」点开给真签发表单（`MainActivity.kt` 中台 `when(cur)` 的 `"issue" -> SignCard`，非作者仍走 `curLocked` 门禁）。
+  2. 权益「授权码升级」重排三区：① 我的配备码（设备号+复制）② 输入授权码 ③ 作者签发区（仅 `RoleGate.canSign` 可见）；等级 chip 改短标签「星耀/钻石/体验/黄金/青铜」防竖排挤压。
+  3. 取消「我的等级」的「当前等级」卡，设备号+复制移入配备码区；当前等级状态仍在「账号系统」卡。
+  4. 「我的等级」全量改名「权益速览」（宫格/标题/跳转/注释共 7 处）。
+- **五期自动更新闭环已完工**（v0.1.0）：云函数 `action=version` 部署 SCF，`curl ?action=version` 返回清单 code 200；`release/update.json` 契约；权益宫格第 12 格「检查更新」+ `UpdateClient`（三态诚实/主备链/md5/FileProvider 安装）；`./pkg.sh` 出包 SHIP_OK。
+- **v0.1.1 出包凭据**：APK md5 `96fe9203714774a444d248c0aae465e4`、size 73983588；编译 rc=0（58s）；claim 6/6；账号闸门 222/222；`SHIP_OK`；GitHub Release v0.1.1 asset 直链 302→200、size 一致。
 - **凭证**：`~/.git-credentials` + `~/.config/gh/hosts.yml`（gh 已登录 tvbox342078879）+ `/root/tc_cred.json`（0600，腾讯云子账号 usrsig-agent，仅 list_buckets 可读）。
 - **COS 写权限实测不通**：两个凭证 `put_object` 均 AccessDenied；已降级 git 兜底，APK 走 GitHub Releases。要切回 COS 需主账号给子账号加 `cos:PutObject` 策略，之后把 update.json 的 `apkUrl` 改 COS、`apkFallback` 保留 Releases。
 
@@ -23,6 +24,7 @@
 | 基线包 | 资料库「0.7.105 播放优化版10」= 本仓 `app/` 源码 |
 | 真源 | version.properties（版本）/ PROGRESS.md（进度）/ HANDOFF.md（状态）/ RELEASES.md（台账） |
 | update.json | 部署侧写、App 侧读的更新契约，git 真源，云函数代理查询 |
+| 权益速览 | 原「我的等级」，v0.1.1 改名；等级权益一览表在它下面 |
 
 ## 习惯（用户偏好，违反会被纠正）
 
@@ -30,12 +32,13 @@
 - **要实测别猜**：报错/超时=无法判定，不给肯定否定结论；"编译未跑"就明说未跑。
 - **别跑偏**：用户说百度就别按夸克修；用户说暂停就停。改动前先确认基线。
 - 用户不耐烦反复拍板：默认值能定的就定，只在真正分叉处问。
+- 用户给效果图/截图＝已认可样式，照着做，不自行改排版。
 
 ## 下一步（B-14 带 owner）
 
-1. owner=用户：卸载旧包 code157，手动装 `/workspace/交付/知源-v0.1.0-基线版-debug.apk`（跨 code 降级，Android 拒覆盖，这是最后一次手动）。
-2. owner=用户：装后在权益页第 12 格点「检查更新」，确认走通「查版本→说明→下载→md5→安装」。
-3. owner=我：真机验证反馈有问题时按 `^e:`/errno 定位修，发 v0.1.1（版本三联动 + RELEASES 一行 + HANDOFF 更新 + commit/tag + Release 传 APK + 回填 update.json）。
+1. owner=用户：卸载旧包 code157，手动装 `/workspace/交付/知源-v0.1.1-授权码整理版-debug.apk`（跨 code 降级，Android 拒覆盖，这是最后一次手动）。v0.1.0 用户可直接覆盖（code2>code1）。
+2. owner=用户：真机验证 v0.1.1 四处改动——中台发授权码出真表单、权益三区排版、配备码复制、权益速览改名；有问题回传现象。
+3. owner=我：真机反馈有问题时按现象定位修，发 v0.1.2（版本三联动 + RELEASES 一行 + HANDOFF 更新 + commit/tag + Release 传 APK + 回填 update.json）。
 4. owner=我：冷启动静默查更新（本期先做手动入口）——首页轻提示 + 宫格红点，不弹窗打扰。
 5. owner=我：基线未决项（见 `docs/功能清单.md`）——版8/9/10 交互真机回归、qq/kuwo/5sing 取链缺口。
 
@@ -46,3 +49,8 @@
 | git/gh | `~/.git-credentials`、`~/.config/gh/hosts.yml` | 已验，gh 已登录 |
 | 腾讯云 COS | `/root/tc_cred.json`（0600） | 已验：list_buckets OK，**写权限 AccessDenied** |
 | 备份原件 | 资料库「知源app」文件夹 node=eQksSpJbZZ2IPkYU2EK1VK 三个凭证 zip | 本轮自取过腾讯云那份 |
+
+## 施工注意（v0.1.1 踩坑记）
+
+- 改「我的等级」等关键文本时，`verify/account_gate.py` 的 G5/G8/G9 硬闸锚点会过期——本轮已同步为新文本（G5 签发门禁改块形式 `if (RoleGate.canSign(role)) {`，G8/G9 改名权益速览）。**下次动这些文本前先看该文件锚点**，否则 `pkg.sh` 会在 dry-run 阶段 ACCOUNT_GATE FAIL。
+- claim 的 needle 必须抄源码真实字面量：标题用的是变量 `rightsOpen!!` 不是字面量，别写 `Text("权益速览"...)` 这种不存在的串。

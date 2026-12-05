@@ -68,7 +68,7 @@ ANCHORS = {
         "ConsoleScreen(deviceId, activeRole, isAuthor)",
         "NetDiskScreen(activeRole, deviceId)",
         "ProfileScreen(activeRole, license, deviceId, onLicense, authorBaseline",
-        "RoleGate.canSign(role)) SignCard",
+        "if (RoleGate.canSign(role)) {",   # v0.1.1：签发区改块形式，中台 issue 入口仍走 SignCard
     ]),
     "G6_客户端配额": (TIER, [
         "Role.DIAMOND, Role.TRIAL -> DIAMOND",
@@ -83,17 +83,19 @@ ANCHORS = {
         'if (authorBaseline) AuthorTierSwitchCard(ctx, onTierChanged, onRestoreAuthor)',
     ]),
     # G8 账号系统宫格同层入口：与每日签到平级；点开才展开账号卡；首屏不再常驻大卡
+    # v0.1.1：「我的等级」改名「权益速览」，锚点同步（改名不改门禁语义）
     "G8_账号系统宫格入口": (APP, [
-        'val items = listOf("账号系统", "我的等级", "每日签到", "授权码升级", "下载线程") +',
+        'val items = listOf("账号系统", "权益速览", "每日签到", "授权码升级", "下载线程") +',
         '"账号系统" to "👤"',
         '"账号系统" to Color(0xFF6A5ACD)',
         'if (rightsOpen == "账号系统") AccountCard(deviceId, accountRole = accountRole, displayRole = displayRole,',
     ]),
-    # G9 去重重排：权益唯一真源在「我的等级」四列表格；账号卡不再重复当前等级/权限清单
+    # G9 去重重排：权益唯一真源在「权益速览」四列表格；账号卡不再重复当前等级/权限清单
+    # v0.1.1：「我的等级」改名「权益速览」，锚点同步
     "G9_去重重排": (APP, [
         'Text("如何升级等级"',
         'if (authorBaseline) Text("作者切档请到「账号系统」→"',
-        'modifier = Modifier.clickable { onNavigate("我的等级") })',
+        'modifier = Modifier.clickable { onNavigate("权益速览") })',
     ]),
     # G10 权益矩阵：按 app 板块分区 × 五档，绿圈开放/红圈不开放/数字配额，当前档位浅黄高亮
     "G10_权益矩阵": (APP, [

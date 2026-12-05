@@ -13,20 +13,22 @@
 | 3 部署侧 | 云函数 `action=version` + `release/update.json` + 契约文档 | `curl ?action=version` code 200；commit f91fcb7 | ✅ 2026-12-05 |
 | 4 App 侧 | 宫格第12格 + UpdateClient + UpdatePanel + FileProvider cache-path | 编译 rc=0（1m16s）；claim 6/6；出包 dry-run 全过；commit a01f182 | ✅ 2026-12-05 |
 | 5 出包闭环 | `./pkg.sh` 出包 + md5 回填 + Release + 端到端验证 | SHIP_OK；APK md5 `583497eae91a370dc96cb8529b2b782d`/size 73983588；Release asset 直链 200；云函数回传新 md5；commit 13e580e | ✅ 2026-12-05 |
+| v0.1.1 授权码整理 | 中台发授权码真入口 + 权益三区重排 + 取消当前等级卡 + 改名权益速览 + 短标签 | 编译 rc=0（58s）；claim 6/6；账号闸门 222/222；SHIP_OK md5 `96fe9203714774a444d248c0aae465e4`/size 73983588；Release v0.1.1 直链 302→200 | ✅ 2026-12-05 |
 
 ## 在途
 
 | 项 | owner | next | due |
 |---|---|---|---|
-| 用户真机装引导版并验升级闭环 | 用户 | 卸载旧包 → 装 v0.1.0 → 权益页第12格点更新 | 用户方便时 |
+| 用户真机验 v0.1.1 四处改动 | 用户 | 装 v0.1.1 → 中台签发/权益三区/配备码复制/权益速览逐项验 | 用户方便时 |
 
 ## 待办（B-14）
 
 | 项 | owner | next | due |
 |---|---|---|---|
-| 旧包 code157 → 新线 code1 降级 | 用户 | 首版必须卸载旧包手动装一次 | 装引导版时 |
+| 旧包 code157 → 新线 code2 降级 | 用户 | 首版必须卸载旧包手动装一次；v0.1.0 用户可直接覆盖（code2>code1） | 装 v0.1.1 时 |
 | COS 写权限不通，APK 暂走 Releases（国内偏慢） | 我 | 待主账号给 usrsig-agent 加 `cos:PutObject` 后切回 COS 主链 | 用户开通策略后 |
-| 冷启动静默查更新（本期先做手动入口） | 我 | 首页轻提示 + 宫格红点，不弹窗打扰 | v0.1.1 |
+| 冷启动静默查更新（本期先做手动入口） | 我 | 首页轻提示 + 宫格红点，不弹窗打扰 | v0.1.2 |
+| 项目地图.md 补 v0.1.1 行号指针（权益速览/三区/中台issue） | 我 | 更新 docs/项目地图.md 的关键文件指针 | v0.1.2 |
 | 版8/9/10 三项交互真机回归未完成 | 用户 | 用户真机验（横屏不退出/点歌不跳转/线路切换） | 用户方便时 |
 | qq/kuwo/5sing 搜得到取不了（music_shim url_auto 未实现） | 我 | 排期补取链 | 后续版本 |
 
@@ -36,3 +38,4 @@
 - 出包正门 `bash pkg.sh`，零参数（内置预编译→dry-run→出包→复核）。
 - 凭证零明文进仓（B-05）；三态诚实，查询失败不误报"无新版"（B-02）。
 - 发版固定动作：版本号+1 → RELEASES 一行 → HANDOFF 更新 → commit/tag → Release 传 APK → 回填 update.json md5/size → push。
+- 改关键文本先查 `verify/account_gate.py` 锚点（G5/G8/G9 本轮已同步），否则 `pkg.sh` dry-run 会 ACCOUNT_GATE FAIL。

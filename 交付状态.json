@@ -1,11 +1,11 @@
 {
-  "ver": "0.1.0",
-  "code": 1,
-  "apk_path": "/workspace/交付/知源-v0.1.0-基线版-debug.apk",
-  "md5": "583497eae91a370dc96cb8529b2b782d",
+  "ver": "0.1.1",
+  "code": 2,
+  "apk_path": "/workspace/交付/知源-v0.1.1-授权码整理版-debug.apk",
+  "md5": "96fe9203714774a444d248c0aae465e4",
   "size": 73983588,
   "ship_state": "COMPLETE",
   "可交付": true,
   "note": "机检通过，机器凭据 COMPLETE，可交付已验证",
-  "updated_at": 1796450809
+  "updated_at": 1796452273
 }

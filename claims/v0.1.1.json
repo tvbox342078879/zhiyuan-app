@@ -1,0 +1,59 @@
+{
+  "version": "v0.1.1",
+  "desc": "授权码体系整理：中台发授权码给真签发表单入口；权益授权码升级重排三区（配备码/输入/作者签发）；取消当前等级卡、设备号移入配备码区；我的等级改名权益速览。",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动：version.properties / RELEASES.md / build.gradle.kts 一致",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.1.1"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=2"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.1.1 | 2 |"},
+        {"type": "contains", "file": "app/build.gradle.kts", "needle": "version.properties"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "中台发授权码给真入口：点开直接渲染 SignCard 签发表单，非作者仍走门禁",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "\"issue\" -> SignCard(ctx, deviceId)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "非作者已被上面 curLocked 门禁拦住"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "授权码升级三区重排：①配备码 ②输入授权码 ③作者签发区仅作者可见",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "① 我的配备码（本机设备号）"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "② 输入授权码（验证升级）"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "③ 作者签发区（仅作者可见）"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "if (RoleGate.canSign(role)) {"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "取消当前等级卡、设备号+复制移入配备码区；我的等级改名权益速览全量 7 处",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "原「当前等级」卡已取消"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "listOf(\"账号系统\", \"权益速览\", \"每日签到\""},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "onNavigate(\"权益速览\")"}
+      ]
+    },
+    {
+      "id": "C5",
+      "desc": "等级 chip 短标签（星耀/钻石/体验/黄金/青铜），去掉英文前缀防竖排挤压",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "\"AUTHOR\" -> \"星耀\"; \"DIAMOND\" -> \"钻石\""}
+      ]
+    },
+    {
+      "id": "C6",
+      "desc": "自动更新闭环保留：第12格检查更新入口 + 云函数 version action + 清单契约",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "if (rightsOpen == \"检查更新\") UpdatePanel()"},
+        {"type": "contains", "file": "signer_fn/index.py", "needle": "action == \"version\""},
+        {"type": "contains", "file": "release/update.json", "needle": "versionCode"}
+      ]
+    }
+  ]
+}

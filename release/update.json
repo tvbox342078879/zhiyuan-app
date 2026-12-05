@@ -1,11 +1,11 @@
 {
-  "versionName": "0.1.0",
-  "versionCode": 1,
-  "apkUrl": "https://github.com/tvbox342078879/zhiyuan-app/releases/download/v0.1.0/zhiyuan-v0.1.0.apk",
-  "apkFallback": "https://github.com/tvbox342078879/zhiyuan-app/releases/download/v0.1.0/zhiyuan-v0.1.0.apk",
-  "md5": "583497eae91a370dc96cb8529b2b782d",
+  "versionName": "0.1.1",
+  "versionCode": 2,
+  "apkUrl": "https://github.com/tvbox342078879/zhiyuan-app/releases/download/v0.1.1/zhiyuan-v0.1.1.apk",
+  "apkFallback": "https://github.com/tvbox342078879/zhiyuan-app/releases/download/v0.1.1/zhiyuan-v0.1.1.apk",
+  "md5": "96fe9203714774a444d248c0aae465e4",
   "size": 73983588,
-  "notes": "新线基线：以资料库 0.7.105 全套功能为源码基线，版本从 0.1.0 重起。本版为引导版，含检查更新入口；旧包 code157 需卸载后手动装一次。",
+  "notes": "v0.1.1 授权码体系整理：中台发授权码给真签发表单入口；权益授权码升级重排三区（配备码/输入/作者签发）；取消当前等级卡、设备号移入配备码区；我的等级改名权益速览。",
   "force": false,
   "channel": "github-releases",
   "note": "COS 主通道凭证无写权限（实测 AccessDenied），降级走 git 兜底通道；两个地址暂同，后续 COS 开通后 apkUrl 改 COS、apkFallback 保留 Releases。"

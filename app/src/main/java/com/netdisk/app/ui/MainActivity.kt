@@ -6395,6 +6395,8 @@ fun ConsoleScreen(deviceId: String, role: Role = Role.AUTHOR, accountAuthor: Boo
                         Spacer(Modifier.height(4.dp))
                         Text("到「权益」页「授权码升级」输入对应授权码解锁", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
                     } else when (cur) {
+                        // v0.1.1：中台「发授权码」给真入口——作者点开直接签发；非作者已被上面 curLocked 门禁拦住显示升级引导
+                        "issue" -> SignCard(ctx, deviceId)
                         "ledger" -> SignLedgerBody()
                         "users" -> AccountBoardBody()
                         "cloudmon" -> CloudMonitorBoard(ctx)
@@ -6717,8 +6719,8 @@ private fun SignCard(ctx: android.content.Context, selfDevice: String) {
                         if (r == "TRIAL") plan = "trial"           // 体验自动切 24h
                         else if (plan == "trial") plan = "year"    // 离开体验恢复默认
                     }, label = { Text(when (r) {
-                        "AUTHOR" -> "AUTHOR 星耀"; "DIAMOND" -> "DIAMOND 钻石"
-                        "TRIAL" -> "TRIAL 体验"; "USER" -> "USER 黄金"; else -> "GUEST 青铜"
+                        "AUTHOR" -> "星耀"; "DIAMOND" -> "钻石"
+                        "TRIAL" -> "体验"; "USER" -> "黄金"; else -> "青铜"
                     }) })
                 }
             }
@@ -6861,13 +6863,13 @@ private fun RightsGrid(ctx: Context, onOpen: (String) -> Unit) {
     // v0.7.49：浏览/下载/操作三卡平铺进宫格，与密码箱等同级；入口 label/icon/色全从 BUCKETS 真源生成（M2）
     val historyEntries = ActivityLog.BUCKETS.associate { it.label to it }
     // v0.7.57 账号系统与每日签到同层：从宫格顶部常驻大卡收成宫格入口，点开才展开账号卡
-    val items = listOf("账号系统", "我的等级", "每日签到", "授权码升级", "下载线程") +
+    val items = listOf("账号系统", "权益速览", "每日签到", "授权码升级", "下载线程") +
         historyEntries.keys.toList() + listOf("密码箱", "诊断中心", "数据找回", "检查更新")
-    val icons = mapOf("账号系统" to "👤", "我的等级" to "👑", "每日签到" to "📅", "授权码升级" to "🔑",
+    val icons = mapOf("账号系统" to "👤", "权益速览" to "👑", "每日签到" to "📅", "授权码升级" to "🔑",
         "下载线程" to "⚡", "密码箱" to "🔒", "诊断中心" to "🛠", "数据找回" to "🔄", "检查更新" to "⬆") +
         historyEntries.mapValues { it.value.icon }
     // D：按中台样式给每块配独立色，统一 4 列彩色圆角块
-    val tints = mapOf("账号系统" to Color(0xFF6A5ACD), "我的等级" to Color(0xFF8E6BB5), "每日签到" to Color(0xFFB8860B),
+    val tints = mapOf("账号系统" to Color(0xFF6A5ACD), "权益速览" to Color(0xFF8E6BB5), "每日签到" to Color(0xFFB8860B),
         "授权码升级" to Color(0xFF5B7FC7), "下载线程" to Color(0xFF4A9D8E),
         "密码箱" to Color(0xFFC2185B), "诊断中心" to Color(0xFF607D8B), "数据找回" to Color(0xFF2E7D6B),
         "检查更新" to Color(0xFF3F7DB0)) +
@@ -6905,10 +6907,6 @@ fun ProfileScreen(role: Role, license: LicenseInfo = LicenseInfo(), deviceId: St
 
     fun refresh() { scope.launch { states = withContext(Dispatchers.IO) { CredentialStore.states() } } }
     LaunchedEffect(Unit) { refresh(); sync = mr.optIn }
-    val expireText = if (license.expireMs > 0)
-        java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(java.util.Date(license.expireMs))
-    else "—"
-
     fun copyText(label: String, value: String) {
         val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
         cm?.setPrimaryClip(android.content.ClipData.newPlainText(label, value))
@@ -6934,36 +6932,7 @@ fun ProfileScreen(role: Role, license: LicenseInfo = LicenseInfo(), deviceId: St
         if (rightsOpen == "账号系统") AccountCard(deviceId, accountRole = accountRole, displayRole = displayRole,
             authorBaseline = authorBaseline, onTierChanged = onTierChanged,
             onRestoreAuthor = onRestoreAuthor, onNavigate = { rightsOpen = it })
-        if (rightsOpen == "我的等级") PanelCard(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp)) {
-                Text("当前等级：${Tier.baseOf(displayRole).label}", style = MaterialTheme.typography.titleMedium)
-                Text(when (license.status) {
-                    LicenseStatus.VALID -> "${license.planLabel} · 剩余 ${license.remainDays} 天 · 到期 $expireText"
-                    LicenseStatus.EXPIRED -> "${license.planLabel}已过期 ${-license.remainDays} 天 → 到首页搜索板块的反馈通道续费"
-                    LicenseStatus.DEVICE_MISMATCH -> "此码绑定其他设备，当前设备不匹配（设备号见下方）"
-                    else -> "未解锁 · 当前为青铜档"
-                }, style = MaterialTheme.typography.bodyMedium,
-                    color = when (license.status) {
-                        LicenseStatus.VALID -> OK
-                        LicenseStatus.EXPIRED, LicenseStatus.DEVICE_MISMATCH -> WARN
-                        else -> Color.Gray
-                    })
-                Text(when {
-                        RoleGate.canEditRules(role) -> "星耀界面 · 中台可编辑、可签发授权码"
-                        RoleGate.canSeeConsole(role) -> "钻石界面 · 中台只读（不可签发/改规则）"
-                        else -> "青铜/黄金界面 · 联系统理员签发授权码可解锁更多"
-                    },
-                    style = MaterialTheme.typography.bodySmall, color = Color.Gray)
-                Spacer(Modifier.height(6.dp))
-                Text("本机设备号：", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(deviceId, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { copyText("本机设备号", deviceId) }) { Text("复制") }
-                }
-                Text("发给作者，作者用私钥签发对应角色的授权码", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
-                // 切档区已上移到账号卡三区（见 AccountCard ③），此处不再重复
-            }
-        }
+        // v0.1.1：原「当前等级」卡已取消，设备号+复制移入「授权码升级」①配备码区；当前等级状态见「账号系统」卡
         // 签到升级权益卡（方案 v2）：分级/连续/积分/补签卡/兑换
         if (rightsOpen == "每日签到") CheckInCard(role, license, deviceId)
         // 权益密码箱：静默隐藏项的恢复入口（作者免开通、进箱需密码、不强制改密）
@@ -6977,33 +6946,50 @@ fun ProfileScreen(role: Role, license: LicenseInfo = LicenseInfo(), deviceId: St
         // 阶段2 数据找回通道：台账上私有仓、端到端加密、换机从仓找回（通用层、人人可用）
         if (rightsOpen == "数据找回") DataRecoveryScreen(ctx, deviceId, RightsTable.can(role, "数据找回"))
         if (rightsOpen == "检查更新") UpdatePanel()
-        // 授权码升级：全员输入授权码验证升级；作者签发卡叠加在上方（免口令、账号即凭证）
-        if (rightsOpen == "授权码升级" && RoleGate.canSign(role)) SignCard(ctx, deviceId)
-        // 输入授权码：上移到当前角色卡片下方，方便粘贴验证
-        if (rightsOpen == "授权码升级") PanelCard(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("输入授权码", style = MaterialTheme.typography.titleSmall)
-                OutlinedTextField(value = code, onValueChange = { code = it },
-                    placeholder = { Text("粘贴作者签发的授权码") }, modifier = Modifier.fillMaxWidth(),
-                    minLines = 2, maxLines = 4)
-                Button(onClick = {
-                    if (code.isBlank()) Toast.makeText(ctx, "请先粘贴授权码", Toast.LENGTH_SHORT).show()
-                    else {
-                        val info = onLicense(code)
-                        Toast.makeText(ctx, when (info.status) {
-                            LicenseStatus.VALID -> "授权成功：${info.planLabel}，剩余 ${info.remainDays} 天"
-                            LicenseStatus.EXPIRED -> "授权码已过期 ${-info.remainDays} 天，请到首页搜索板块的反馈通道续费"
-                            LicenseStatus.DEVICE_MISMATCH -> "设备不匹配：${info.detail}"
-                            LicenseStatus.INVALID -> "授权码无效：${info.detail}"
-                        }, Toast.LENGTH_LONG).show()
-                        if (info.status == LicenseStatus.VALID) code = ""
+        // v0.1.1 授权码升级三区（效果图2）：① 我的配备码 → ② 输入授权码 → ③ 作者签发区（仅作者可见）
+        if (rightsOpen == "授权码升级") {
+            // ① 我的配备码：原「当前等级」卡的设备号+复制搬入此处
+            PanelCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("① 我的配备码（本机设备号）", style = MaterialTheme.typography.titleSmall)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(deviceId, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { copyText("本机设备号", deviceId) }) { Text("复制") }
                     }
-                }, modifier = Modifier.fillMaxWidth()) { Text("验证并应用") }
+                    Text("发给作者，作者用私钥签发对应等级/套餐的授权码", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                }
+            }
+            // ② 输入授权码：粘贴作者签发的码，验证升级
+            PanelCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("② 输入授权码（验证升级）", style = MaterialTheme.typography.titleSmall)
+                    OutlinedTextField(value = code, onValueChange = { code = it },
+                        placeholder = { Text("粘贴作者签发的授权码") }, modifier = Modifier.fillMaxWidth(),
+                        minLines = 2, maxLines = 4)
+                    Button(onClick = {
+                        if (code.isBlank()) Toast.makeText(ctx, "请先粘贴授权码", Toast.LENGTH_SHORT).show()
+                        else {
+                            val info = onLicense(code)
+                            Toast.makeText(ctx, when (info.status) {
+                                LicenseStatus.VALID -> "授权成功：${info.planLabel}，剩余 ${info.remainDays} 天"
+                                LicenseStatus.EXPIRED -> "授权码已过期 ${-info.remainDays} 天，请到首页搜索板块的反馈通道续费"
+                                LicenseStatus.DEVICE_MISMATCH -> "设备不匹配：${info.detail}"
+                                LicenseStatus.INVALID -> "授权码无效：${info.detail}"
+                            }, Toast.LENGTH_LONG).show()
+                            if (info.status == LicenseStatus.VALID) code = ""
+                        }
+                    }, modifier = Modifier.fillMaxWidth()) { Text("验证并应用") }
+                }
+            }
+            // ③ 作者签发区：仅作者可见，普通用户不再看到两张卡发懵
+            if (RoleGate.canSign(role)) {
+                Text("③ 作者签发区（仅作者可见）", style = MaterialTheme.typography.labelLarge, color = OK)
+                SignCard(ctx, deviceId)
             }
         }
         // v0.7.63 权益矩阵：唯一真源 RightsTable.ROWS（展示与门禁同源，禁在这里内联复制）
         // 格值 "+"=绿圈开放 "-"=红圈不开放 其余=配额文本原样显示
-        if (rightsOpen == "我的等级") PanelCard(Modifier.fillMaxWidth()) {
+        if (rightsOpen == "权益速览") PanelCard(Modifier.fillMaxWidth()) {
             val rightsMatrix = RightsTable.ROWS
             val hiCol = when (displayRole) {
                 Role.GUEST -> 0
@@ -7466,8 +7452,8 @@ fun AccountCard(deviceId: String, onRefresh: () -> Unit = {}, accountRole: Strin
                         onRefresh()
                     }) { Text("退出登录", color = BAD, fontSize = 12.sp) }
                 }
-                // v0.7.58 去重：原「② 功能等级·当前生效」（徽章+配额+5项权限清单）删除——与「我的等级」重复。
-                // 等级权益唯一真源在「我的等级」；此处只留一行状态 + 跳转指针，两卡不再各说一遍当前等级。
+                // v0.7.58 去重：原「② 功能等级·当前生效」（徽章+配额+5项权限清单）删除——与「权益速览」重复。
+                // 等级权益唯一真源在「权益速览」；此处只留一行状态 + 跳转指针，两卡不再各说一遍当前等级。
                 Spacer(Modifier.height(10.dp))
                 val curTier = Tier.baseOf(displayRole)
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
@@ -7478,7 +7464,7 @@ fun AccountCard(deviceId: String, onRefresh: () -> Unit = {}, accountRole: Strin
                         "${if (Tier.isExempt(curTier)) "配额不限" else "${curTier.dailyQuota} 条/板块"}",
                         fontSize = 11.sp, color = CRYSTAL_PRIMARY, modifier = Modifier.weight(1f))
                     Text("查看权益 →", fontSize = 11.sp, color = CRYSTAL_PRIMARY,
-                        modifier = Modifier.clickable { onNavigate("我的等级") })
+                        modifier = Modifier.clickable { onNavigate("权益速览") })
                 }
                 // ③ 作者切档区（五档 + 恢复作者后门）：仅作者 baseline 可见，普通用户永不见
                 if (authorBaseline) {

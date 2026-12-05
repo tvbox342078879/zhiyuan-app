@@ -1,0 +1,46 @@
+{
+  "version": "v0.1.7",
+  "desc": "修复两处用户反馈：图标盾牌居中（羽化熔接）+ 网盘卡与作者控制台所有阶段常驻可见（含已是最新版）",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动：version.properties / RELEASES.md / build.gradle.kts 一致",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.1.7"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=8"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.1.7 | 8 |"},
+        {"type": "contains", "file": "app/build.gradle.kts", "needle": "version.properties"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "图标盾牌居中重做：5档四层 PNG 存在",
+      "checks": [
+        {"type": "exists", "file": "app/src/main/res/mipmap-mdpi/ic_launcher.png"},
+        {"type": "exists", "file": "app/src/main/res/mipmap-hdpi/ic_launcher_foreground.png"},
+        {"type": "exists", "file": "app/src/main/res/mipmap-xhdpi/ic_launcher_foreground.png"},
+        {"type": "exists", "file": "app/src/main/res/mipmap-xxhdpi/ic_launcher_foreground.png"},
+        {"type": "exists", "file": "app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png"},
+        {"type": "exists", "file": "app/src/main/res/mipmap-xxxhdpi/ic_launcher_background.png"},
+        {"type": "exists", "file": "app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "网盘卡+作者控制台所有阶段常驻可见（从 phase==2 提到 when 外）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/UpdatePanel.kt", "needle": "所有阶段常驻可见"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/UpdatePanel.kt", "needle": "if (phase != 5 && phase != 6)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/UpdatePanel.kt", "needle": "网盘转存下载 · 支持作者"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "启动页与分享 SEND 入口未受影响",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/AndroidManifest.xml", "needle": "android:name=\".ui.SplashActivity\""},
+        {"type": "contains", "file": "app/src/main/AndroidManifest.xml", "needle": "android:name=\"android.intent.action.SEND\""}
+      ]
+    }
+  ]
+}

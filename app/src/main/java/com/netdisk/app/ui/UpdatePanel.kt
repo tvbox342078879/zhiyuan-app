@@ -159,19 +159,6 @@ fun UpdatePanel(role: Role = Role.GUEST) {
                 Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("发现新版本：v${i.versionName}（code ${i.versionCode}）", fontWeight = FontWeight.Medium)
                     Text(i.notes, fontSize = 12.sp, color = Color(0xFF555048))
-                    Text("网盘转存下载 · 支持作者", fontSize = 11.sp, color = orange, fontWeight = FontWeight.Medium)
-                    i.panLinks.forEach { link ->
-                        Column(Modifier.fillMaxWidth()
-                            .background(orangeSoft, RoundedCornerShape(8.dp))
-                            .clickable { openLink(link.url) }
-                            .padding(10.dp)) {
-                            Text("${link.name} · 提取码 ${link.code}", fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium, color = orange)
-                            if (link.code.isNotBlank())
-                                Text("点复制提取码", fontSize = 10.sp, color = Color.Gray,
-                                    modifier = Modifier.clickable { copyCode(link.code) }.padding(top = 4.dp))
-                        }
-                    }
                     // 自动下载：作者豁免常驻；普通用户仅云端 autoDownload=true 时出现；强制态普通用户不给
                     val showAuto = isAuthor || (i.autoDownload && !i.force)
                     if (showAuto) {
@@ -184,23 +171,6 @@ fun UpdatePanel(role: Role = Role.GUEST) {
                         if (isAuthor) Text("作者号豁免：开关关着也能用", fontSize = 10.sp, color = Color.Gray)
                     } else {
                         Text("自动下载未开放（作者可开启）", fontSize = 11.sp, color = Color.Gray)
-                    }
-                }
-                // 作者控制台：仅作者可见，写云端策略
-                if (isAuthor) {
-                    Column(card, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("作者控制台", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        PolicySwitch("强制更新开关", swForce) { v ->
-                            swForce = v; doPolicy(v, swAuto, swEnabled)
-                        }
-                        PolicySwitch("自动下载开关", swAuto) { v ->
-                            swAuto = v; doPolicy(swForce, v, swEnabled)
-                        }
-                        PolicySwitch("更新总开关", swEnabled) { v ->
-                            swEnabled = v; doPolicy(swForce, swAuto, v)
-                        }
-                        if (policyMsg.isNotBlank()) Text(policyMsg, fontSize = 11.sp, color = Color.Gray)
-                        Text("开关写入云端，对所有用户生效", fontSize = 10.sp, color = Color.Gray)
                     }
                 }
             }
@@ -222,6 +192,43 @@ fun UpdatePanel(role: Role = Role.GUEST) {
                         ok?.let { UpdateClient.install(ctx, it.file) }
                             ?: Toast.makeText(ctx, "安装包状态异常", Toast.LENGTH_SHORT).show()
                     }.padding(vertical = 6.dp))
+            }
+        }
+        // 网盘转存 + 作者控制台：所有阶段常驻可见（含"已是最新"），作者收益入口不再被版本态隐藏
+        info?.let { i ->
+            if (phase != 5 && phase != 6) {
+                Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("网盘转存下载 · 支持作者", fontSize = 11.sp, color = orange, fontWeight = FontWeight.Medium)
+                    i.panLinks.forEach { link ->
+                        Column(Modifier.fillMaxWidth()
+                            .background(orangeSoft, RoundedCornerShape(8.dp))
+                            .clickable { openLink(link.url) }
+                            .padding(10.dp)) {
+                            Text("${link.name} · 提取码 ${link.code}", fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium, color = orange)
+                            if (link.code.isNotBlank())
+                                Text("点复制提取码", fontSize = 10.sp, color = Color.Gray,
+                                    modifier = Modifier.clickable { copyCode(link.code) }.padding(top = 4.dp))
+                        }
+                    }
+                }
+                // 作者控制台：仅作者可见，写云端策略
+                if (isAuthor) {
+                    Column(card, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("作者控制台", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        PolicySwitch("强制更新开关", swForce) { v ->
+                            swForce = v; doPolicy(v, swAuto, swEnabled)
+                        }
+                        PolicySwitch("自动下载开关", swAuto) { v ->
+                            swAuto = v; doPolicy(swForce, v, swEnabled)
+                        }
+                        PolicySwitch("更新总开关", swEnabled) { v ->
+                            swEnabled = v; doPolicy(swForce, swAuto, v)
+                        }
+                        if (policyMsg.isNotBlank()) Text(policyMsg, fontSize = 11.sp, color = Color.Gray)
+                        Text("开关写入云端，对所有用户生效", fontSize = 10.sp, color = Color.Gray)
+                    }
+                }
             }
         }
     }

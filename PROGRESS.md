@@ -12,6 +12,8 @@
 | 1 git 骨架 | README/HANDOFF/PROGRESS/RELEASES/.gitignore/docs/项目地图 | 五件套齐；推远端 main + tag `base/0.1.0` | ✅ 2026-12-05 |
 | 3 部署侧 | 云函数 `action=version` + `release/update.json` + 契约文档 | `curl ?action=version` code 200；commit f91fcb7 | ✅ 2026-12-05 |
 | 4 App 侧 | 宫格第12格 + UpdateClient + UpdatePanel + FileProvider cache-path | 编译 rc=0（1m16s）；claim 6/6；出包 dry-run 全过；commit a01f182 | ✅ 2026-12-05 |
+| 7 两处反馈修复 | ①图标盾牌居中：foreground 从"整图铺满被安全区裁偏"改羽化熔接（盾在粉底正中、落66%安全区、无双层方框），legacy/round 同图，两工程同步；②网盘卡+作者控制台从 phase==2 提到所有阶段常驻可见，"已是最新"也能看到，强制锁页逻辑不变 | 编译 rc=0；claim 4/4；account_gate 222/222；history_align 15 动作；SHIP_OK md5 `11377a51e88a26431c7c47f80e025e55`/size 75561496 | ✅ 2026-12-05 |
+| 改名审计 | 用户质疑改名丢功能→审计：zhiyuan 是 netdisk 完整移植（b57315f 基线0.7.105，80/87同名kt逐字节一致），101kt/23356行 > 87kt/20943行，12项核心功能全在、netdisk独有0个；差异是版本时间差（0.7.111黑名单2.0）。名对齐仅"知源峰汇"公众号名用户可见（外部实体待定），其余内部id保留有意 | 子代理实证审计，git sha + 文件行号证据链闭合 | ✅ 2026-12-05 |
 | 5 出包闭环 | `./pkg.sh` 出包 + md5 回填 + Release + 端到端验证 | SHIP_OK；APK md5 `583497eae91a370dc96cb8529b2b782d`/size 73983588；Release asset 直链 200；云函数回传新 md5；commit 13e580e | ✅ 2026-12-05 |
 | v0.1.1 授权码整理 | 中台发授权码真入口 + 权益三区重排 + 取消当前等级卡 + 改名权益速览 + 短标签 | 编译 rc=0（58s）；claim 6/6；账号闸门 222/222；SHIP_OK md5 `96fe9203714774a444d248c0aae465e4`/size 73983588；Release v0.1.1 直链 302→200 | ✅ 2026-12-05 |
 | v0.1.4 品牌更名 | 知源→i安：显示名/全新 logo/封面图/图标资源，包名不变 | SHIP_OK md5 `ae0d3099ee62eb827838748a9014cba6`/size 73823120；Release v0.1.4 + COS v0.1.4.bin | ✅ 2026-12-05 |

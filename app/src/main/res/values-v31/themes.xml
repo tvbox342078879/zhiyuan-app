@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+ 系统级 SplashScreen：系统会在 Activity 前先画一帧系统开屏。
+         显式设白底 + i安 启动图标，使其与后面的 SplashActivity 同色同图，
+         避免出现「系统白底 → 品牌开屏」两次跳变。 -->
+    <style name="Theme.Splash" parent="Theme.NetDiskApp">
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowBackground">@android:color/white</item>
+        <item name="android:windowFullscreen">false</item>
+        <item name="android:windowSplashScreenBackground">@android:color/white</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ian_splash_logo</item>
+    </style>
+</resources>

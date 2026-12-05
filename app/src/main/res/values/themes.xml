@@ -1,4 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.NetDiskApp" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <!-- 启动页主题：白底无 ActionBar，与 SplashActivity 白底一致，避免启动白屏/黑屏闪一下。
+         windowNoTitle + windowActionBar=false 保证纯品牌展示。 -->
+    <style name="Theme.Splash" parent="Theme.NetDiskApp">
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowBackground">@android:color/white</item>
+        <item name="android:windowFullscreen">false</item>
+    </style>
 </resources>

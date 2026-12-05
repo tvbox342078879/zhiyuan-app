@@ -34,6 +34,10 @@ fun UpdatePanel() {
     var info by remember { mutableStateOf<UpdateClient.Info?>(null) }
     var err by remember { mutableStateOf("") }
     var pct by remember { mutableStateOf(0) }
+    // 断点续传进度：按字节 + 速度显示，避免 0% 假死观感
+    var doneB by remember { mutableStateOf(0L) }
+    var totalB by remember { mutableStateOf(0L) }
+    var speedB by remember { mutableStateOf(0L) }
     var dl by remember { mutableStateOf<UpdateClient.DlResult?>(null) }
 
     fun doCheck() {
@@ -56,9 +60,19 @@ fun UpdatePanel() {
         if (phase == 5) return
         phase = 5
         pct = 0
+        doneB = 0L
+        totalB = i.size
+        speedB = 0L
         dl = null
         scope.launch {
-            val r = withContext(Dispatchers.IO) { UpdateClient.download(ctx, i) { p -> pct = p } }
+            val r = withContext(Dispatchers.IO) {
+                UpdateClient.download(ctx, i) { d, t, s ->
+                    doneB = d
+                    totalB = t
+                    speedB = s
+                    pct = if (t > 0) (d * 100 / t).toInt().coerceIn(0, 100) else 0
+                }
+            }
             dl = r
             phase = when (r) {
                 is UpdateClient.DlResult.Ok -> 6
@@ -109,7 +123,12 @@ fun UpdatePanel() {
             5 -> Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("正在下载 v${info?.versionName ?: ""}… $pct%", fontSize = 13.sp)
                 LinearProgressIndicator(progress = { pct / 100f }, modifier = Modifier.fillMaxWidth())
-                Text("主链失败自动切备链；完成后校验 md5 再安装", fontSize = 11.sp, color = Color.Gray)
+                Text(
+                    "已下载 ${doneB / 1024 / 1024} MB / ${totalB / 1024 / 1024} MB · " +
+                        (if (speedB > 0) "${speedB / 1024} KB/s" else "连接中…"),
+                    fontSize = 12.sp, color = Color(0xFF3A3520)
+                )
+                Text("断点续传；主链失败自动切备链；完成后校验 md5 再安装", fontSize = 11.sp, color = Color.Gray)
             }
             6 -> Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val ok = dl as? UpdateClient.DlResult.Ok

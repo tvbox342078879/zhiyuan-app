@@ -1,0 +1,53 @@
+{
+  "version": "v0.1.2",
+  "desc": "自动更新下载根治：进度按字节+速度实时显示、断点续传、加速镜像主链、超时分级",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动：version.properties / RELEASES.md / build.gradle.kts 一致",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.1.2"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=3"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.1.2 | 3 |"},
+        {"type": "contains", "file": "app/build.gradle.kts", "needle": "version.properties"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "断点续传：Range 206 请求 + 起始位置校验 + 失败保留已下部分",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/UpdateClient.kt", "needle": "conn.setRequestProperty(\"Range\", \"bytes=$existing-\")"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/UpdateClient.kt", "needle": "if (resume && code != 206)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/UpdateClient.kt", "needle": "if (!cr.contains(\"bytes=$existing-\"))"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/UpdateClient.kt", "needle": "FileOutputStream(file, resume)"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "进度按字节+速度实时显示，400ms 节流，不再取整卡 0%",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/UpdateClient.kt", "needle": "onProgress: (done: Long, total: Long, speed: Long) -> Unit"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/UpdateClient.kt", "needle": "now - lastCbAt >= 400"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/UpdatePanel.kt", "needle": "已下载 ${doneB / 1024 / 1024} MB / ${totalB / 1024 / 1024} MB"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/UpdatePanel.kt", "needle": "KB/s"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "超时分级：读 60s 容忍慢链，连接 15s 快速失败",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/UpdateClient.kt", "needle": "private const val READ_MS = 60_000"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/UpdateClient.kt", "needle": "private const val CONNECT_MS = 15_000"}
+      ]
+    },
+    {
+      "id": "C5",
+      "desc": "更新闭环保留：检查更新入口 + 云函数 version + 清单契约",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "if (rightsOpen == \"检查更新\") UpdatePanel()"},
+        {"type": "contains", "file": "signer_fn/index.py", "needle": "action == \"version\""},
+        {"type": "contains", "file": "release/update.json", "needle": "versionCode"}
+      ]
+    }
+  ]
+}

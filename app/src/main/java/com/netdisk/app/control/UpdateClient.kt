@@ -22,7 +22,8 @@ import java.security.MessageDigest
 object UpdateClient {
     private const val ENDPOINT = "https://1540733190-ft53p2ehtn.ap-guangzhou.tencentscf.com/"
     private const val CONNECT_MS = 15_000
-    private const val READ_MS = 30_000
+    // 慢链分级：连接 15s 快速失败；读 60s 容忍 15KB/s 原生链单次 64KB 块（~4s）与抖动。
+    private const val READ_MS = 60_000
 
     data class Info(
         val versionName: String,
@@ -77,40 +78,73 @@ object UpdateClient {
         ))
     }.getOrElse { Result.Err("检查更新无法判定：${it.message ?: "网络异常"}") }
 
-    /** IO 线程调用。主链失败切备链；进度 0..100；md5 不符丢弃文件。 */
-    fun download(ctx: Context, info: Info, onProgress: (Int) -> Unit): DlResult {
+    /**
+     * IO 线程调用。主链失败切备链；断点续传（Range）；进度按字节+速度回调（400ms 节流，
+     * 避免 Compose 每 64KB 重组一次）；md5 不符丢弃整包。
+     * 注意：主备异源时断点字节对两源一致（同一 APK），故失败不删已下部分，下一条链接着续；
+     * 仅当 md5 校验失败才删（内容源本身坏了，换链重下也无意义）。
+     */
+    fun download(ctx: Context, info: Info, onProgress: (done: Long, total: Long, speed: Long) -> Unit): DlResult {
         val dir = File(ctx.cacheDir, "update").apply { mkdirs() }
         val file = File(dir, "zhiyuan-${info.versionName}.apk")
         val urls = listOf(info.apkUrl, info.apkFallback)
             .filter { it.startsWith("https://") && it.isNotBlank() }
             .distinct()
         if (urls.isEmpty()) return DlResult.Err("清单未提供有效 APK 地址")
+        val declared = info.size
         var lastErr = ""
         for (url in urls) {
             try {
-                file.delete()
-                onProgress(0)
+                val existing = if (file.exists()) file.length() else 0L
+                // 只在「声明大小有效 且 已下部分不足」时续传；否则整包重来
+                var resume = declared > 0 && existing in 1 until declared
                 val conn = URL(url).openConnection() as HttpURLConnection
                 conn.requestMethod = "GET"
                 conn.connectTimeout = CONNECT_MS
                 conn.readTimeout = READ_MS
                 conn.instanceFollowRedirects = true
+                if (resume) conn.setRequestProperty("Range", "bytes=$existing-")
                 val code = conn.responseCode
                 if (code !in 200..299) {
                     lastErr = "HTTP $code"
                     conn.disconnect()
                     continue
                 }
-                val total = if (info.size > 0) info.size else conn.contentLength.toLong()
-                FileOutputStream(file).use { out ->
+                // 服务端不认 Range（返回 200）→ 从头写，已下部分作废
+                if (resume && code != 206) {
+                    resume = false
+                    file.delete()
+                }
+                // 206 但起始位置不符 → 也从头写
+                if (resume) {
+                    val cr = conn.getHeaderField("Content-Range") ?: ""
+                    if (!cr.contains("bytes=$existing-")) {
+                        resume = false
+                        file.delete()
+                    }
+                }
+                val total = if (declared > 0) declared else
+                    (conn.contentLength.toLong() + if (resume) existing else 0L)
+                var done = if (resume) existing else 0L
+                var sampleDone = done
+                var sampleAt = System.currentTimeMillis()
+                var lastCbAt = 0L
+                onProgress(done, total, 0L)
+                FileOutputStream(file, resume).use { out ->
                     conn.inputStream.use { inp ->
                         val buf = ByteArray(64 * 1024)
                         var n: Int
-                        var done = 0L
                         while (inp.read(buf).also { n = it } != -1) {
                             out.write(buf, 0, n)
                             done += n
-                            if (total > 0) onProgress((done * 100 / total).toInt().coerceIn(0, 100))
+                            val now = System.currentTimeMillis()
+                            if (now - lastCbAt >= 400 || (total > 0 && done >= total)) {
+                                val dt = (now - sampleAt).coerceAtLeast(1)
+                                onProgress(done, total, (done - sampleDone) * 1000 / dt)
+                                sampleDone = done
+                                sampleAt = now
+                                lastCbAt = now
+                            }
                         }
                     }
                 }
@@ -122,14 +156,15 @@ object UpdateClient {
                 val actual = md5Of(file)
                 val verified = info.canVerifyMd5
                 if (verified && !actual.equals(info.md5.trim(), ignoreCase = true)) {
-                    file.delete()
-                    return DlResult.Err("md5 校验失败（期望 ${info.md5}，实得 $actual），已丢弃安装包")
+                    file.delete()  // 内容源坏了，整包丢弃（主备都重来）
+                    lastErr = "md5 校验失败（期望 ${info.md5}，实得 $actual）"
+                    continue
                 }
-                onProgress(100)
+                onProgress(done, total, 0L)
                 return DlResult.Ok(file, actual, verified)
             } catch (e: Exception) {
                 lastErr = e.message ?: "下载异常"
-                file.delete()
+                // 保留已下部分供下一条链续传；整包损坏由 md5 闸兜底
             }
         }
         return DlResult.Err("主链与备链均失败：$lastErr")

@@ -1,12 +1,12 @@
 {
-  "versionName": "0.1.1",
-  "versionCode": 2,
-  "apkUrl": "https://github.com/tvbox342078879/zhiyuan-app/releases/download/v0.1.1/zhiyuan-v0.1.1.apk",
-  "apkFallback": "https://github.com/tvbox342078879/zhiyuan-app/releases/download/v0.1.1/zhiyuan-v0.1.1.apk",
-  "md5": "96fe9203714774a444d248c0aae465e4",
+  "versionName": "0.1.2",
+  "versionCode": 3,
+  "apkUrl": "https://ghfast.top/https://github.com/tvbox342078879/zhiyuan-app/releases/download/v0.1.2/zhiyuan-v0.1.2.apk",
+  "apkFallback": "https://github.com/tvbox342078879/zhiyuan-app/releases/download/v0.1.2/zhiyuan-v0.1.2.apk",
+  "md5": "3e5e7a78d2b126fddb2b374e9e076886",
   "size": 73983588,
-  "notes": "v0.1.1 授权码体系整理：中台发授权码给真签发表单入口；权益授权码升级重排三区（配备码/输入/作者签发）；取消当前等级卡、设备号移入配备码区；我的等级改名权益速览。",
+  "notes": "v0.1.2 自动更新下载根治：进度按字节+速度实时显示（400ms 节流，不再取整卡 0%）；断点续传 Range 206，中断可续；主链改 ghfast.top 加速镜像（实测 214KB/s vs GitHub 原生 15KB/s），GitHub 原生兜底；读超时放宽到 60s 容忍慢链。",
   "force": false,
-  "channel": "github-releases",
-  "note": "COS 主通道凭证无写权限（实测 AccessDenied），降级走 git 兜底通道；两个地址暂同，后续 COS 开通后 apkUrl 改 COS、apkFallback 保留 Releases。"
+  "channel": "github-mirror",
+  "note": "COS 子账号写权限与 CAM 自授权均实测被拒（AccessDenied / UnauthorizedOperation），无法开写；改用 ghfast.top 加速镜像主链，GitHub 原生兜底。后续 COS 开通后 apkUrl 改回 COS、apkFallback 保留 Releases。"
 }

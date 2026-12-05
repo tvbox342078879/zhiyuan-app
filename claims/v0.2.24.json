@@ -1,0 +1,54 @@
+{
+  "version": "v0.2.24",
+  "desc": "SOP 知识库 P 系列全量对账补漏：+6 条旧线聚合条目（DL-06/DL-07/ALI-04/XL-06/MB-05/WK-11，覆盖 P0.38~104 漏册坑）+ ALI-01 出处补演进链 + 新线 10 条出处行号校准，90↔90 双向差集 0；无功能改动",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.24/code17（末位 +0.01 步进）",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.24"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=17"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.24 | 17 |"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "P 系列对账补漏 +6 条：列目录契约×2/阿里六层链/迅雷 captcha/签到本机化/取证方法论，出处全带 PROGRESS-old 行号",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/TreasureScreen.kt", "needle": "\"DL-06\", \"下载\", \"列目录契约\""},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/TreasureScreen.kt", "needle": "\"ALI-04\", \"阿里\", \"列目录契约\""},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/TreasureScreen.kt", "needle": "\"XL-06\", \"迅雷\", \"captcha令牌\""},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/TreasureScreen.kt", "needle": "\"WK-11\", \"工坊\", \"取证方法\""}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "apply_sop.py 同步 6 条 verify 型条目，双向差集 0（90↔90）",
+      "checks": [
+        {"type": "contains", "file": "scripts/apply_sop.py", "needle": "'DL-06'"},
+        {"type": "contains", "file": "scripts/apply_sop.py", "needle": "'MB-05'"},
+        {"type": "contains", "file": "scripts/apply_sop.py", "needle": "'WK-11'"},
+        {"type": "contains", "file": "scripts/apply_sop.py", "needle": "双向差集"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "新条目断言在实仓代码（pan_shim/LedgerStore/build.gradle 均实存锚点）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "_ali_token_expired"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "_xunlei_jwt_exp"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/LedgerStore.kt", "needle": "CHECKIN_MODE"},
+        {"type": "contains", "file": "app/build.gradle.kts", "needle": "APP_VERSION"}
+      ]
+    },
+    {
+      "id": "C5",
+      "desc": "新线 10 条出处行号校准（PROGRESS.md 插行后 +2 修正）+ ALI-01 补 P0.52/53/54 演进链",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/TreasureScreen.kt", "needle": "PROGRESS.md:59（统一入口纪律硬约束）"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/TreasureScreen.kt", "needle": "PROGRESS-old L640-644（P0.52/53/54 演进链"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/TreasureScreen.kt", "needle": "\"MB-05\", \"签到\", \"本机化\""}
+      ]
+    }
+  ]
+}

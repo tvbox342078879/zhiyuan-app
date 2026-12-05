@@ -395,6 +395,19 @@ private val XUNLEI_SOPS = listOf(
         "CloudLoginSheet.kt:pollMax · 本轮对照公开实现发现未修项 · apply_sop.py XL-04",
         "P0.26 本轮修复",
     ),
+    SopEntry(
+        "XL-06", "迅雷", "captcha令牌", "captcha/init 动态申请 + 双 client_id 死结 + JWT 过期预检引导重绑",
+        "迅雷列目录层层卡：captcha_token is empty → client_id not match → oidc token is expired，每层错误不同。",
+        "X-Captcha-Token 写死空串从未真正申请；captcha/init 用 AList 账号密码体系 client_id（Xp6），登录 token 却是 device flow 的 XW——各客户端 token 机制独立，混用必 not match（官方源码+dex 双铁证）。",
+        listOf(
+            SopStep("captcha/init 动态申请：action=GET:/drive/v1/files、meta{client_version,package_name,user_id,timestamp,captcha_sign}，sign=逐盐 md5 前缀「1.」；失败四态（需人工验证/HTTP错/非JSON/空token）带原文不猜（P0.77 L834）", expect = ""),
+            SopStep("client_id 必须与登录 token 同源：XW 配套 captcha 指纹公开渠道不存在、ZUB 指纹无 device 扫码页（404）——不盲改 client_id，缺原文发取证版（P0.78/79/94/96/97）", expect = ""),
+            SopStep("device flow 无 refresh_token 不能自愈：JWT exp 本地预检快速失败不浪费 captcha 申请，401 过期原文→AUTH 明确提示「点重绑重新扫码」（P0.95 L1038）", expect = ""),
+        ),
+        listOf("captcha/init", "captcha_sign", "client_id not match", "_xunlei_jwt_exp", "重新扫码"),
+        "archive/pre-0.1/PROGRESS-old.md L834/843/851/1017/1038（P0.77/78/79/94/95）· pan_shim.py _xunlei_list_ctoken/_xunlei_jwt_exp",
+        "P0.77~79/94/95",
+    ),
 )
 
 private val ACCOUNT_SOPS = listOf(
@@ -503,7 +516,7 @@ private val ACCOUNT_SOPS = listOf(
             SopStep("新增云端接口照此三态：确认失败路径返回「无法判定」，B-02 三态不折叠", expect = ""),
         ),
         listOf("离线宽限体验档（联网后校准）", "检查更新无法判定", "绝不折叠成", "@app/src/main/java/com/netdisk/app/control/AccessGate.kt::if (ds == null) return Decision(Verdict.TRIAL"),
-        "AccessGate.kt:11/29/33 · UpdateClient.kt:20/89/99-107 · PROGRESS.md:52",
+        "AccessGate.kt:11/29/33 · UpdateClient.kt:20/89/99-107 · PROGRESS.md:54",
         "v0.2.0",
     ),
 )
@@ -560,6 +573,19 @@ private val MEMBER_SOPS = listOf(
         listOf("class CheckInLoadFailed", "throw CheckInLoadFailed", "fun loadCheckIn(): CheckInEngine.State", "localEpochDay"),
         "LedgerStore.kt:50/52/57 · MainActivity.kt:365/630/3411/3420 · CheckInEngine.kt:52 · PROGRESS.md:13(P0.62)",
         "P0.62",
+    ),
+    SopEntry(
+        "MB-05", "签到", "本机化", "CHECKIN_MODE=LOCAL 独立开关 + 版本串 BuildConfig 联动真版本号",
+        "签到页红字「instance status must be Running…current: Isolated」签到不可用；底部版本串永远显示老串。",
+        "云端 PG 一直 Isolated，fail-closed 如实报错但功能不可用；版本串在 MainActivity 硬编码从未联动 version.properties（双真源漂移）。",
+        listOf(
+            SopStep("独立 CHECKIN_MODE=LOCAL 开关分流四方法（loadCheckIn/saveCheckIn/appendCheckinLog/loadCheckinLogs），不动全局 MODE 避免连带 dedup/posts/license", expect = ""),
+            SopStep("LOCAL 走 SP：本机流水 JSON append 留最近 200 条，load 时 asReversed 最新在前；CheckInLoadFailed 语义保留（云端模式读失败仍抛不折叠）", expect = ""),
+            SopStep("build.gradle.kts 注入 BuildConfig.APP_VERSION=versionName，硬编码串改读 BuildConfig——版本串从此单真源", expect = ""),
+        ),
+        listOf("CHECKIN_MODE", "K_CHECKIN", "APP_VERSION", "asReversed"),
+        "archive/pre-0.1/PROGRESS-old.md L1149（P0.104）· LedgerStore.kt CHECKIN_MODE 分流 · build.gradle.kts BuildConfig 注入",
+        "P0.104",
     ),
 )
 
@@ -628,6 +654,32 @@ private val DOWNLOAD_SOPS = listOf(
         listOf("const val DEFAULT_CHUNKS = 32", "val OPTIONS = listOf(8, 16, 32, 64)", "getInt(KEY_CHUNKS, DEFAULT_CHUNKS)"),
         "Prefs.kt:12/14/31（DEFAULT_CHUNKS/OPTIONS/getInt）· README P0.12",
         "P0.12",
+    ),
+    SopEntry(
+        "DL-06", "下载", "列目录契约", "LIST_SPECS 能力表 fail-closed + 官方源码 web 真身，不串协议不盲猜",
+        "各网盘登录成功但列目录 401 guest/404/400；8 家只有取链实现，凭证拿去打夸克域名。",
+        "cmd_pan_list 硬编码三分支、其余静默 fallback 夸克协议（DL_SPECS 有、列目录层没有，架构不对称）；照公开源码猜契约连续两版失败——真源必须官方源码+真机原文双向取证。",
+        listOf(
+            SopStep("建 LIST_SPECS 列目录能力表对齐 DL_SPECS，未注册平台 fail-closed 明确报「未注册列目录能力」，禁止静默串夸克（PROGRESS-old L727）", expect = ""),
+            SopStep("web 真身对齐官方源码：阿里 api.alipan.com/v2/*（web token 不打 open 平台）、123 yun.123pan.com/b/api/file/list/new + _123_sign_url（crc32 signPath 复刻 Go）、迅雷 x-device-id/x-client-id/x-client-version 三头（L754/765）", expect = ""),
+            SopStep("凭证体系匹配是第一判据：web token 配 web 域名，混 open 平台必 AUTH；端到端失败先验「token 类型 vs 域名体系」再验契约字段", expect = ""),
+        ),
+        listOf("LIST_SPECS", "fail-closed", "_123_sign_url", "x-device-id", "web 真身"),
+        "archive/pre-0.1/PROGRESS-old.md L727/734/748/754/765/1124（P0.64/65/67/68/69/102）· pan_shim.py LIST_SPECS/_123_sign_url/_xunlei_my_list",
+        "P0.64~69/102",
+    ),
+    SopEntry(
+        "DL-07", "下载", "刷新可感知", "失败带服务端原文 + 即时反馈：刷新「看着不动」根治",
+        "点刷新前后文字逐字相同像卡死；真机失败只显示 http_400，服务端说了啥看不到，只能逐字段猜。",
+        "失败分支返回写死的一句话（观感=不动）；http_get 未传 err_body，服务端原始 message 被折叠——无法判定被折叠成模糊报错（B-02 反面教材）。",
+        listOf(
+            SopStep("http_get 错误路径 err_body=True + return_status，错误带「HTTP <code>: <服务端原文>」（P0.66 取证版）", expect = ""),
+            SopStep("空/异常结果回 DIAG|+原始响应前300字，UI 显示「【抓包】…」，真机截图即可定位不再盲猜", expect = ""),
+            SopStep("loadDir 即时反馈「⟳ 正在刷新 \$p …」，点下去立刻可见（P0.70）", expect = ""),
+        ),
+        listOf("err_body", "DIAG|", "正在刷新", "【抓包】"),
+        "archive/pre-0.1/PROGRESS-old.md L741/773（P0.66/70）· pan_shim.py _list_http_json · NetDiskAdapter.kt list DIAG 分支",
+        "P0.66/70",
     ),
 )
 
@@ -762,7 +814,7 @@ private val WORKSHOP_SOPS = listOf(
             SopStep("COS .bin 为主链、GitHub Releases 兜底；新对象每次都要补，不存在「桶级默认公共读」假设", expect = ""),
         ),
         listOf("put_object_acl", "ACL='public-read'", "补公共读 ACL + 匿名 HEAD 验证"),
-        "publish.sh:78-90 · PROGRESS.md:42（COS 主链结论）",
+        "publish.sh:78-90 · PROGRESS.md:44（COS 主链结论）",
         "v0.2.21",
     ),
     SopEntry(
@@ -788,7 +840,7 @@ private val WORKSHOP_SOPS = listOf(
             SopStep("禁止手工逐条敲发版动作；每轮 APK 交付必问用户是否跑门2（纪律 I-01），点头才动线上", expect = ""),
         ),
         listOf("=== [3/7] 补公共读 ACL + 匿名 HEAD 验证 ===", "put_object_acl", "@PROGRESS.md::发版门（门 2）唯一入口"),
-        "pkg.sh · publish.sh:1-90 · PROGRESS.md:53-55",
+        "pkg.sh · publish.sh:1-90 · PROGRESS.md:53/55/56",
         "v0.2.21",
     ),
     SopEntry(
@@ -801,7 +853,7 @@ private val WORKSHOP_SOPS = listOf(
             SopStep("pkg.sh dry-run 全绿才出包，锚点红不许手工跳过机检", expect = ""),
         ),
         listOf("'Text(\"高级 · 恢复作者身份\"'"),
-        "verify/account_gate.py:61 · PROGRESS.md:56",
+        "verify/account_gate.py:61 · PROGRESS.md:58",
         "v0.2.22",
     ),
     SopEntry(
@@ -816,6 +868,19 @@ private val WORKSHOP_SOPS = listOf(
         listOf("<foreground android:drawable=\"@mipmap/ic_launcher_foreground\"/>"),
         "app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml · PROGRESS.md:15/22/23/24(v0.1.6-9 四轮迭代)",
         "v0.1.8",
+    ),
+    SopEntry(
+        "WK-11", "工坊", "取证方法", "字符串实证≠协议结构实证：真机原文+官方源码+dex 三路取证，不猜",
+        "只验 dex 里字符串存在就断言「与我方一致」，假绿延续多轮；沙箱照公开源码猜契约连续两版真机失败。",
+        "字符串在 dex 出现≠读取结构/参数表/签名算法一致；沙箱无真凭证时 mock 全 happy path，覆盖不到真机形态——结论必须结构级实证。",
+        listOf(
+            SopStep("三路取证交叉：①真机服务端原文（发「抓包取证版」让服务端自己说话，DIAG| 带原文）②官方源码（AList/官方 SDK 逐字段）③dex 反编译（androguard str(ins) 取值法）", expect = ""),
+            SopStep("结构级实证标准：参数表/字段路径/签名盐逐字对齐，链路三层（UI/透传/pyc shim）全验；「字符串实证」只够立项不够下结论（P0.40 教训 L698-700）", expect = ""),
+            SopStep("信息边界诚实标注：查不到的指纹/盐值标「无法判定」，不改码不发包，等真机原文再定位（P0.78 先例）", expect = ""),
+        ),
+        listOf("androguard", "str(ins)", "DIAG|", "无法判定", "结构级实证"),
+        "archive/pre-0.1/PROGRESS-old.md L698/851/1075/1086/1114（P0.40/79/98/99/101）· 摸鱼儿 dex 取证五轮 + 123/迅雷全链路还原",
+        "P0.38~40/79~101",
     ),
 )
 
@@ -1066,7 +1131,7 @@ private val MISC_SOPS = listOf(
             SopStep("卡内折叠（云盘监测每盘看细节/步骤卡展开/帮助折叠）属另一类交互不受此限；新增板块照此实现", expect = ""),
         ),
         listOf("if (open == null) {", "PageNavBack { open = null }", "@PROGRESS.md::统一入口纪律"),
-        "MainActivity.kt:6372/6399 · PROGRESS.md:57（统一入口纪律硬约束）",
+        "MainActivity.kt:6372/6399 · PROGRESS.md:59（统一入口纪律硬约束）",
         "v0.2.2",
     ),
 )
@@ -1210,8 +1275,8 @@ private val ALI_SOPS = listOf(
             SopStep("照搬完整 dex 真身（FM/o.y/FM/d.d/FM/d.a/C0/b.p），不逐字段猜、不自造格式门槛"),
         ),
         listOf("_ali_g_to_login", "pds_login_result", "refreshToken", "bizExt", "CONFIRMED"),
-        "pan_shim.py:_ali_g_to_login(1361)/_cas_ali_poll(1397) · /tmp/ali_full_src.txt @SerializedName 铁证 · PROGRESS.md P0.57",
-        "P0.57",
+        "pan_shim.py:_ali_g_to_login(1361)/_cas_ali_poll(1397) · /tmp/ali_full_src.txt @SerializedName 铁证 · PROGRESS.md P0.57 · PROGRESS-old L640-644（P0.52/53/54 演进链：11参数→code双路→bizExt 深度递归）",
+        "P0.54/57",
     ),
     SopEntry(
         "ALI-02", "阿里", "token 换取", "refresh 换 token 用 JSON body，不是 form",
@@ -1239,6 +1304,21 @@ private val ALI_SOPS = listOf(
         listOf("_cas_ali_poll", "WAIT", "pollMax"),
         "pan_shim.py:_cas_ali_poll(1397) · test_dl_engine.py 第61项 · PROGRESS.md P0.51 · APK 知源-阿里扫码轮询容错版-debug",
         "P0.51",
+    ),
+    SopEntry(
+        "ALI-04", "阿里", "列目录契约", "契约六层链一次对齐 + token 过期自愈按原文判定：不逐层挤牙膏",
+        "阿里列目录连报六层错（401 过期→InvalidRequestJSONFormat→InvalidParameter.DriveId→NotFound→items:[]）；自愈代码写好真机却不触发。",
+        "每轮只修当层挤牙膏；且单测 mock 全是 200+dict，从没覆盖「HTTP 401 + JSON body」真机形态（测试盲区，全绿但失败）；空 dict 被判空发无 body 而服务端要字面 '{}'。",
+        listOf(
+            SopStep("过期判定按服务端原文（_ALI_EXPIRED_CODES），支持 dict / 带「HTTP 401:」前缀的原始 body 两形态——原文是唯一判据（P0.72 L787）", expect = ""),
+            SopStep("自愈链：refresh_token 换新写回 cred_store + 自动重试一次；无 refresh 明确提示重绑，不臆造（P0.71 L780）", expect = ""),
+            SopStep("v2/user/get 发字面字符串 '{}'（哨兵：字面'{}'=发 b'{}'，空 dict=无 body，两种语义分开）（P0.73 L794）", expect = ""),
+            SopStep("drive_id=POST /v2/user/get 响应的 default_drive_id——不是 sha256(user_id)（那是设备签名种子）、不是 open 平台 /adrive/v1.0/user/getDriveInfo（web 域名不认）（P0.74/75 L801/811）", expect = ""),
+            SopStep("file/list 一次对齐完整契约：body 带 fields:\"*\"+缩略图字段，header 带 X-Device-Id(=sha256(user_id))/x-request-id/Referer——items:[] 直接原因是缺 fields（P0.76 L819）", expect = ""),
+        ),
+        listOf("_ali_token_expired", "_ALI_EXPIRED_CODES", "default_drive_id", "fields", "X-Device-Id"),
+        "archive/pre-0.1/PROGRESS-old.md L780/787/794/801/811/819（P0.71~76）· pan_shim.py _ali_drive_id_ex/_ali_list_once",
+        "P0.71~76",
     ),
 )
 
@@ -1301,7 +1381,7 @@ private val SPEC_SOPS = listOf(
             SopStep("RELEASES 表顶加行（≥7 列）+ claims/vX.json 五项承诺，python3 verify/release_check.py 绿才算版本就绪", expect = ""),
         ),
         listOf("版本号唯一真源（M1）", "@verify/release_check.py::version"),
-        "version.properties:1-6 · verify/release_check.py · PROGRESS.md:50/55",
+        "version.properties:1-6 · verify/release_check.py · PROGRESS.md:52/57",
         "v0.2.21",
     ),
 )

@@ -1,11 +1,11 @@
 {
-  "ver": "0.2.29",
-  "code": 22,
-  "apk_path": "/workspace/交付/i安-v0.2.29-逐环自愈版-debug.apk",
-  "md5": "0931a0b103a7359b8518dce67cc8eb01",
-  "size": 75306936,
+  "ver": "0.2.30",
+  "code": 23,
+  "apk_path": "/workspace/交付/i安-v0.2.30-具体原因补强版-debug.apk",
+  "md5": "ff5dd385bfddaf732b2a71aca0f8eb0d",
+  "size": 75306944,
   "ship_state": "COMPLETE",
   "可交付": true,
   "note": "机检通过，机器凭据 COMPLETE，可交付已验证",
-  "updated_at": 1796502894
+  "updated_at": 1796503429
 }

@@ -552,6 +552,10 @@ def _netease_url(songid, level="exhigh"):
     except Exception as e:                                   # noqa: BLE001
         return "UNKNOWN|netease eapi 失败: %s" % str(e)[:70]
     data = (d.get("data") or [{}])[0]
+    import music_doctor as md
+    trial, detail = md.trial_from_meta(data)      # 具体原因：freeTrialInfo=试听片段，拒收
+    if trial:
+        return "ERR|netease %s（非完整音频，换源）" % detail
     link = str(data.get("url") or "")
     if not link.startswith("http"):
         return "ERR|netease 未返回直链(code=%s，多为会员/风控)" % data.get("code")
@@ -836,7 +840,11 @@ def _cache_get(key):
     if not v:
         return None
     result, ts, src = v
-    ttl = _URL_BEST_SRC_TTL.get(src, _URL_BEST_TTL_S)
+    import music_doctor as md
+    # 签名链动态 TTL：URL 带 expi/expires 时按签名剩余寿命缩短，防缓存命中已过期签名。
+    ttl = min(_URL_BEST_SRC_TTL.get(src, _URL_BEST_TTL_S),
+              md.cache_ttl(result[3:] if result.startswith("ok|") else result,
+                           _URL_BEST_TTL_S))
     if _time.time() - ts > ttl:
         _URL_CACHE.pop(key, None)
         return None
@@ -859,22 +867,60 @@ def _cache_put(key, result, src=""):
         _URL_CACHE.pop(oldest, None)
 
 
-def undo_url_cache(key):
-    """坏链撤销门面（对标 transfer_clean.undo_batch）：只删指定 key，精确不误伤。
-    返回 True=已撤销 / False=无此键。供诊断/上层在发现坏链时主动清缓存。"""
+def undo_url_cache(key=None, src=None):
+    """撤销坏链缓存（对标 transfer_clean.undo_batch 可撤销闭环）：
+      - 传 key：只删这一个键，精确不误伤（默认行为，契约不变）
+      - 传 src：删该源全部缓存键（源整体失效时的批量自救）
+      - 都不传：全清（诊断门 --heal 的「清缓存重启」最后手段）
+    单键撤销返回 bool（旧契约不变）；按源/全清返回 int 条数。"""
     import music_doctor as md
-    return md.undo_cache(_URL_CACHE, key)
+    if key is not None:
+        return md.undo_cache(_URL_CACHE, key)     # bool，旧调用零改
+    n = 0
+    for k in list(_URL_CACHE.keys()):
+        if src is None or _URL_CACHE[k][2] == src:
+            _URL_CACHE.pop(k, None)
+            n += 1
+    return n
+
+
+# 防盗链 Referer 映射（业内 UnblockNeteaseMusic match.js headerReferer Map 同款）：
+# 直链 CDN 校验 Referer，缺则 403——不带 Referer 会把「能播的链」误杀成坏链（用户「具体原因落了」）。
+_REFERER_BY_HOST = (
+    ("bilivideo.com", "https://www.bilibili.com/"),
+    ("akamaized.net", "https://www.bilibili.com/"),
+    ("kuwo.cn", "https://www.kuwo.cn/"),
+    ("kugou.com", "https://www.kugou.com/"),
+    ("qq.com", "https://y.qq.com/"),
+    ("migu.cn", "https://music.migu.cn/"),
+    ("163.com", "https://music.163.com/"),
+)
+
+
+def _referer_for(url):
+    """按 host 给 Referer（无匹配返回空，不硬塞）。"""
+    try:
+        host = (urllib.parse.urlparse(url).hostname or "").lower()
+    except Exception:                                     # noqa: BLE001
+        return ""
+    for needle, ref in _REFERER_BY_HOST:
+        if needle in host:
+            return ref
+    return ""
 
 
 def _verify_media_url(url, depth=0):
-    """验活环（逐环自愈 v0.2.29）：Range 探测 + 方法降级 + 内核死因分型。
+    """验活环（逐环自愈 v0.2.30）：Range 探测 + Referer 防盗链 + 帧头探针 + 方法降级。
 
-    借鉴 Alger verifyMediaUrl / UnblockNeteaseMusic match.js check()（Range bytes=0-8191）
-    + 本仓 probe_alive 的 HEAD→GET 降级模式。本环自带三件套：
-      判定   music_doctor.judge_verify(feat) 三态（alive/dead/unknown），死因分型、置信度、建议
-      兜底   Range GET 被拒/拿不到音频 → 自动降普通 GET 再探一次（浏览器同款，救"能播却拒 Range"）
-      自证   music_doctor.selftest 覆盖真音频/HTML假活/404/超时/方法降级 5 类正反
-    三态：2xx/206+audio=可用；404/HTML假活=失效；403/5xx/超时=无法判定（降级后仍失败才判死）。
+    业内一手源逐条落地（用户「去业内看，别漏具体原因」）：
+      - UnblockNeteaseMusic match.js check()：Range bytes=0-8191 + 按 host 带 Referer +
+        decode 音频帧头取码率、content-length 校验（不是真音频帧就 reject）
+      - media-parser/netease-music-mcp：freeTrialInfo 非 null = 30 秒试听片段（取链环拒收）
+      - Alger verifyMediaUrl；本仓 probe_alive 的 HEAD→GET 降级与异常分类
+    本环三件套：
+      判定   music_doctor 判据：帧头探针 + 死因分型 + 三态（假音频=dead，403/超时=unknown）
+      兜底   ① Range 被拒→普通 GET ② 防盗链 403→带 Referer 重试 ③ JSON 端点→解析内层
+      自证   music_doctor.selftest 37 项（含假音频帧头判死、帧头码率、试听片段）
     返回 (True, final_url) 或 (False, reason)，契约不变。
     """
     if not _URL_VERIFY_ENABLE:
@@ -884,39 +930,56 @@ def _verify_media_url(url, depth=0):
     import music_doctor as md
 
     attempts = []
+    referer = _referer_for(url)
 
-    def _probe(method, headers, tag):
+    def _probe(method, extra, tag):
         """一次探测，记录特征供内核判定；异常不吞、分类入特征。"""
+        headers = {"User-Agent": UA_WEB}
+        if referer:
+            headers["Referer"] = referer         # 防盗链兜底：一开始就带，不等 403 才补
+        headers.update(extra)
         try:
             req = urllib.request.Request(url, headers=headers, method=method)
             resp = urllib.request.urlopen(req, timeout=_URL_VERIFY_TIMEOUT_S)
             status = getattr(resp, "status", 0) or 0
             ctype = str((resp.headers.get("Content-Type") or "") if resp.headers else "")
-            raw = resp.read()                    # Range 只回 8KB，不占带宽
+            try:
+                raw = resp.read(8192)            # 只取帧头采样，不读全量音频（省带宽/防超时）
+            except TypeError:                    # 老式 response.read() 无参实现兜底
+                raw = resp.read()[:8192]
+            frame = md.probe_audio_frame(raw[:12]) if raw else None
             a = {"method": tag, "code": status, "ctype": ctype, "bytes": len(raw),
                  "is_html": "<html" in raw[:512].decode("utf-8", "ignore").lower()
                  or "<!doctype" in raw[:512].decode("utf-8", "ignore").lower(),
-                 "errType": "", "errMsg": "", "body_head": raw[:512].decode("utf-8", "ignore")}
+                 "errType": "", "errMsg": "", "frame": frame,
+                 "with_referer": bool(referer),
+                 "body_head": raw[:512].decode("utf-8", "ignore")}
             attempts.append(a)
             return a, raw
         except urllib.error.HTTPError as he:     # 拿到响应只是状态码错误——不是网络异常
             attempts.append({"method": tag, "code": he.code, "ctype": "", "bytes": 0,
                              "is_html": False, "errType": "", "errMsg": "",
-                             "body_head": ""})
+                             "frame": None, "with_referer": bool(referer), "body_head": ""})
             return None, b""
         except Exception as e:                   # noqa: BLE001
             et, msg = md.classify_exc(e)
             attempts.append({"method": tag, "code": 0, "ctype": "", "bytes": 0,
                              "is_html": False, "errType": et, "errMsg": msg,
-                             "body_head": ""})
+                             "frame": None, "with_referer": bool(referer), "body_head": ""})
             return None, b""
 
-    # 尝试1：Range GET（省带宽）；尝试2：普通 GET（Range 被拒时的兜底降级）
-    a1, raw = _probe("GET", {"User-Agent": UA_WEB, "Range": _URL_VERIFY_RANGE}, "GET-Range")
-    audio_types = ("audio/", "octet-stream", "video/", "mpeg")
-    if a1 and a1["code"] in (200, 206) and any(t in a1["ctype"].lower() for t in audio_types):
-        # 真音频证据充分（Range 命中 audio/*），内核判 alive 直接放行，不再多余探测
+    def _verdict():
+        feat = md.verify_features(url, attempts)
+        r = json.loads(md.judge_verify_full(feat))
+        return feat, r
+
+    # 尝试1：Range GET（带 Referer 防防盗链）；先过内核判据（帧头优先于 Content-Type）
+    a1, raw = _probe("GET", {"Range": _URL_VERIFY_RANGE}, "GET-Range")
+    feat, r = _verdict()
+    if r["state"] == "alive":
         return (True, url)
+    if r["state"] == "dead":                     # 假音频帧头/404/HTML假活：果断拒，不进缓存
+        return (False, "dead:%s" % (r["deathCause"] or "坏链"))
 
     # JSON 端点：提取内层真实 URL 再验一层（限深 2）
     if a1 and a1["code"] in (200, 206) and (
@@ -941,17 +1004,13 @@ def _verify_media_url(url, depth=0):
             return (False, "JSON解析失败")
         return (False, "端点无内层URL")
 
-    # 兜底降级：Range 被拒/异常/非音频 → 普通 GET 再探一次（浏览器同款路径）
-    if not a1 or a1["code"] != 200 or not any(t in a1["ctype"].lower() for t in audio_types):
-        a2, raw2 = _probe("GET", {"User-Agent": UA_WEB}, "GET")
-
-    feat = md.verify_features(url, attempts)
-    ok, reason = md.judge_verify(feat)
-    if ok:
+    # 兜底降级：Range 被拒/异常/帧头字节不足 → 普通 GET 再探一次（浏览器同款路径）
+    a2, raw2 = _probe("GET", {}, "GET")
+    feat, r = _verdict()
+    if r["state"] == "alive":
         return (True, url)
-    # 死链 HTML 假活 / 404 才判死，其余（超时/403/5xx）保留原因交上层降级下一源
-    r = json.loads(md.judge_verify_full(feat))
-    return (False, "%s:%s" % (r["state"], r["deathCause"] or reason))
+    # 三态诚实：dead 才判死；unknown（超时/403/5xx/帧头不足）保留原因交上层降级下一源
+    return (False, "%s:%s" % (r["state"], r["deathCause"] or md.judge_verify(feat)[1]))
 
 
 def url_best(kw, artist="", tone="PQ", want="flac"):
@@ -1295,7 +1354,18 @@ def self_check():
     assert undo_url_cache(_ck[0]) is False        # 幂等
     _cache_put("__bad__", "ERR|bad")             # 坏链不进缓存
     assert _cache_get("__bad__") is None
-    return "OK|music_shim 自检通过（单源+多源+逐环自愈）"
+    # 具体原因补强（v0.2.30）：Referer 防盗链 + 动态 TTL + 批量撤销
+    assert "kuwo" in _referer_for("http://a.kuwo.cn/x.mp3")   # 防盗链 Referer 映射
+    assert _referer_for("http://unknown.xyz/x.mp3") == ""      # 无匹配不硬塞
+    assert md.cache_ttl("http://x/a.mp3?expi=600", 21600) <= 600  # 签名链 TTL 缩短
+    _cache_put("__exp__", "ok|http://x/a.mp3?expi=600", "netease")
+    _URL_CACHE["__exp__"] = (_URL_CACHE["__exp__"][0], _time.time() - 900, "netease")  # 模拟 15 分钟前写入
+    assert _cache_get("__exp__") is None            # 签名剩 10 分钟 < 已过 15 分钟 → 过期剔除
+    _cache_put("__srcA__", "ok|http://a", "migu")
+    _cache_put("__srcB__", "ok|http://b", "kuwo")
+    assert undo_url_cache(src="migu") >= 1 and "__srcA__" not in _URL_CACHE and "__srcB__" in _URL_CACHE
+    assert undo_url_cache() >= 1 and not _URL_CACHE # 全清
+    return "OK|music_shim 自检通过（单源+多源+逐环自愈+具体原因补强）"
 
 
 if __name__ == "__main__":

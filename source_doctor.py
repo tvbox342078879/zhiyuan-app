@@ -35,6 +35,41 @@ PROBE_SONGS = [
 # 播放链的四环（对齐 Kotlin MusicRepo 调用 + PlayerScreen 消费）
 STAGES = ("search", "url_verify", "lyrics")
 
+# 情况枚举清单（对标 push.sh 头部「封装的坑」B-15 模式清单）——
+# 「播一首歌」这一个动作到底可能出多少种情况，逐条列全：情况→判定→兜底→自修→代码落点。
+# 每环都覆盖：业内一手源（UnblockNeteaseMusic match.js / media-parser / 洛雪FAQ / Alger）。
+PLAY_CASES = {
+    "search": [
+        ("空关键词", "fail", "直接拒，不发请求", "调用方补歌名", "music_shim.search_all"),
+        ("全源超时/DNS/风控", "unknown", "不删源、不误报坏", "重试一次；查网络/代理", "music_doctor.search_features"),
+        ("部分源失败有结果", "alive", "用成功源结果", "失败源熔断降权", "music_shim._src_fail"),
+        ("多源一致命中", "alive", "正常返回", "无", "music_shim.search_all"),
+    ],
+    "url_verify": [
+        ("真音频帧头(ID3/fLaC/MP3/AAC)", "alive", "放行进缓存", "无", "music_doctor.probe_audio_frame"),
+        ("Range 被 403 拒", "unknown", "降普通 GET 重探", "方法降级（浏览器同款）", "music_shim._verify_media_url"),
+        ("防盗链 403 缺 Referer", "unknown", "按 host 带 Referer 再探", "Referer 映射兜底", "music_shim._referer_for"),
+        ("Content-Type 假音频(VIP提示音/错误页)", "dead", "判死不进缓存", "换源；帧头硬证据优先", "music_doctor.judge_verify_full"),
+        ("试听片段 freeTrialInfo(30秒)", "dead", "取链拒收", "换档位/换源", "music_doctor.trial_from_meta"),
+        ("404/410 资源删除", "dead", "判死", "熔断降权该源", "music_doctor.DEAD_CODES"),
+        ("JSON 端点非直链", "unknown", "解析内层 URL 再验(限深2)", "二次解析", "music_shim._verify_media_url"),
+        ("5xx/超时", "unknown", "不判死、留原因", "交上层降级下一源", "music_doctor.classify_exc"),
+        ("签名链 expi 过期", "unknown", "按签名寿命缩短 TTL", "缓存不过期签名", "music_doctor.cache_ttl"),
+    ],
+    "lyrics": [
+        ("高分匹配(≥80)", "alive", "返回同步歌词", "无", "music_doctor.judge_lyrics"),
+        ("错版/翻唱(Live/Remix)", "unknown", "拒收错版", "换关键词变体重试", "music_doctor.norm_title"),
+        ("lrclib 无果", "unknown", "不直接判死", "原样→去版本→去feat→仅歌名", "music_shim._lyric_query_variants"),
+        ("有候选无同步歌词", "unknown", "纯文本兜底", "plainLyrics 降级", "music_shim.lyrics"),
+    ],
+    "cache": [
+        ("坏链候选(非 ok|)", "fail", "拒绝写入", "undo_url_cache 撤销", "music_doctor.judge_cache_full"),
+        ("签名链临期", "unknown", "动态 TTL 剔除", "min(源TTL,签名剩余)", "music_doctor.cache_ttl"),
+        ("源整体失效", "fail", "—", "undo_url_cache(src=) 批量清", "music_shim.undo_url_cache"),
+        ("全链重启自救", "unknown", "—", "undo_url_cache() 全清", "music_shim.undo_url_cache"),
+    ],
+}
+
 
 def _first_line(s):
     return (s or "").splitlines()[0] if s else ""
@@ -236,8 +271,12 @@ def run(songs, quick=False, as_json=False):
         else:
             reports.append(_diag_song(name, artist))
     health = _health_snapshot()
+    # 情况枚举清单：把「播一首歌」所有已知情况随报告输出，对标 push.sh 头部坑清单
+    cases = {ring: [{"case": c, "judge": j, "fallback": f, "selfheal": h, "site": s}
+                    for c, j, f, h, s in rows] for ring, rows in PLAY_CASES.items()}
     result = {"ts": int(time.time()), "mode": "quick" if quick else "full",
-              "reports": reports, "health": health, "advice": _advice(reports)}
+              "reports": reports, "health": health, "advice": _advice(reports),
+              "play_cases": cases}
 
     if as_json:
         print(json.dumps(result, ensure_ascii=False, indent=2))
@@ -279,11 +318,42 @@ def run(songs, quick=False, as_json=False):
     print("\n--- 建议 ---")
     for t in result["advice"]:
         print("  • %s" % t)
+    if result.get("play_cases"):
+        print("\n--- 播放链情况清单（每环所有已知情况→判定→兜底→自修→落点）---")
+        for ring, rows in result["play_cases"].items():
+            print("  [%s] %d 种情况" % (ring, len(rows)))
+            for c in rows:
+                print("    · %s → %s | 兜底:%s | 自修:%s | 落点:%s" % (
+                    c["case"], c["judge"], c["fallback"], c["selfheal"], c["site"]))
     print("=" * 68)
+
+
+def selftest():
+    """正门自检（对标 push.sh 步骤0 自检在前）：枚举清单结构完整 + 判定词合法 + 落点在册。"""
+    checks = []
+    def ck(name, got, want):
+        ok = got == want
+        checks.append(ok)
+        print(("  ✅" if ok else "  ❌"), name, "→", got, "(want", want, ")")
+    legal = {"alive", "dead", "unknown", "fail", "ok"}
+    ck("四环齐全", sorted(PLAY_CASES.keys()), ["cache", "lyrics", "search", "url_verify"])
+    for ring, rows in PLAY_CASES.items():
+        ck("%s 有情况" % ring, len(rows) > 0, True)
+        ck("%s 判定词合法" % ring, all(r[1] in legal for r in rows), True)
+        ck("%s 五元组完整" % ring, all(len(r) == 5 and all(r) for r in rows), True)
+    # 关键具体原因必须在册（防止哪天漏掉被静默删）
+    all_cases = " ".join(r[0] for rows in PLAY_CASES.values() for r in rows)
+    for needle in ("试听片段", "Referer", "假音频", "签名链", "freeTrialInfo"):
+        ck("清单含「%s」" % needle, needle in all_cases, True)
+    n = sum(checks)
+    print("source_doctor selftest: %d/%d" % (n, len(checks)))
+    return n == len(checks)
 
 
 if __name__ == "__main__":
     args = sys.argv[1:]
+    if "--selftest" in args:
+        raise SystemExit(0 if selftest() else 1)
     as_json = "--json" in args
     quick = "--quick" in args
     songs = list(PROBE_SONGS)

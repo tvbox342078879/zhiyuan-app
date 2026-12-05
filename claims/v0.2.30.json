@@ -1,0 +1,69 @@
+{
+  "version": "v0.2.30",
+  "desc": "具体原因补强 + 播放正门：像 push.sh 那样把「播一首歌」所有情况枚举全，每种有判定+兜底+自修，业内一手源逐条落地",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.30/code23",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.30"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=23"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.30 | 23 |"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "帧头探针 + 试听片段 + 签名TTL 三类具体原因判据（music_doctor.py）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/music_doctor.py", "needle": "def probe_audio_frame"},
+        {"type": "contains", "file": "app/src/main/python/music_doctor.py", "needle": "def trial_from_meta"},
+        {"type": "contains", "file": "app/src/main/python/music_doctor.py", "needle": "def cache_ttl"},
+        {"type": "contains", "file": "app/src/main/python/music_doctor.py", "needle": "假音频帧头"},
+        {"type": "contains", "file": "app/src/main/python/music_doctor.py", "needle": "Content-Type 假装音频"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "验活环接入 Referer 防盗链 + 帧头探针 + 限流读取",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "_REFERER_BY_HOST"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "def _referer_for"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "frame = md.probe_audio_frame"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "resp.read(8192)"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "r[\"state\"] == \"dead\""}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "取链环试听片段拒收 + 缓存动态 TTL + 批量撤销",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "trial, detail = md.trial_from_meta(data)"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "md.cache_ttl(result[3:]"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "单键撤销返回 bool（旧契约不变）"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "if src is None or _URL_CACHE[k][2] == src"}
+      ]
+    },
+    {
+      "id": "C5",
+      "desc": "播放正门：source_doctor 枚举 21 种情况（情况→判定→兜底→自修→落点）+ 自检",
+      "checks": [
+        {"type": "contains", "file": "source_doctor.py", "needle": "PLAY_CASES = {"},
+        {"type": "contains", "file": "source_doctor.py", "needle": "对标 push.sh 头部「封装的坑」"},
+        {"type": "contains", "file": "source_doctor.py", "needle": "def selftest"},
+        {"type": "contains", "file": "source_doctor.py", "needle": "play_cases"},
+        {"type": "contains", "file": "source_doctor.py", "needle": "--selftest"},
+        {"type": "contains", "file": "source_doctor.py", "needle": "for needle in (\"试听片段\", \"Referer\", \"假音频\", \"签名链\", \"freeTrialInfo\"):"}
+      ]
+    },
+    {
+      "id": "C6",
+      "desc": "内核 37 项自证 + 端到端故障注入 4 项（本轮新增具体原因）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/music_doctor.py", "needle": "ck(\"帧头MP3码率\""},
+        {"type": "contains", "file": "app/src/main/python/music_doctor.py", "needle": "ck(\"试听freeTrialInfo\""},
+        {"type": "contains", "file": "app/src/main/python/music_doctor.py", "needle": "ck(\"假音频判死dead\""},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "assert md.cache_ttl"}
+      ]
+    }
+  ]
+}

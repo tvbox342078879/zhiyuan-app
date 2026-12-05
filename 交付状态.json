@@ -1,11 +1,11 @@
 {
-  "ver": "0.2.22",
-  "code": 15,
-  "apk_path": "/workspace/交付/i安-v0.2.22-账号卡重设计版-debug.apk",
-  "md5": "fd800bd8da76747ed183a66b94d1b833",
+  "ver": "0.2.23",
+  "code": 16,
+  "apk_path": "/workspace/交付/i安-v0.2.23-SOP新线补录版-debug.apk",
+  "md5": "840db93023c3e495debc93e936ec36b5",
   "size": 75257800,
   "ship_state": "COMPLETE",
   "可交付": true,
   "note": "机检通过，机器凭据 COMPLETE，可交付已验证",
-  "updated_at": 1796480424
+  "updated_at": 1796482754
 }

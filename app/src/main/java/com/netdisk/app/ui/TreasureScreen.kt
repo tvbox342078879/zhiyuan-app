@@ -480,6 +480,32 @@ private val ACCOUNT_SOPS = listOf(
         "AccountClient.kt:132/147/158 · account_store.py:140-190 · index.py:125-132 · MainActivity.kt:1086/4107/4130 · APK 知源-v0.2.1-用户自助邀请版-debug.apk（真机通过）",
         "v0.2.1",
     ),
+    SopEntry(
+        "AC-07", "账号", "账号门禁", "两种锁+体验档：云端 device state 为真源，时间轴只用云端 serverNow",
+        "新用户被误锁或无限白嫖；改本地系统时间就能跳过体验档；封禁用户重装 App 复活。",
+        "计时/封禁真源放本地可改可删；改为云端 device state（账号锁 accountBanned + 设备锁 deviceBanned 分立），体验档计时用云端 trialStart+serverNow 同一时间轴，本地时间不再参与判定。",
+        listOf(
+            SopStep("云端 device state 为计时/封禁真源：账号锁+设备锁两种锁分立，作者中台封/解封走 account+hash 自证（AccountClient.kt:27/246）", expect = ""),
+            SopStep("体验档 24h：remain = ds.trialStart + TRIAL_MS - ds.serverNow，改本地时间无效（AccessGate.kt:39）", expect = ""),
+            SopStep("到期未注册锁设备、注册解锁青铜；体验档固定 24h、同设备仅领一次，重复签发被服务端拒绝（MainActivity.kt:6772）", expect = ""),
+        ),
+        listOf("deviceBanned", "@app/src/main/java/com/netdisk/app/control/AccountClient.kt::accountBanned", "trialStart + TRIAL_MS - ds.serverNow", "体验档固定 24h"),
+        "AccessGate.kt:6-13/36/39 · AccountClient.kt:27/246 · MainActivity.kt:6772 · PROGRESS.md:25(v0.2.0)",
+        "v0.2.0",
+    ),
+    SopEntry(
+        "AC-08", "账号", "离线三态", "云端查询失败=无法判定：不误锁、不误放、不误报最新版",
+        "断网时老用户被误锁、或更新检查误报「已是最新」漏掉新版本。",
+        "三态（有/无/无法判定）被折叠成两态：网络失败与「确认没有」混为一谈。真/假/未知三种结果必须分开表达。",
+        listOf(
+            SopStep("门禁离线宽限：ds==null → TRIAL 宽限不误锁（联网后校准），但贴码仍强制联网（AccessGate.kt:29/33）", expect = ""),
+            SopStep("UpdateClient 查询失败一律 Err(\"检查更新无法判定：…\")：HTTP 非 200/缺 data/版本无效/网络异常全归无法判定，绝不折叠成「已是最新」（UpdateClient.kt:89/99-107）", expect = ""),
+            SopStep("新增云端接口照此三态：确认失败路径返回「无法判定」，B-02 三态不折叠", expect = ""),
+        ),
+        listOf("离线宽限体验档（联网后校准）", "检查更新无法判定", "绝不折叠成", "@app/src/main/java/com/netdisk/app/control/AccessGate.kt::if (ds == null) return Decision(Verdict.TRIAL"),
+        "AccessGate.kt:11/29/33 · UpdateClient.kt:20/89/99-107 · PROGRESS.md:52",
+        "v0.2.0",
+    ),
 )
 
 private val MEMBER_SOPS = listOf(
@@ -645,6 +671,19 @@ private val AUTH_SOPS = listOf(
         "LicenseManager.kt:58 · 会话 L30365/L30491/L31057（设备号复制按钮）",
         "一键换机",
     ),
+    SopEntry(
+        "AU-04", "授权", "内置解锁", "builtin 码独立标志：不写 license.code 不改角色，通用入口拒收",
+        "内置解锁码贴到通用「授权码升级」入口会提权改等级，或写进 license 覆盖真码。",
+        "builtin 与普通授权码共用落库通道后 plan 信息丢失；改为 plan=builtin 独立解锁种类，只写音乐内置解锁标志，通用入口收到直接拒收。",
+        listOf(
+            SopStep("plan=builtin 独立标志：仅 builtin 套餐写独立解锁标志，不写 license.code、不改 role（MusicScreen.kt:400）", expect = ""),
+            SopStep("通用入口收到 VALID+builtin → 返回 INVALID+引导文案「内置解锁码请到 i Music 页右上角『内置解锁』使用」，不落角色不落盘（MainActivity.kt:211-215）", expect = ""),
+            SopStep("贴 builtin 码仍强制联网验注册+未封禁，与普通贴码同规（MusicScreen.kt:369）", expect = ""),
+        ),
+        listOf("info.plan == \"builtin\"", "内置解锁码请到 i Music 页右上角", "仅 builtin 套餐写独立解锁标志", "强制联网验注册+未封禁"),
+        "MainActivity.kt:209-215 · MusicScreen.kt:369/400 · PROGRESS.md:28/29(v0.2.1/2.2)",
+        "v0.2.2",
+    ),
 )
 
 private val WORKSHOP_SOPS = listOf(
@@ -712,6 +751,71 @@ private val WORKSHOP_SOPS = listOf(
         listOf("fun PipelineScreen(deviceId: String)", "fun FeedbackCard()"),
         "MainActivity.kt:2188(PipelineScreen)/2704(FeedbackCard) · 会话 L25094/L25105",
         "工坊改名",
+    ),
+    SopEntry(
+        "WK-06", "工坊", "发布链", "COS 新对象必须补公共读 ACL，否则匿名下载 403",
+        "上传 COS 显示成功，但用户/App 匿名下载 403；自己带凭证测又是通的。",
+        "CAM 默认新建对象私有读，App 更新下载走匿名链被拒；「上传成功」≠「可匿名读」。",
+        listOf(
+            SopStep("发布第3步 put_object_acl(Bucket, Key, ACL='public-read') 补公共读（publish.sh:88）", expect = ""),
+            SopStep("紧跟匿名 HEAD 复核，失败即 FAIL 中断发布，不许静默过（publish.sh:78-90）", expect = ""),
+            SopStep("COS .bin 为主链、GitHub Releases 兜底；新对象每次都要补，不存在「桶级默认公共读」假设", expect = ""),
+        ),
+        listOf("put_object_acl", "ACL='public-read'", "补公共读 ACL + 匿名 HEAD 验证"),
+        "publish.sh:78-90 · PROGRESS.md:42（COS 主链结论）",
+        "v0.2.21",
+    ),
+    SopEntry(
+        "WK-07", "工坊", "发布链", "GitHub 原生直链国内超时：清单带 ghfast 镜像备链双链尝试",
+        "GitHub Release 原生直链国内下载 60s 超时，检查更新能拿到清单却下不动包。",
+        "原生 releases 直链国内不稳；主链 COS 之外，APK 兜底链改经 ghfast.top 镜像前缀，下载侧双链顺序尝试。",
+        listOf(
+            SopStep("update.json 带 apkFallback=ghfast.top/https://github.com/… 镜像备链（release/update.json:5）", expect = ""),
+            SopStep("UpdateClient 下载 urls = listOf(info.apkUrl, info.apkFallback) 顺序尝试，主链失败自动切备链用户无感（UpdateClient.kt:148）", expect = ""),
+            SopStep("验收用 ghfast 链 206 Range 验证可达，不用原生直链判生死", expect = ""),
+        ),
+        listOf("val urls = listOf(info.apkUrl, info.apkFallback)", "apkFallback = d.optString", "ghfast.top"),
+        "UpdateClient.kt:19/35/69/148 · release/update.json:5 · PROGRESS.md:28(v0.2.2)",
+        "v0.2.2",
+    ),
+    SopEntry(
+        "WK-08", "工坊", "发布链", "出包/发布两道门：pkg.sh 门1 本地出包，publish.sh 门2 才动线上",
+        "手工逐条敲发版动作（上传/ACL/切清单/push），漏一步就出线上事故，且没法审计。",
+        "发版序列散在会话记忆里没有正门脚本；固化为两道门：门1 本地出包、门2 发布上线，全程脚本化可 dry-run。",
+        listOf(
+            SopStep("门1：bash pkg.sh 零参数（内置预编译→dry-run 机检→出包→md5 复核），本地动作不动线上", expect = ""),
+            SopStep("门2：bash publish.sh 零参数（COS+ACL→GH Release→切清单→push→端到端），--dry-run 只校验不上传；幂等可重跑", expect = ""),
+            SopStep("禁止手工逐条敲发版动作；每轮 APK 交付必问用户是否跑门2（纪律 I-01），点头才动线上", expect = ""),
+        ),
+        listOf("=== [3/7] 补公共读 ACL + 匿名 HEAD 验证 ===", "put_object_acl", "@PROGRESS.md::发版门（门 2）唯一入口"),
+        "pkg.sh · publish.sh:1-90 · PROGRESS.md:53-55",
+        "v0.2.21",
+    ),
+    SopEntry(
+        "WK-09", "工坊", "机检锚点", "改账号卡关键文案先查 account_gate 锚点，否则 dry-run ACCOUNT_GATE FAIL",
+        "只是改了按钮文案，pkg.sh dry-run 突然 ACCOUNT_GATE FAIL，出包被拦。",
+        "account_gate.py 用关键文案做门禁 UI 锚点锁定，改文案=断锚=机检红；改文案必须同步锚点。",
+        listOf(
+            SopStep("改「当前身份/当前权益/恢复作者身份」等门禁文案前，先 grep verify/account_gate.py 是否有该串锚点", expect = ""),
+            SopStep("有则两处同改：App 文案 + 锚点（如 G3 的 '高级 · 恢复作者身份' account_gate.py:61）", expect = ""),
+            SopStep("pkg.sh dry-run 全绿才出包，锚点红不许手工跳过机检", expect = ""),
+        ),
+        listOf("'Text(\"高级 · 恢复作者身份\"'"),
+        "verify/account_gate.py:61 · PROGRESS.md:56",
+        "v0.2.22",
+    ),
+    SopEntry(
+        "WK-10", "工坊", "图标", "adaptive 图标主体落 66% 安全区+几何中心对中，foreground 不铺满整图",
+        "App 图标发虚、盾牌偏左、出现双层方框，不同启动器显示不一致。",
+        "foreground 整图铺满会被安全区裁切偏移；材料原图主体几何中心(458,512)偏左 54px，直接缩放不居中。",
+        listOf(
+            SopStep("主体按 66% 安全区缩放；legacy/round 同图或裁圆，background 纯色底", expect = ""),
+            SopStep("以粉框几何中心(458,512)对中后再缩至背景边长 1/3（341/1024），五密度四层重做", expect = ""),
+            SopStep("最终拍板回归材料原图整图（v0.1.8），消除羽化发虚；adaptive xml 只引 background/foreground 两层（res/mipmap-anydpi-v26/ic_launcher.xml）", expect = ""),
+        ),
+        listOf("<foreground android:drawable=\"@mipmap/ic_launcher_foreground\"/>"),
+        "app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml · PROGRESS.md:15/22/23/24(v0.1.6-9 四轮迭代)",
+        "v0.1.8",
     ),
 )
 
@@ -952,6 +1056,19 @@ private val MISC_SOPS = listOf(
         "MainActivity.kt:3538-3606（FeedbackCard+openQQGroup+openOfficial）· AndroidManifest.xml <queries> · APK 知源-v0.2.6-公众号文章直达版-debug.apk（真机通过）",
         "v0.2.6",
     ),
+    SopEntry(
+        "MO-19", "更多", "统一入口", "宫格功能一律整页顶部铺开：open==null 只渲染宫格后 return",
+        "功能页接在宫格底部，要滑到底才看到，各板块交互不一致，每轮都被反馈。",
+        "详情挂在宫格 column 尾部而不是路由级整页；固化为统一入口纪律（v0.2.2 起全板块通用，不再逐个等用户反馈）。",
+        listOf(
+            SopStep("open==null 时只渲染宫格，渲染完 return，不画任何详情（MainActivity.kt:6372）", expect = ""),
+            SopStep("open 非空 → PageNavBack + 「◀ 返回」+ 标题，详情从顶部排列（MainActivity.kt:6399）；updateLocked 隐藏文字返回", expect = ""),
+            SopStep("卡内折叠（云盘监测每盘看细节/步骤卡展开/帮助折叠）属另一类交互不受此限；新增板块照此实现", expect = ""),
+        ),
+        listOf("if (open == null) {", "PageNavBack { open = null }", "@PROGRESS.md::统一入口纪律"),
+        "MainActivity.kt:6372/6399 · PROGRESS.md:57（统一入口纪律硬约束）",
+        "v0.2.2",
+    ),
 )
 
 /** 天翼云盘 SOP（TY-，4 条）：出处 PROGRESS.md P0.39/41-45；platform=天翼。 */
@@ -1173,6 +1290,19 @@ private val SPEC_SOPS = listOf(
         listOf("五态判定问句", "十字段齐全含platform", "CLOUD_STATE_OF登记", "apply_sop.py同步", "evidence可溯源"),
         "SOP编写规范.md §一~§五（全文真源） · PROGRESS.md P0.59/P0.60",
         "P0.61",
+    ),
+    SopEntry(
+        "SPEC-02", "规范", "版本纪律", "版本三联动+末位+0.01：version.properties 单真源，release_check 机检",
+        "版本号散在 build.gradle/线上清单/claim 多处手工改，漏一处 release_check FAIL 或线上清单对不上。",
+        "多真源必然漂移；收敛到 version.properties 单真源（M1），build.gradle.kts 读取，步进规则固定末位+0.01。",
+        listOf(
+            SopStep("改版本只改 version.properties（M1 单真源），versionName/versionCode 两字段", expect = ""),
+            SopStep("v0.2.21 起 versionName 末位 +0.01（0.2.21→0.2.22→…→0.2.30，不回退到 0.2.3），versionCode 每次 +1", expect = ""),
+            SopStep("RELEASES 表顶加行（≥7 列）+ claims/vX.json 五项承诺，python3 verify/release_check.py 绿才算版本就绪", expect = ""),
+        ),
+        listOf("版本号唯一真源（M1）", "@verify/release_check.py::version"),
+        "version.properties:1-6 · verify/release_check.py · PROGRESS.md:50/55",
+        "v0.2.21",
     ),
 )
 

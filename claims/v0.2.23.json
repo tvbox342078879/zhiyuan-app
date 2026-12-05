@@ -1,0 +1,53 @@
+{
+  "version": "v0.2.23",
+  "desc": "SOP 知识库新线留痕全量补录：+10 条（AC-07/AC-08/AU-04/WK-06~10/MO-19/SPEC-02），84↔84 双向差集 0；无功能改动",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.23/code16（末位 +0.01 步进）",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.23"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=16"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.23 | 16 |"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "SOP 知识库 +10 条新线留痕：账号门禁/离线三态/builtin 防提权/统一入口/发布链4条/图标/版本纪律",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/TreasureScreen.kt", "needle": "\"AC-07\", \"账号\", \"账号门禁\""},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/TreasureScreen.kt", "needle": "\"AC-08\", \"账号\", \"离线三态\""},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/TreasureScreen.kt", "needle": "\"AU-04\", \"授权\", \"内置解锁\""},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/TreasureScreen.kt", "needle": "\"MO-19\", \"更多\", \"统一入口\""}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "apply_sop.py 同步 10 条 verify 型条目，双向差集 0",
+      "checks": [
+        {"type": "contains", "file": "scripts/apply_sop.py", "needle": "'AC-07'"},
+        {"type": "contains", "file": "scripts/apply_sop.py", "needle": "'WK-08'"},
+        {"type": "contains", "file": "scripts/apply_sop.py", "needle": "'SPEC-02'"},
+        {"type": "contains", "file": "scripts/apply_sop.py", "needle": "双向差集"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "所有新条目 verify 全绿（断言在位）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/AccessGate.kt", "needle": "trialStart + TRIAL_MS - ds.serverNow"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "if (open == null) {"},
+        {"type": "contains", "file": "publish.sh", "needle": "put_object_acl"},
+        {"type": "contains", "file": "verify/account_gate.py", "needle": "'Text(\"高级 · 恢复作者身份\"'"}
+      ]
+    },
+    {
+      "id": "C5",
+      "desc": "顶栏说明与「更多」计数随条目数自动涨（74→84）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/TreasureScreen.kt", "needle": "条 SOP 已入库"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/TreasureScreen.kt", "needle": "\"更多\" -> MISC_SOPS"}
+      ]
+    }
+  ]
+}

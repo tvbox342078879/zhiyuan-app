@@ -1,11 +1,11 @@
 {
-  "ver": "0.2.25",
-  "code": 18,
-  "apk_path": "/workspace/交付/i安-v0.2.25-借鉴采集套件优化版-debug.apk",
-  "md5": "75fff3c01e9e55604e24c0fb8903d1da",
-  "size": 75274188,
+  "ver": "0.2.26",
+  "code": 19,
+  "apk_path": "/workspace/交付/i安-v0.2.26-音乐取链补源+星兰架构版-debug.apk",
+  "md5": "73f2900eaebbfdee133a658c9709df5f",
+  "size": 75274172,
   "ship_state": "COMPLETE",
   "可交付": true,
   "note": "机检通过，机器凭据 COMPLETE，可交付已验证",
-  "updated_at": 1796486290
+  "updated_at": 1796498253
 }

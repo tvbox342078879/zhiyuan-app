@@ -1,6 +1,6 @@
 # HANDOFF — 交接真源（每次交付更新）
 
-> 更新：2026-12-05 · 新线 v0.1.6 / code 7 · 身份 `netdisk-app-dev`「i安·Android网盘助手」
+> 更新：2026-12-05 · 新线 v0.1.7 / code 8 · 身份 `netdisk-app-dev`「i安·Android网盘助手」
 
 ## 当前状态
 
@@ -11,7 +11,8 @@
   3. 取消「我的等级」的「当前等级」卡，设备号+复制移入配备码区；当前等级状态仍在「账号系统」卡。
   4. 「我的等级」全量改名「权益速览」（宫格/标题/跳转/注释共 7 处）。
 - **五期自动更新闭环已完工**（v0.1.0）：云函数 `action=version` 部署 SCF，`curl ?action=version` 返回清单 code 200；`release/update.json` 契约；权益宫格第 12 格「检查更新」+ `UpdateClient`（三态诚实/主备链/md5/FileProvider 安装）；`./pkg.sh` 出包 SHIP_OK。
-- **v0.1.6 方案二图标+开屏（当前，2026-12-05）**：按用户给的资料库品牌包重做——①5 档密度图标全换方案二（粉底圆角方+奶白盾+心形 i）：background 粉底 `(249,197,197)`、foreground 整图铺满（盾牌主体约58%<66%安全区）、legacy 整图、round 裁圆；②启动页换材料整图 `App启动页Splash-1024x1536.png`（`drawable-nodpi/ian_splash_bg.png`，CENTER_CROP），替换 v0.1.5 的白底小 logo；③Android12+ 系统开屏图标同步 `@mipmap/ic_launcher`。`netdisk-app` 旧线（材料写死的工程路径，现状知源0.7.111）图标也按同规格同步，但不出包不 publish。出包凭据：md5 `1ee703e543f747440d3b863e2ee8679d`、size 75777136；claim 4/4；账号闸门 222/222；SHIP_OK；commit `6cd47d9` + tag `v0.1.6` 已推远端；Release asset `zhiyuan-v0.1.6.apk` 206；COS `zhiyuan-v0.1.6.bin` 上传+公共读 206；云函数 version 回传一致。
+- **v0.1.7 图标居中+面板修复（当前，2026-12-05）**：用户两处反馈——①图标盾牌偏下：foreground 从"整图铺满被系统安全区裁偏"改为羽化熔接（盾在粉底正中、占比落 66% 安全区、无双层方框），legacy/round 同图，zhiyuan-app + netdisk-app 两工程同步；②"网盘转存/强制更新成果看不到"：根因是写在 `phase==2`（有新版）分支，用户装最新版走 phase3 被隐藏——已把网盘卡+作者控制台提到 `when(phase)` 外所有阶段常驻可见（phase 5/6 下载态除外），强制锁页逻辑不变。出包凭据：md5 `11377a51e88a26431c7c47f80e025e55`、size 75561496；claim 4/4；账号闸门 222/222；history_align 15 动作；SHIP_OK；commit `502fd6c` + tag `v0.1.7` 已推远端；Release asset `zhiyuan-v0.1.7.apk` 206；COS `zhiyuan-v0.1.7.bin` 上传+公共读 206；云函数 version 回传 v0.1.7/code8/md5 一致、3 网盘链接在。**改名审计结论**：zhiyuan 是 netdisk 完整移植（b57315f 基线 0.7.105，80/87 同名 kt 逐字节一致），101kt/23356 行 > 87kt/20943 行，12 项核心功能全在、netdisk 独有 0 个；差异是版本时间差（0.7.111 黑名单2.0），非改名丢失。名对齐仅"知源峰汇"公众号名用户可见（外部实体待用户定），其余内部 id/历史 APK 证据名保留有意。
+- **v0.1.6 方案二图标+开屏（历史，2026-12-05）**：按用户给的资料库品牌包重做——①5 档密度图标全换方案二（粉底圆角方+奶白盾+心形 i）：background 粉底 `(249,197,197)`、foreground 整图铺满（盾牌主体约58%<66%安全区）、legacy 整图、round 裁圆；②启动页换材料整图 `App启动页Splash-1024x1536.png`（`drawable-nodpi/ian_splash_bg.png`，CENTER_CROP），替换 v0.1.5 的白底小 logo；③Android12+ 系统开屏图标同步 `@mipmap/ic_launcher`。`netdisk-app` 旧线（材料写死的工程路径，现状知源0.7.111）图标也按同规格同步，但不出包不 publish。出包凭据：md5 `1ee703e543f747440d3b863e2ee8679d`、size 75777136；claim 4/4；账号闸门 222/222；SHIP_OK；commit `6cd47d9` + tag `v0.1.6` 已推远端；Release asset `zhiyuan-v0.1.6.apk` 206；COS `zhiyuan-v0.1.6.bin` 上传+公共读 206；云函数 version 回传一致。
 - **v0.1.5 品牌启动页**：新建 `SplashActivity.kt` 作 MAIN/LAUNCHER，白底居中 i安 logo +「i安」+「有爱 · 更安全」，1.5s 淡入进 MainActivity、返回可跳过；`values-v31/themes.xml` 对齐 Android12+ 系统开屏；分享 SEND 仍在 MainActivity 直达不经过开屏。出包凭据：md5 `49142b995217b062f5360f5c3ab46c1b`、size 73857191；claim 4/4；账号闸门 222/222；SHIP_OK；commit `8b7c6c5` + tag `v0.1.5` 已推远端；Release asset `zhiyuan-v0.1.5.apk` 206。
 - **v0.1.1 出包凭据**：APK md5 `96fe9203714774a444d248c0aae465e4`、size 73983588；编译 rc=0（58s）；claim 6/6；账号闸门 222/222；`SHIP_OK`；GitHub Release v0.1.1 asset 直链 302→200、size 一致。
 - **凭证**：`~/.git-credentials` + `~/.config/gh/hosts.yml`（gh 已登录 tvbox342078879）+ `/root/tc_cred.json`（0600，腾讯云子账号 usrsig-agent）。

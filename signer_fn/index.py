@@ -1,0 +1,405 @@
+# -*- coding: utf-8 -*-
+"""受控云端签名服务（SCF 云函数）。
+
+私钥只以环境变量 AUTHOR_PRIV_B64 存在服务端，代码包内无明文私钥。
+调用方须持 ADMIN_TOKEN（作者保管，可随时换），否则 401。
+每次签发写 PG 审计表 license_sign_audit（设备/角色/套餐/时间/调用来源），
+并按 admin token + 设备号做限频（默认 60 秒内同设备最多 3 次）。
+签出的码与 issue_license.py / App 内置公钥完全配对（EC P-256 / SHA256 / DER）。
+
+接口：
+  action=sign（默认）token/device/role/plan/days/caller -> code
+  action=list  token                              -> 审计台账记录（近 100 条）
+plan 支持 month/quarter/year/permanent/trial（trial=1天24h，仅 TRIAL 体验角色可用）。
+TRIAL 体验档：权限同钻石、24h 到期、同实例内一设备仅可领一次（内存态软限；
+冷启动会重置——PG 审计表当前 Isolated 无法做硬账本，恢复后可改为查审计表硬限）。
+"""
+import os, json, time, hashlib, base64
+
+PLAN_DAYS = {"month": 30, "quarter": 90, "year": 365, "permanent": 36500, "trial": 1}
+ROLES = ("USER", "AUTHOR", "DIAMOND", "TRIAL", "GUEST")
+TAIL = int(os.environ.get("SIGN_RATE_WINDOW", "60"))
+LIMIT = int(os.environ.get("SIGN_RATE_LIMIT", "3"))
+ADMIN_TOKEN = os.environ.get("SIGN_ADMIN_TOKEN", "")
+_PRIV = os.environ.get("AUTHOR_PRIV_B64", "")  # base64(PEM 明文)
+
+
+def _key():
+    # 纯 Python ecdsa 库：从 PEM 私钥还原签名密钥，无 C 扩展依赖（SCF 环境稳）
+    from ecdsa import SigningKey, NIST256p
+    return SigningKey.from_pem(base64.b64decode(_PRIV))
+
+
+def _sign(device, days, role, plan):
+    from ecdsa.util import sigencode_der, sha256
+    key = _key()
+    expire = int(time.time() * 1000) + int(days) * 86400 * 1000
+    signed = ("%s|%d|%s|%s" % (device, expire, role, plan)).encode()
+    sig = key.sign_deterministic(signed, hashfunc=sha256, sigencode=sigencode_der)
+    raw = "%s|%d|%s|%s|%s" % (device, expire, role, plan, base64.b64encode(sig).decode())
+    return base64.b64encode(raw.encode()).decode()
+
+
+def _resp(code, msg, data=None):
+    return {"statusCode": code, "headers": {"Content-Type": "application/json; charset=utf-8"},
+            "body": json.dumps({"code": code, "msg": msg, "data": data}, ensure_ascii=False)}
+
+
+def _audit(device, role, plan, caller):
+    """审计写 PG；失败不影响签发，但记到云函数日志。"""
+    print("AUDIT device=%s role=%s plan=%s caller=%s ts=%d" %
+          (device, role, plan, caller, int(time.time())), flush=True)
+    try:
+        from storage import sql, q
+        sql("INSERT INTO license_sign_audit(device,role,plan,caller,ts) VALUES(%s,%s,%s,%s,%d)"
+            % (q(device), q(role), q(plan), q(caller), int(time.time())))
+    except Exception as ex:
+        print("AUDIT_PG_SKIP", type(ex).__name__, flush=True)
+
+
+def _list_audit():
+    """读审计台账（近 100 条），供中台展示"签了哪些设备"。"""
+    from storage import sql
+    r = sql("SELECT device,role,plan,caller,ts FROM license_sign_audit ORDER BY ts DESC LIMIT 100")
+    resp = r.get("Response", r) if isinstance(r, dict) else {}
+    if "Error" in resp:
+        raise RuntimeError(str(resp["Error"]))
+    rows = resp.get("Rows", []) or []
+    cols = ("device", "role", "plan", "caller", "ts")
+    out = []
+    for row in rows:
+        if isinstance(row, str):
+            try:
+                row = json.loads(row)
+            except Exception:
+                pass
+        if isinstance(row, dict):
+            out.append(row)
+        elif isinstance(row, (list, tuple)) and len(row) >= len(cols):
+            out.append(dict(zip(cols, row[:len(cols)])))
+    return out
+
+
+def _params(event):
+    p = {}
+    if isinstance(event, dict):
+        for src in (event.get("queryString") or event.get("queryStringParameters") or {},
+                    event.get("body") or {}):
+            if isinstance(src, str):
+                try:
+                    src = json.loads(src)
+                except Exception:
+                    src = {}
+            if isinstance(src, dict):
+                p.update(src)
+        for k in ("token", "device", "role", "plan", "days", "caller", "action",
+                  "op", "account", "pwd", "salt", "invite", "hash", "id", "kind",
+                  "text", "link", "status", "devicehash", "fingerprint", "ts", "ids", "tier",
+                  "items"):
+            if event.get(k) and k not in p:
+                p[k] = event[k]
+    return p
+
+
+def _board(p):
+    """共享资源板：账号+pwd_hash 自证（零 token 下发），全员读写同一份 board/。"""
+    from board_store import BoardService
+    from account_store import AccountService, GithubLedger, AccountError
+    svc = BoardService(GithubLedger())
+    op = str(p.get("op", "")).strip().lower()
+    try:
+        if op == "list":
+            kind = str(p.get("kind", "")).strip() or None
+            return _resp(200, "ok", {"posts": svc.list(kind)})
+        if op == "post":
+            r = svc.post(p.get("account", ""), p.get("hash", ""), {
+                "id": p.get("id", ""), "kind": p.get("kind", ""),
+                "text": p.get("text", ""), "link": p.get("link", ""),
+                "status": p.get("status", ""), "deviceHash": p.get("devicehash", ""),
+                "ts": p.get("ts", ""), "fingerprint": p.get("fingerprint", "")})
+            return _resp(200, "ok", r)
+        if op == "report_invalid":
+            return _resp(200, "ok", svc.report_invalid(
+                p.get("account", ""), p.get("hash", ""), p.get("id", "")))
+        if op == "report_invalid_batch":
+            # ids 为逗号分隔（GET query 友好）；空串→空列表
+            raw = str(p.get("ids", "") or "")
+            ids = [s for s in raw.split(",") if s.strip()]
+            return _resp(200, "ok", svc.report_invalid_batch(
+                p.get("account", ""), p.get("hash", ""), ids))
+        if op == "remove":
+            return _resp(200, "ok", svc.remove(
+                p.get("account", ""), p.get("hash", ""), p.get("id", "")))
+        if op == "archived":
+            # 已归档案：人工复核入口（list 不读归档，单独暴露）
+            return _resp(200, "ok", {"posts": svc.archived()})
+        if op == "restore":
+            # 人工复核：假失效从归档移回上架；owner/作者校验下沉到 svc.restore。
+            return _resp(200, "ok", svc.restore(
+                p.get("account", ""), p.get("hash", ""), p.get("id", "")))
+        if op == "whoami":
+            # 作者切档面板读有效等级：账号+hash 自证（只读，不改账本）
+            return _resp(200, "ok", svc.effective_tier(
+                p.get("account", ""), p.get("hash", "")))
+        if op == "set_test_tier":
+            # 高危：切档只认作者号。作者闸已下沉到 svc.set_test_tier 的 require_author
+            # （账号+hash+账本 role=AUTHOR），非作者 403；口令已下线，此处不再校验 ADMIN_TOKEN。
+            return _resp(200, "ok", svc.set_test_tier(
+                p.get("account", ""), p.get("hash", ""), p.get("tier", "")))
+        return _resp(400, "op 无效")
+    except AccountError as e:
+        return _resp(e.code, e.msg)
+    except Exception as ex:
+        return _resp(500, "board_error:" + type(ex).__name__)
+
+
+def _account(p, author=None):
+    """账号账本接口：register/login/me/published/my-invites/invite-seed 用户态免 token；
+    seed/list-users 作者态走 require_author（账号+hash+账本 role=AUTHOR，与签发/切档同真源）。
+    author=自证作者账号（由 main_handler 校验后传入），seed 的 owner 以此为准，不信客户端 caller。"""
+    from account_store import AccountService, AccountError, pwd_hash
+    svc = AccountService(_author_ledger())
+    op = str(p.get("op", "")).strip().lower()
+    try:
+        if op == "register":
+            # 作者凭签发口令豁免「同设备只能注册一个账号」；口令错误不豁免也不报错，走正常设备锁。
+            bypass = bool(ADMIN_TOKEN) and str(p.get("token", "")) == ADMIN_TOKEN
+            r = svc.register(p.get("account", ""), p.get("pwd", ""), p.get("salt", ""),
+                             p.get("invite", ""), p.get("device", ""), admin_bypass=bypass)
+            return _resp(200, "ok", r)
+        if op == "login":
+            return _resp(200, "ok", svc.login(p.get("account", ""), p.get("pwd", "")))
+        if op == "me":
+            return _resp(200, "ok", svc.me(p.get("account", "")))
+        if op == "salt":
+            return _resp(200, "ok", {"salt": svc.salt(p.get("account", ""))})
+        if op == "seed":
+            # 作者生成公告种子码：owner 用自证作者账号（不信客户端 caller，防挂名）。
+            if not author:
+                raise AccountError(403, "仅作者账号可操作")
+            code = svc.seed(owner=author, max_n=int(p.get("max", 50)))
+            return _resp(200, "ok", {"code": code})
+        if op == "published":
+            return _resp(200, "ok", svc.published())
+        if op == "invite-seed":
+            return _resp(200, "ok", svc.invite_seed(p.get("account", ""),
+                                                    p.get("pwd", ""),
+                                                    int(p.get("max", 50))))
+        if op == "my-invites":
+            return _resp(200, "ok", svc.my_invites(p.get("account", ""), p.get("pwd", "")))
+        if op == "list-users":
+            return _resp(200, "ok", svc.list_users())
+        return _resp(400, "op 无效")
+    except AccountError as e:
+        return _resp(e.code, e.msg)
+    except Exception as ex:
+        return _resp(500, "account_error:" + type(ex).__name__)
+
+
+def main_handler(event, context):
+    try:
+        p = _params(event)
+        action = str(p.get("action", "sign")).strip().lower()
+
+        # ── 账号账本（用户态免 token；作者态 seed/list-users 走账号作者号）──
+        if action == "account":
+            op = str(p.get("op", "")).strip().lower()
+            author = None
+            if op in ("seed", "list-users"):
+                # 作者运营台：账号+hash 自证 + 账本 role=AUTHOR（与签发/切档同真源，口令已下线）。
+                from account_store import require_author
+                try:
+                    author, _ = require_author(_author_ledger(), p.get("account", ""), p.get("hash", ""))
+                except Exception as ex:
+                    from account_store import AccountError
+                    if isinstance(ex, AccountError):
+                        return _resp(ex.code, ex.msg)
+                    return _resp(500, "author_check:" + type(ex).__name__)
+            return _account(p, author=author)
+
+        # ── 共享资源板（账号+hash 自证，免 ADMIN_TOKEN）──────────
+        if action == "board":
+            return _board(p)
+
+        # ── 广场群聊历史（v0.7.68：零 token，服务端持 GH_PAT 读写私有仓 board/chat/）──
+        # list 全员可读免登录；append 账号+hash 自证且 from 必须是本人。
+        if action == "chat":
+            try:
+                from account_store import GithubLedger, AccountError
+                from chat_store import ChatService
+                svc = ChatService(GithubLedger())
+                op = str(p.get("op", "")).strip().lower()
+                if op == "list":
+                    return _resp(200, "ok", {"msgs": svc.list(p.get("limit", 100))})
+                if op == "append":
+                    r = svc.append(p.get("account", ""), p.get("hash", ""),
+                                   p.get("from", ""), p.get("text", ""), p.get("ts", ""))
+                    return _resp(200, "ok", r)
+                return _resp(400, "chat op 无效")
+            except AccountError as e:
+                return _resp(e.code, e.msg)
+            except Exception as ex:
+                return _resp(500, "chat_error:" + type(ex).__name__)
+
+        # ── 社区黑名单库（v0.7.106）：指纹聚合在 git 仓单文件，get 免登录，put/report 账号自证 ──
+        if action == "blacklist":
+            try:
+                from account_store import AccountError, GithubLedger
+                from blacklist_store import BlacklistService
+                svc = BlacklistService(GithubLedger())
+                op = str(p.get("op", "")).strip().lower()
+                if op == "get":
+                    return _resp(200, "ok", svc.get())
+                if op == "put":
+                    return _resp(200, "ok", svc.put(p.get("account", ""), p.get("hash", ""),
+                                                    p.get("fps", "[]")))
+                if op == "report":
+                    return _resp(200, "ok", svc.report(p.get("account", ""), p.get("hash", ""),
+                                                       p.get("n", ""), p.get("sz", ""), p.get("plat", "")))
+                return _resp(400, "blacklist op 无效")
+            except AccountError as e:
+                return _resp(e.code, e.msg)
+            except Exception as ex:
+                return _resp(500, "blacklist_error:" + type(ex).__name__)
+
+        # ── 自动更新清单（新线 v0.1.0）：读 git 仓 release/update.json，免鉴权 ──
+        # 契约：versionName/versionCode/apkUrl/apkFallback/md5/size/notes/force。
+        # 失败一律 503（无法判定），绝不返回「无新版」误导端侧（B-02 三态诚实）。
+        if action == "version":
+            try:
+                import urllib.request, urllib.error, base64 as _b64
+                _repo = os.environ.get("UPDATE_REPO", "tvbox342078879/zhiyuan-app")
+                _url = "https://api.github.com/repos/%s/contents/release/update.json" % _repo
+                _h = {"Accept": "application/vnd.github+json", "User-Agent": "zhiyuan-version-scf"}
+                _pat = os.environ.get("GH_PAT", "")
+                if _pat:
+                    _h["Authorization"] = "Bearer " + _pat
+                _req = urllib.request.Request(_url, headers=_h)
+                with urllib.request.urlopen(_req, timeout=12) as _r:
+                    _d = json.loads(_r.read().decode())
+                _upd = json.loads(_b64.b64decode(_d.get("content", "")).decode("utf-8"))
+                return _resp(200, "ok", _upd)
+            except urllib.error.HTTPError as ex:
+                return _resp(503, "version_unreachable_http_%d" % ex.code)
+            except Exception as ex:
+                return _resp(503, "version_unreachable:" + type(ex).__name__)
+
+        # ── 统一判活（账号+hash 自证，免 ADMIN_TOKEN）────────────
+        # 端侧只传 [{"id","link"}]，判据在云端 probe_engine 注册表：
+        # 新增网盘/判据/分类只改注册表，端侧零发版。看不懂一律 unknown。
+        if action == "probe":
+            try:
+                from account_store import AccountError
+                import probe_engine
+                raw = p.get("items")
+                items = raw
+                if isinstance(raw, str):
+                    try:
+                        items = json.loads(raw)
+                    except Exception:
+                        return _resp(400, "items 格式无效")
+                if not isinstance(items, list):
+                    return _resp(400, "items 必须是数组")
+                items = items[:50]  # 单次上限，防滥用
+                # 鉴权沿用账号+hash 自证（与 board 同口径，零 token）
+                from board_store import BoardService
+                from account_store import GithubLedger
+                BoardService(GithubLedger())._auth(p.get("account", ""), p.get("hash", ""))
+                out = probe_engine.judge_batch(items)
+                return _resp(200, "ok", {"results": out})
+            except AccountError as e:
+                return _resp(e.code, e.msg)
+            except Exception as ex:
+                return _resp(500, "probe_error:" + type(ex).__name__)
+
+        # ── 签发（action=sign/空）：作者号免口令 ────────────────
+        # 旧版靠 ADMIN_TOKEN；现改为账本 role==AUTHOR 账号 + hash 自证。
+        # 口令仅保留给台账查询(action=list)，不再作为签发凭据。
+        author_signed = False
+        if action in ("sign", ""):
+            from account_store import require_author
+            try:
+                require_author(_author_ledger(), p.get("account", ""), p.get("hash", ""))
+                author_signed = True
+            except Exception as ex:
+                from account_store import AccountError
+                if isinstance(ex, AccountError):
+                    return _resp(ex.code, ex.msg)
+                return _resp(500, "author_check:" + type(ex).__name__)
+
+        # 非签发路径（台账 list 等）仍走 ADMIN_TOKEN 闸
+        if not author_signed and (not ADMIN_TOKEN or str(p.get("token", "")) != ADMIN_TOKEN):
+            return _resp(401, "unauthorized")
+
+        # ── 台账查询（不签发、不计限频；仍用口令）───────────────
+        if action == "list":
+            try:
+                rows = _list_audit()
+            except Exception as ex:
+                return _resp(500, "audit_error:" + type(ex).__name__)
+            return _resp(200, "ok", {"records": rows})
+
+        if action not in ("sign", ""):
+            return _resp(400, "action 无效")
+
+        # ── 签发 ────────────────────────────────────────────────
+        device = str(p.get("device", "")).strip()
+        role = str(p.get("role", "USER"))
+        plan = str(p.get("plan", "")) or None
+        days = p.get("days")
+        if not device or "|" in device:
+            return _resp(400, "device 无效")
+        if role not in ROLES:
+            return _resp(400, "role 无效")
+        if plan and plan not in PLAN_DAYS:
+            return _resp(400, "plan 无效")
+        # 体验档强制 trial 套餐（24h）：防止有人给 TRIAL 角色签长日期
+        if role == "TRIAL":
+            if plan and plan != "trial":
+                return _resp(400, "体验档只能签 trial 套餐")
+            plan = "trial"
+        elif plan == "trial":
+            return _resp(400, "trial 套餐只能签 TRIAL 角色")
+        if not plan:
+            try:
+                days = int(days)
+            except Exception:
+                return _resp(400, "days 无效")
+            if days <= 0 or days > 36500:
+                return _resp(400, "days 越界")
+        else:
+            days = PLAN_DAYS[plan]
+        # 一设备仅领一次体验（内存态软限；PG 恢复后改查审计表做硬限）
+        if role == "TRIAL":
+            if device in _claimed:
+                return _resp(409, "该设备已领过体验，不可重复领取")
+        # 限频：内存态（同实例内有效，冷启动会重置——配合审计可追溯滥用）
+        caller = str(p.get("caller", "unknown"))[:40]
+        bucket = (caller, device)
+        now = time.time()
+        _rate.setdefault(bucket, [])
+        _rate[bucket] = [t for t in _rate[bucket] if now - t < TAIL]
+        if len(_rate[bucket]) >= LIMIT:
+            return _resp(429, "rate limited")
+        code = _sign(device, days, role, plan or "custom")
+        _rate[bucket].append(now)
+        if role == "TRIAL":
+            _claimed.add(device)
+        _audit(device, role, plan or ("days%d" % days), caller)
+        return _resp(200, "ok", {"code": code, "device": device, "role": role,
+                                 "plan": plan, "days": days})
+    except Exception as ex:
+        return _resp(500, "error:" + type(ex).__name__)
+
+
+_rate = {}
+_claimed = set()  # 已领体验的设备（内存态软限）
+
+# 作者鉴权账本钩子：生产走 GithubLedger（GH_PAT 环境变量），自测注入 MemLedger。
+# 仅代码注入，不受任何请求参数控制——调用方无法指定账本，防绕过。
+_AUTHOR_LEDGER = None
+def _author_ledger():
+    if _AUTHOR_LEDGER is not None:
+        return _AUTHOR_LEDGER
+    from account_store import GithubLedger
+    return GithubLedger()

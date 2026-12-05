@@ -16,6 +16,7 @@
 | v0.1.1 授权码整理 | 中台发授权码真入口 + 权益三区重排 + 取消当前等级卡 + 改名权益速览 + 短标签 | 编译 rc=0（58s）；claim 6/6；账号闸门 222/222；SHIP_OK md5 `96fe9203714774a444d248c0aae465e4`/size 73983588；Release v0.1.1 直链 302→200 | ✅ 2026-12-05 |
 | v0.1.4 品牌更名 | 知源→i安：显示名/全新 logo/封面图/图标资源，包名不变 | SHIP_OK md5 `ae0d3099ee62eb827838748a9014cba6`/size 73823120；Release v0.1.4 + COS v0.1.4.bin | ✅ 2026-12-05 |
 | v0.1.5 品牌启动页 | 新建 SplashActivity 作 LAUNCHER：白底 i安 logo（盾牌+心形）+「i安」+「有爱 · 更安全」，1.5s 淡入进主界面、返回可跳过；Android12+ 系统开屏同色同图；分享 SEND 留 MainActivity 直达不经过开屏；纯 View 不引依赖 | 编译 rc=0；预编译 OK；claim 4/4；account_gate 222/222；history_align 15 动作；SHIP_OK md5 `49142b995217b062f5360f5c3ab46c1b`/size 73857191；commit 8b7c6c5 + tag v0.1.5；Release asset `zhiyuan-v0.1.5.apk` 206；COS `zhiyuan-v0.1.5.bin` 补公共读后 206 | ✅ 2026-12-05 |
+| v0.1.6 方案二图标+开屏 | 按资料库品牌包（用户材料）重做：5 档密度图标全换方案二粉底白盾（background 粉底 249,197,197 / foreground 整图铺满盾牌主体约58%在66%安全区 / legacy 整图 / round 裁圆）；启动页换材料整图 App启动页Splash-1024x1536.png CENTER_CROP；Android12+ 系统开屏图标同步方案二；netdisk-app 旧线同规格同步图标（材料指定工程路径，不 publish） | 预编译 OK；claim 4/4；account_gate 222/222；history_align 15 动作；SHIP_OK md5 `1ee703e543f747440d3b863e2ee8679d`/size 75777136；commit 6cd47d9 + tag v0.1.6；Release asset `zhiyuan-v0.1.6.apk` 206；COS `zhiyuan-v0.1.6.bin` 上传+公共读 206；云函数 version 回传 v0.1.6/code7/md5 一致 | ✅ 2026-12-05 |
 
 ## 在途
 
@@ -28,7 +29,7 @@
 | 项 | owner | next | due |
 |---|---|---|---|
 | 旧包 code157 → 新线 code2 降级 | 用户 | 首版必须卸载旧包手动装一次；v0.1.0 用户可直接覆盖（code2>code1） | 装 v0.1.1 时 |
-| COS 写权限不通，APK 暂走 Releases（国内偏慢） | 我 | 待主账号给 usrsig-agent 加 `cos:PutObject` 后切回 COS 主链 | 用户开通策略后 |
+| ~~COS 写权限不通，APK 暂走 Releases~~ | 我 | 已闭环：用户开通写权限后 COS `.bin` 为主链（v0.1.2 起），新对象须补公共读 ACL（否则匿名 403），GitHub Releases 兜底 | ✅ 已结 |
 | 冷启动静默查更新（本期先做手动入口） | 我 | 首页轻提示 + 宫格红点，不弹窗打扰 | v0.1.2 |
 | 项目地图.md 补 v0.1.1 行号指针（权益速览/三区/中台issue） | 我 | 更新 docs/项目地图.md 的关键文件指针 | v0.1.2 |
 | 版8/9/10 三项交互真机回归未完成 | 用户 | 用户真机验（横屏不退出/点歌不跳转/线路切换） | 用户方便时 |

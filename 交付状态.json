@@ -1,11 +1,11 @@
 {
-  "ver": "0.7.105",
-  "code": 157,
-  "apk_path": "/workspace/交付/知源-v0.7.105-米黄粉歌词播放器版-debug.apk",
-  "md5": "b0d7c0ccd89cfdeb510ca939f5d4b96c",
-  "size": 71283742,
+  "ver": "0.1.0",
+  "code": 1,
+  "apk_path": "/workspace/交付/知源-v0.1.0-基线版-debug.apk",
+  "md5": "583497eae91a370dc96cb8529b2b782d",
+  "size": 73983588,
   "ship_state": "COMPLETE",
   "可交付": true,
   "note": "机检通过，机器凭据 COMPLETE，可交付已验证",
-  "updated_at": 1796418051
+  "updated_at": 1796450809
 }

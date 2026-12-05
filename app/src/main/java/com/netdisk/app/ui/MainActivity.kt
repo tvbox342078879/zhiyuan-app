@@ -6862,17 +6862,18 @@ private fun RightsGrid(ctx: Context, onOpen: (String) -> Unit) {
     val historyEntries = ActivityLog.BUCKETS.associate { it.label to it }
     // v0.7.57 账号系统与每日签到同层：从宫格顶部常驻大卡收成宫格入口，点开才展开账号卡
     val items = listOf("账号系统", "我的等级", "每日签到", "授权码升级", "下载线程") +
-        historyEntries.keys.toList() + listOf("密码箱", "诊断中心", "数据找回")
+        historyEntries.keys.toList() + listOf("密码箱", "诊断中心", "数据找回", "检查更新")
     val icons = mapOf("账号系统" to "👤", "我的等级" to "👑", "每日签到" to "📅", "授权码升级" to "🔑",
-        "下载线程" to "⚡", "密码箱" to "🔒", "诊断中心" to "🛠", "数据找回" to "🔄") +
+        "下载线程" to "⚡", "密码箱" to "🔒", "诊断中心" to "🛠", "数据找回" to "🔄", "检查更新" to "⬆") +
         historyEntries.mapValues { it.value.icon }
     // D：按中台样式给每块配独立色，统一 4 列彩色圆角块
     val tints = mapOf("账号系统" to Color(0xFF6A5ACD), "我的等级" to Color(0xFF8E6BB5), "每日签到" to Color(0xFFB8860B),
         "授权码升级" to Color(0xFF5B7FC7), "下载线程" to Color(0xFF4A9D8E),
-        "密码箱" to Color(0xFFC2185B), "诊断中心" to Color(0xFF607D8B), "数据找回" to Color(0xFF2E7D6B)) +
+        "密码箱" to Color(0xFFC2185B), "诊断中心" to Color(0xFF607D8B), "数据找回" to Color(0xFF2E7D6B),
+        "检查更新" to Color(0xFF3F7DB0)) +
         historyEntries.mapValues { Color(it.value.colorArgb) }
     val order = remember(VaultState.hiddenVersion) { OrderStore.read(ctx, "profile", items) }
-    val fixed = setOf("密码箱", "诊断中心", "数据找回")   // 不可隐藏入口
+    val fixed = setOf("密码箱", "诊断中心", "数据找回", "检查更新")   // 不可隐藏入口
     val list = orderedBy(order, items, { it }, OrderStore.hiddenIds(ctx, "profile") - fixed)
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         InfoHint("权益直达 · 点方块查看该项细则；长按方块可拖动排序")
@@ -6975,6 +6976,7 @@ fun ProfileScreen(role: Role, license: LicenseInfo = LicenseInfo(), deviceId: St
             HistoryBoard(deviceId, role, ActivityLog.BUCKETS.first { it.label == rightsOpen }.key)
         // 阶段2 数据找回通道：台账上私有仓、端到端加密、换机从仓找回（通用层、人人可用）
         if (rightsOpen == "数据找回") DataRecoveryScreen(ctx, deviceId, RightsTable.can(role, "数据找回"))
+        if (rightsOpen == "检查更新") UpdatePanel()
         // 授权码升级：全员输入授权码验证升级；作者签发卡叠加在上方（免口令、账号即凭证）
         if (rightsOpen == "授权码升级" && RoleGate.canSign(role)) SignCard(ctx, deviceId)
         // 输入授权码：上移到当前角色卡片下方，方便粘贴验证

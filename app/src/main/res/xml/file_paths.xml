@@ -4,4 +4,6 @@
      API29+ 走 MediaStore content:// 不经此配置，此处仅兜底。 -->
 <paths>
     <external-path name="download" path="Download/" />
+    <!-- 自动更新 APK 落在应用私有 cache/update/，安装时经本 FileProvider 转 content:// -->
+    <cache-path name="update" path="update/" />
 </paths>

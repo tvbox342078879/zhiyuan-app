@@ -1,0 +1,64 @@
+{
+  "version": "v0.1.0",
+  "desc": "新线基线 + 自动更新闭环：以资料库 0.7.105 全套功能为源码基线，版本从 0.1.0/code1 重起；git 真源五件套 + 云函数 version action + 权益宫格第 12 格检查更新 + 主备链下载 + md5 校验 + FileProvider 覆盖安装。",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动：version.properties / RELEASES.md / build.gradle.kts 一致",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.1.0"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=1"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.1.0 | 1 |"},
+        {"type": "contains", "file": "app/build.gradle.kts", "needle": "version.properties"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "换模型接手五件套齐：README 写死接手顺序",
+      "checks": [
+        {"type": "exists", "file": "README.md"},
+        {"type": "exists", "file": "HANDOFF.md"},
+        {"type": "exists", "file": "PROGRESS.md"},
+        {"type": "exists", "file": "docs/项目地图.md"},
+        {"type": "contains", "file": "README.md", "needle": "HANDOFF"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "云函数 version action 免鉴权读清单，失败 503 不误报无新版",
+      "checks": [
+        {"type": "contains", "file": "signer_fn/index.py", "needle": "action == \"version\""},
+        {"type": "contains", "file": "signer_fn/index.py", "needle": "version_unreachable"},
+        {"type": "contains", "file": "release/update.json", "needle": "versionCode"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "权益宫格第 12 格「检查更新」入口，固定不可隐藏",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "\"检查更新\" to \"⬆\""},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "if (rightsOpen == \"检查更新\") UpdatePanel()"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "\"数据找回\", \"检查更新\""}
+      ]
+    },
+    {
+      "id": "C5",
+      "desc": "更新客户端：三态诚实 + 主备链 + md5 校验 + FileProvider 安装",
+      "checks": [
+        {"type": "exists", "file": "app/src/main/java/com/netdisk/app/control/UpdateClient.kt"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/UpdateClient.kt", "needle": "无法判定"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/UpdateClient.kt", "needle": "apkFallback"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/UpdateClient.kt", "needle": "canVerifyMd5"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/UpdateClient.kt", "needle": "FLAG_GRANT_READ_URI_PERMISSION"}
+      ]
+    },
+    {
+      "id": "C6",
+      "desc": "FileProvider 覆盖私有 update 缓存目录，Manifest 有安装权限",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/res/xml/file_paths.xml", "needle": "cache-path"},
+        {"type": "contains", "file": "app/src/main/AndroidManifest.xml", "needle": "REQUEST_INSTALL_PACKAGES"}
+      ]
+    }
+  ]
+}

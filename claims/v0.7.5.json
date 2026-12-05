@@ -1,0 +1,35 @@
+{
+ "version": "0.7.5",
+ "desc": "作者专属测试档位切换（五档做全）：服务端 board_store 抽 _effective() 为 test_tier 覆盖唯一真源（测试态屏蔽作者豁免、非法值回退青铜 fail-closed），加 effective_tier/set_test_tier 方法；index.py _board 加 whoami（账号+hash 自证只读）与 set_test_tier（强制 ADMIN_TOKEN 作者口令校验，否则任何登录用户可切星耀绕过配额）两个 op，_params 白名单补 tier。客户端 BoardClient 加 whoami/setTestTier（POST body 传口令与 hash），MainActivity 我的等级卡内作者专属切档区（RoleGate.canEditRules 本机作者码门禁 + 服务端口令双重校验，五档 bronze/gold/diamond/star/off + 当前有效等级/配额显示，协程化异常落崩溃栈）。selftest[12] 覆盖五档与非法值。诚实边界：服务端无法验本机授权码持有者，作者身份靠作者口令(ADMIN_TOKEN)服务端校验；sandbox 无真机，真机验证待用户确认不写 SOP。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "服务端切档 op：whoami 只读 + set_test_tier 强制作者口令校验（ADMIN_TOKEN）",
+   "checks": [
+    {"type": "contains", "file": "/workspace/交付/signer_fn/index.py", "needle": "if op == \"whoami\":"},
+    {"type": "contains", "file": "/workspace/交付/signer_fn/index.py", "needle": "if op == \"set_test_tier\":"},
+    {"type": "contains", "file": "/workspace/交付/signer_fn/index.py", "needle": "if not ADMIN_TOKEN or str(p.get(\"token\", \"\")) != ADMIN_TOKEN:"},
+    {"type": "contains", "file": "/workspace/交付/signer_fn/board_store.py", "needle": "def set_test_tier(self, account, hash_hex, tier):"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "口径唯一真源：_effective() 统一 test_tier 覆盖，post 与切档方法共用",
+   "checks": [
+    {"type": "contains", "file": "/workspace/交付/signer_fn/board_store.py", "needle": "def _effective(rec):"},
+    {"type": "contains", "file": "/workspace/交付/signer_fn/board_store.py", "needle": "tier, is_author, quota, _test_tier = self._effective(rec)"},
+    {"type": "contains", "file": "/workspace/交付/signer_fn/selftest_board.py", "needle": "[12] 作者切档方法"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "客户端：BoardClient 两方法走 POST body + 作者专属切档 UI 五档",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/BoardClient.kt", "needle": "fun setTestTier(ctx: android.content.Context, token: String, tier: String): TierInfo"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/BoardClient.kt", "needle": "callPost(\"op\", \"set_test_tier\", \"account\", a, \"hash\", h,"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "if (RoleGate.canEditRules(role)) AuthorTierSwitchCard(ctx)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "val tiers = listOf(\"bronze\" to \"青铜\", \"gold\" to \"黄金\", \"diamond\" to \"钻石\","}
+   ]
+  }
+ ]
+}

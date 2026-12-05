@@ -1,0 +1,102 @@
+{
+  "version": "v0.4.3",
+  "desc": "链接信息诚实三态 + 排序做全(9维×双向) + 压缩解压闭环(zip/tar/tar.gz/tar.bz2)。承诺落点写死可机检，缺一即 rc=1 拦出包。",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "锚点落盘：PROGRESS.md 顶部 v0.4.3 在途",
+      "checks": [
+        {"type": "contains", "file": "PROGRESS.md", "needle": "v0.4.3 链接信息诚实三态"},
+        {"type": "contains", "file": "PROGRESS.md", "needle": "cmd_pan_archive"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "链接信息诚实三态：真分享 URL 才喂 shim，否则如实告知；hasLink 收紧为真 URL",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "fun isShareUrl(s: String): Boolean"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "val shareUrl = f.path.takeIf { isShareUrl(it) }"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "不是分享链接，无清单可读"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "PanelActions.visible(ctx, plat, role, isDir, isShareUrl(f.path))"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "NetFile 加 mtime/platform 两字段（带默认值兼容）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/core/Model.kt", "needle": "val mtime: Long = 0L"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/core/Model.kt", "needle": "val platform: String = \"\""}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "shim 列目录追加 platform 真值列，mtime 不伪造",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "out.append('\\t'.join(cols[:5] + [plat]))"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "mtime 真身无数据源"}
+      ]
+    },
+    {
+      "id": "C5",
+      "desc": "两 adapter parseFileList 读第6列 platform 容错 + archive 词齐",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/adapters/NetDiskAdapter.kt", "needle": "platform = f.getOrNull(5) ?: id"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/adapters/QuarkAdapter.kt", "needle": "platform = f.getOrNull(5) ?: id"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/adapters/QuarkAdapter.kt", "needle": "\"zip\", \"rar\", \"7z\", \"archive\" -> FileKind.ARCHIVE"}
+      ]
+    },
+    {
+      "id": "C6",
+      "desc": "排序做全：9维×双向、rememberSaveable 持久、时间无源降级按名称",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "import androidx.compose.runtime.saveable.rememberSaveable"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "var sortMode by rememberSaveable { mutableIntStateOf(0) }"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "val sortLabels = listOf(\"名称\", \"大小\", \"类型\", \"时间\", \"扩展名\", \"层级\", \"来源\", \"ID\", \"随机\")"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "sortMode = (sortMode + 1) % (sortLabels.size * 2)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "val timeUnavailable = dim == 3"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "已按名称代替"}
+      ]
+    },
+    {
+      "id": "C7",
+      "desc": "shim 压缩解压两 cmd：Python 标准库、路径白名单防穿越、7z/rar 明确拒绝",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "def cmd_pan_archive(local_paths_json, dest_path, fmt='zip'):"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "def cmd_pan_extract(archive_path, dest_dir):"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "def _safe_local(p):"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "压缩包含越界成员"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "不支持的打包格式"}
+      ]
+    },
+    {
+      "id": "C8",
+      "desc": "PanelActions 注册 archive/extract 两动作 + 能力表两键（quark/uc native，余 web）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/PanelActions.kt", "needle": "PanelAction(\"archive\""},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/PanelActions.kt", "needle": "PanelAction(\"extract\""},
+        {"type": "contains", "file": "app/src/main/assets/rules/harvest/capabilities.json", "needle": "\"压缩\": \"native\", \"解压\": \"native\""},
+        {"type": "contains", "file": "app/src/main/assets/rules/harvest/capabilities.json", "needle": "\"压缩\": \"web\", \"解压\": \"web\""}
+      ]
+    },
+    {
+      "id": "C9",
+      "desc": "Kotlin 执行链：打包/解压函数 + 分派 + 格式选择弹窗；文件夹打包如实拒绝",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "fun doArchive(f: NetFile, fmt: String)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "fun doExtract(f: NetFile)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "\"archive\" -> { archiveTarget = f; archiveFormat = \"zip\" }"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "\"extract\" -> doExtract(f)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "不支持整文件夹下载"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "7z/rar 需第三方库"}
+      ]
+    },
+    {
+      "id": "C10",
+      "desc": "统一入口闸自动覆盖新动作：13 动作/13 分支三端对齐",
+      "checks": [
+        {"type": "contains", "file": "verify/panel_align_check.py", "needle": "是动作唯一真源"},
+        {"type": "contains", "file": "verify/capability_check.py", "needle": "T1 动作 14 项"}
+      ]
+    }
+  ]
+}

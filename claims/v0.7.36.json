@@ -1,0 +1,38 @@
+{
+ "version": "0.7.36",
+ "desc": "去掉「打开方式」三卡面板（打开/分享/详情与前面功能重复）：点已完成下载项直接用系统应用打开文件；未完成项仍进详情看进度。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "已完成下载项单击直接 ACTION_VIEW 打开文件，不弹面板",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "已完成→直接用系统应用打开文件（不再弹「打开方式」面板）"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "setDataAndType(uri, h.mime.ifBlank { \"*/*\" })"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "面板符号清零：openWith 状态 / OpenWithSheet / OpenWithCard 全删",
+   "checks": [
+    {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "OpenWithSheet"},
+    {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "OpenWithCard"},
+    {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "openWith = h"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "未完成项仍进详情（功能不误删）",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "} else openDl = h"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "版本三处联动 0.7.36/code89",
+   "checks": [
+    {"type": "contains", "file": "version.properties", "needle": "versionName=0.7.36"},
+    {"type": "contains", "file": "version.properties", "needle": "versionCode=89"}
+   ]
+  }
+ ]
+}

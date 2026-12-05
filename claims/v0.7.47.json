@@ -1,0 +1,42 @@
+{
+ "version": "0.7.47",
+ "desc": "索引搜索定位到文件夹：①搜索命中按时间倒序 take(200) 时文件淹没文件夹，改文件夹/文件分配额、文件夹在前；②命中项父目录路径从文本改为可逐级点击进文件夹；③同步器父链从只存一层且名字错(取首条目path)改为 BFS 携带完整父链。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "搜索结果文件夹独立配额，不被海量文件淹没",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/CloudIndexStore.kt", "needle": "val dirPart = hits.filter { it.file.kind == FileKind.DIR }"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/CloudIndexStore.kt", "needle": "val filePart = hits.filter { it.file.kind != FileKind.DIR }"},
+    {"type": "absent", "file": "app/src/main/java/com/netdisk/app/control/CloudIndexStore.kt", "needle": ".sortedByDescending { it.ts }.take(limit)"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "命中项父目录逐级可点进文件夹 + openCloudFolder 入口",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "fun openCloudFolder(platform: String, stack: List<Pair<String, String>>)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "openCloudFolder(h.platform, h.dirStack.take(idx + 1))"},
+    {"type": "count", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "v0.7.47：父目录逐级可点", "min": 1}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "同步器父链改完整链，根除只存一层/取错名字",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/CloudIndexSync.kt", "needle": "var frontier: List<Pair<String, List<Pair<String, String>>>>"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/CloudIndexSync.kt", "needle": "store.upsertDir(plat, fid, r.data, chain)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/CloudIndexSync.kt", "needle": "subDirs.map { d -> d.id to (chain + (d.id to d.name)) }"},
+    {"type": "absent", "file": "app/src/main/java/com/netdisk/app/control/CloudIndexSync.kt", "needle": "listOf(fid to (r.data.firstOrNull()?.path ?: fid))"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "版本三处联动 0.7.47/code100",
+   "checks": [
+    {"type": "contains", "file": "version.properties", "needle": "versionName=0.7.47"},
+    {"type": "contains", "file": "version.properties", "needle": "versionCode=100"}
+   ]
+  }
+ ]
+}

@@ -1,0 +1,37 @@
+{
+ "version": "0.7.25",
+ "desc": "登录态 B 方案（云取真源照搬）：v0.7.24 真机 E3 在 download 401/31001，云取真能下靠登录态（带 Cookie 走免转存/转存），我方旧登录态把分享短码当 fid 打只发 fids 的 _quark_my_dlink(pan_shim.py:594/613)→21001。改：新增 _login_share_dlink——stoken/detail/download 三步全带 CK（云取 QuarkApi.kt:137/193/581），免转存复用游客同六字段(fids/fids_token/pwd_id/stoken/speedup_session/token)＋CK(QuarkApi.kt:565-603)，失败回退转存（sharepage/save→task 轮询 save_as_top_fids[0]→再取链，:359-394/:455-463）。cmd_pan_resolve 登录分支从 _quark_my_dlink 改调新函数，非夸克族保留原注册表。mock 契约 2/2 全绿。三态诚实：沙箱无真 Cookie，真登录取链无法判定须真机。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "新增 _login_share_dlink 登录态链：stoken/detail/download 三步带 CK、六字段免转存、失败回退转存",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "def _login_share_dlink(share_id, plat, ck, code='', file_ref=''):"},
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "'fids': [f], 'fids_token': [ft], 'pwd_id': share_id,"},
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "'stoken': stoken, 'speedup_session': '', 'token': '',"},
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "hdr['Cookie'] = ck"},
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "'/1/clouddrive/share/sharepage/save?pr=ucpro&fr=pc',"},
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "save_as_top_fids"},
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "cookie=ck, ua=QUARK_PC_UA, origin=pf0['referer'].rstrip('/'))"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "cmd_pan_resolve 登录分支改调 _login_share_dlink，夸克/UC 不再走 _quark_my_dlink 短码直传",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "url, headers, size = _login_share_dlink(share_id, plat, ck, code, file_ref)"},
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "if plat in ('quark', 'uc'):"},
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "url = _resolve_dlink(file_ref or share_id, plat, ck)"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "游客态链保持不动（v0.7.23/24 已验证），登录分支独立新增未改 guest 函数契约",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "def _guest_share_dlink(share_id, plat, code='', file_ref=''):"},
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "'ERR|游客取链 download 请求失败(%s)%s'"},
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "url, headers, size = _guest_share_dlink(share_id, plat, code, file_ref)"}
+   ]
+  }
+ ]
+}

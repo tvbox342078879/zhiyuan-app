@@ -1,0 +1,53 @@
+{
+ "version": "0.7.94",
+ "desc": "批量结果「认不出是哪条」根治（用户「六条链接结果我都不知道哪条是哪条」+截图）：根因两处——MainActivity.kt 卡片标题用 r.url.takeLast(16) 主动截成尾号；batch_judge 只透传 state/platform/cause/detail/conf，把 judge_deep 已取到的文件名丢了。修：①pan_shim 加 thread-local 元信息旁路（批量并发 3 条，全局变量会串数据），token 响应取分享标题与分享者，顶层目录取 include_items 作文件数，改名不改返回签名；②judge_deep 挂 shareName/shareOwner/fileCount/totalSize，失败分支也带名字（需登录时卡片照样认得出）；③batch_judge 逐条透传；④批量卡重写成「已上架」样式：平台色块+名称+完整链接+平台·文件数·大小·分享者·结论+净化/转存/复制/打开四项操作；⑤单条转存只转点的那一条，弹窗确认，绝不批量。实测 6 条真实夸克链接：名称 6/6 取到、文件数 6 项、分享者 2 位，全部如实显示。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "分享元信息旁路：thread-local 防并发串数据 + token 取标题/分享者 + 顶层取文件数（contains）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/python/pan_shim.py","needle":"v0.7.94 分享元信息旁路（名称/文件数/大小/分享者）"},
+    {"type":"contains","file":"app/src/main/python/pan_shim.py","needle":"_meta_local = threading.local()"},
+    {"type":"contains","file":"app/src/main/python/pan_shim.py","needle":"def share_meta():"},
+    {"type":"contains","file":"app/src/main/python/pan_shim.py","needle":"def _meta_top(items):"},
+    {"type":"contains","file":"app/src/main/python/pan_shim.py","needle":"_meta_update(sid=share_id, title=_tk.get('title') or '',"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "judge_deep 挂元信息、批量透传名称/文件数/大小/分享者（contains）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"v0.7.94：把取链时旁路记下的分享元信息挂到判据结果上"},
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"_attach_meta(base)   # v0.7.94：名字在取链时已拿到"},
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"v0.7.94：名称/文件数/大小/分享者，让每条结果认得出是哪条分享"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "Kotlin 批量行加字段并解析（contains）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"v0.7.94：认得出是哪条分享"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"name = j.optString(\"name\", \"\"),"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "批量卡显示名称+完整链接+四项单条操作，转存需确认且只转一条（contains）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"完整链接（原版 takeLast(16) 只留尾号，认不出哪条）"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"BatchAction(\"净化\", !busy) { onPurify(r.url) }"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"v0.7.94 单条转存：只转用户点的那一条"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"转存这一条？"}
+   ]
+  },
+  {
+   "id": "C5",
+   "desc": "版本三处联动 0.7.94/code146（contains）",
+   "checks": [
+    {"type":"contains","file":"version.properties","needle":"versionName=0.7.94"},
+    {"type":"contains","file":"version.properties","needle":"versionCode=146"},
+    {"type":"contains","file":"RELEASES.md","needle":"知源-v0.7.94-批量结果可识别版-debug.apk"}
+   ]
+  }
+ ]
+}

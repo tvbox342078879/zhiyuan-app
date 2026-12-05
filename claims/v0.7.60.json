@@ -1,0 +1,84 @@
+{
+ "version": "0.7.60",
+ "desc": "我的等级页按 app 板块分区 × 五档落地最终权益矩阵：39 项功能绿圈开放/红圈不开放/数字配额，当前档位浅黄高亮，复制文案同步；机检 G9 重写+G10 锁矩阵+FORBID 禁旧四列表格回归+变异9。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "我的等级页权益矩阵落地（板块分区×五档绿红圈配额）",
+   "checks": [
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": "val rightsMatrix = listOf("
+    },
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": "\"#首页 · 资源\""
+    },
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": "\"一键测活|-|+|+|+|+\""
+    },
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": "\"宝藏页|-|-|-|+|+\""
+    },
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": "Text(\"●\", fontSize = 11.sp, color = if (open) OK else BAD)"
+    },
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": "val hiCol = when (displayRole) {"
+    }
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "机检 G10 锁矩阵+G9 重写+FORBID 禁旧表+变异9",
+   "checks": [
+    {
+     "type": "contains",
+     "file": "verify/account_gate.py",
+     "needle": "\"G10_权益矩阵\""
+    },
+    {
+     "type": "contains",
+     "file": "verify/account_gate.py",
+     "needle": "# v0.7.60 权益矩阵回归"
+    },
+    {
+     "type": "contains",
+     "file": "verify/account_gate.py",
+     "needle": "变异9 应红"
+    },
+    {
+     "type": "contains",
+     "file": "ship.sh",
+     "needle": "python3 verify/account_gate.py"
+    }
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "版本三处联动 0.7.60/code113",
+   "checks": [
+    {
+     "type": "contains",
+     "file": "version.properties",
+     "needle": "versionName=0.7.60"
+    },
+    {
+     "type": "contains",
+     "file": "version.properties",
+     "needle": "versionCode=113"
+    }
+   ]
+  }
+ ]
+}

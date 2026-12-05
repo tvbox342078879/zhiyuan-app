@@ -1,0 +1,30 @@
+{
+ "version": "0.7.21",
+ "desc": "游客态（免登录下载）按云取逐字对齐：真机六环页 work 但游客取链拿不到，取证发现三处搬偏——①stoken body 缺云取的 support_visit_limit_private_share=true；②stoken/detail 用 PAN_UA 而 download 用 QUARK_PC_UA，云取全程 API_USER_AGENT；③detail 缺 ver=2/_sort/_fetch_banner 等固定参数与 Origin 头（云取注释：缺 Origin 可能 400）。按云取 QuarkApi.kt:131-142/163-195/487-530 对齐。只开放 _pan_req 可选 ua/origin 参数、默认不变，对其余十余处调用点零影响。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "_pan_req 开放 ua/origin 可选参数，默认沿用 PAN_UA/无 Origin，零影响其它调用点",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/python/pan.py", "needle": "cookie=None, ua=None, origin=None)"},
+    {"type": "contains", "file": "app/src/main/python/pan.py", "needle": "hdr = {'User-Agent': ua or PAN_UA, 'Referer': pf['referer']}"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "游客 stoken 按云取补 support_visit_limit_private_share + 统一 API_USER_AGENT",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "'support_visit_limit_private_share': True"},
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "platform=plat, ua=QUARK_PC_UA)"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "游客 detail 按云取补 ver=2/_sort 固定参数 + Origin 头 + API_USER_AGENT",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "&pdir_fid=0&ver=2&force=0&_page=1&_size=100"},
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "platform=plat, ua=QUARK_PC_UA, origin=pf0['referer'])"}
+   ]
+  }
+ ]
+}

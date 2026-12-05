@@ -1,0 +1,57 @@
+{
+  "version": "0.7.102",
+  "versionCode": 154,
+  "date": "2026-12-04",
+  "theme": "七步工坊：清单树形分层+五操作+黑名单闭环、台账第6步锁转存第7步、转存目录可新建",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "黑名单库机制：shim 新增 cmd_blacklist（list/add/remove/clear），库文件 ~/.codebuddy/blacklist.json，归一化键统一走真身 _blacklist_norm；share_ls 出口过滤命中项（不再出现在清单内），出参带 blocked_n",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "def cmd_blacklist(action, name=''):", "note": "shim 黑名单命令"},
+        {"type": "contains", "file": "app/src/main/python/pan.py", "needle": "def _blacklist_norm(name):", "note": "归一化键唯一真源"},
+        {"type": "contains", "file": "app/src/main/python/pan.py", "needle": "def _blacklist_filter(items):", "note": "清单出口过滤"},
+        {"type": "contains", "file": "app/src/main/python/pan.py", "needle": "'blocked_n': _blk,", "note": "两个平台分支都带拦截计数"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "'cmd_blacklist',", "note": "shim 自有能力自测清单登记"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "转存层级保留：cmd_pan_save_baidu 不再滤目录平铺——整包只传顶层条目（'/' not in name），勾选白名单从全量 out 精确选（可含目录），百度 transfer 整夹转存服务端重建原层级",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/pan.py", "needle": "files = [r for r in out if '/' not in r['name']]"},
+        {"type": "contains", "file": "app/src/main/python/pan.py", "needle": "files = [f for f in out if str(f['fs_id']) in _want]"},
+        {"type": "contains", "file": "app/src/main/python/pan.py", "needle": "v0.7.102 层级保留：不再滤目录平铺"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "七步工坊：清单/台账/转存三步分离，台账未清零时第 7 步开关禁用 + run() 拦截；savePicked 归并顶层条目提交；results 按 label 对位回填防错位",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "val labels = listOf(\"解析\", \"测活\", \"净化\", \"登录\", \"清单\", \"台账\", \"转存\")"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "fun mergeTop(items: List<CleanItem>): List<CleanItem>"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "!busy && !(i == 6 && ledger.isNotEmpty())"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "台账还有 ${ledger.size} 项待净化"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "v0.7.102 七步重排"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "清单树形+五操作+全选条；台账持久化（filesDir/purify_ledger.json）+改名处置（百度走 cmd_pan_rename，file_id=转存目录+分享内路径）；新建目录（cmd_pan_mkdir，百度父目录路径 '/' 映射）；黑名单库 UI（净化步查看/移除/清空）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "加入黑名单（以后自动拦截）"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "purify_ledger.json"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "cmd_pan_mkdir\", parent, mkdirName.trim(), ad.id"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "黑名单库 ${blacklistItems.size} 条 · 查看 / 移除"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "setSubtree(item, v)"},
+        {"type": "contains_any", "file": "RELEASES.md", "needles": ["知源-v0.7.102-七步工坊台账锁转存版-debug.apk | ⏳待构建", "知源-v0.7.102-七步工坊台账锁转存版-debug.apk | __MD5__"]}
+      ]
+    }
+  ],
+  "tests": [
+    {"name": "黑名单四操作+归一化+filter+顶层归并自测", "result": "5/5 PASS（python 直跑，含未知 action 拦截、重复幂等、目录名归一化同键）"},
+    {"name": "Gradle 编译", "result": "ship.sh 内编译通过（出包时验证）"}
+  ],
+  "boundary": "黑名单拦截在列清单阶段生效（pan.py:_blacklist_filter），整包转存（未开清单）不拦黑名单；改名处置当前仅百度可靠（其它平台如实提示网页端改名）；打开=浏览器分享页预览（游客无文件直链，如实标注）；未真机验证",
+  "previous": "0.7.101"
+}

@@ -1,0 +1,38 @@
+{
+ "version": "0.7.38",
+ "desc": "根治点「打开所在文件夹」弹打开方式 chooser：改用 SAF tree uri 直达本机下载目录，删掉 ACTION_VIEW 单文件回退。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "openDownloadDir 用 SAF tree uri 直达 Download 目录",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "buildTreeDocumentUri(authority, \"primary:Download\")"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "setDataAndType(treeUri, \"vnd.android.document/directory\")"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "单文件 chooser 回退已删除（根因清除）",
+   "checks": [
+    {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "setDataAndType(targetUri, \"*/*\")"},
+    {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "回退：直接用系统应用打开该文件"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "EXTRA_INITIAL_URI 用 SAF document uri 定位文件",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "buildDocumentUri(authority, \"primary:Download/$fileName\")"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI, docUri)"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "版本三处联动 0.7.38/code91",
+   "checks": [
+    {"type": "contains", "file": "version.properties", "needle": "versionName=0.7.38"},
+    {"type": "contains", "file": "version.properties", "needle": "versionCode=91"}
+   ]
+  }
+ ]
+}

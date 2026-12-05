@@ -1,0 +1,31 @@
+{
+  "version": "0.7.99",
+  "code": 151,
+  "date": "2026-12-04",
+  "desc": "清单步放行 baidu：免登录链路（shareinfo 抓页取 shareid/uk → randsk POST verify 换 BDCLND → share/list BFS），游客态可列文件；复用现有四件套不新造 HTTP 层。cmd_pan_save_baidu 支持 --fids 精确白名单与净化剔除（勾选模式以用户选择为准），App 勾选转存经 cmd_pan_save_sel 直达。",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "百度清单分支（contains）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/pan.py", "needle": "v0.7.99：百度清单放行"},
+        {"type": "contains", "file": "app/src/main/python/pan.py", "needle": "_baidu_collect(pwd_id, pwd, ck_use, shareid, share_uk, out)"},
+        {"type": "contains", "file": "app/src/main/python/pan.py", "needle": "'ok': True, 'platform': 'baidu', 'pwdId': pwd_id"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "百度勾选转存 --fids 白名单（contains）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/pan.py", "needle": "_want = {x.strip() for x in _fids.split(',') if x.strip()}"},
+        {"type": "contains", "file": "app/src/main/python/pan.py", "needle": "files = [f for f in files if str(f['fs_id']) in _want]"},
+        {"type": "contains", "file": "app/src/main/python/pan.py", "needle": "勾选模式以用户选择为准，不再二次剔除"}
+      ]
+    }
+  ],
+  "tests": [
+    {"name": "真链 share-ls 全链路（游客态）", "result": "ok=true 3/3 keep 带 fid"},
+    {"name": "save --fids mock 过滤", "result": "FIDS_FILTER_OK 勾2转2 EP02 未混入"}
+  ],
+  "boundaries": "真转存需百度登录态 cookie（沙箱无，未端到端）；清单 alive 存在被作者取消的衰减（-21），转存预检已拦；真机未验证"
+}

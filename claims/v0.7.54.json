@@ -1,0 +1,39 @@
+{
+ "version": "0.7.54",
+ "desc": "操作历史三态诚实根治：delete/move 适配器用裸 equals(\"ok\") 把 shim 的 ERR|/WEB| 压成 OpResult.Ok(false)，attempt 见 Ok 一律记成功——移动/删除真失败却记✓成功。改：两个适配器改走 shimResult 正确还原三态；attempt 对 Ok(false) 兜底拒绝记成功；history_align_check 加 T5 机检闸防再漏。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "delete/move 适配器改走 shimResult 不再三态折叠",
+   "checks": [
+    {"type": "absent", "file": "app/src/main/java/com/netdisk/app/adapters/NetDiskAdapter.kt", "needle": "equals(\"ok\", true)"},
+    {"type": "absent", "file": "app/src/main/java/com/netdisk/app/adapters/QuarkAdapter.kt", "needle": "equals(\"ok\", true)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/adapters/NetDiskAdapter.kt", "needle": "shimResult(PythonBridge.call(\"pan_shim\", \"cmd_pan_rm\""},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/adapters/NetDiskAdapter.kt", "needle": "shimResult(PythonBridge.call(\"pan_shim\", \"cmd_pan_mv\""}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "attempt 对 Ok(false) 兜底：成功壳失败值不记成功",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/ActivityLog.kt", "needle": "if (result.data == false) { outcome = Outcome.ERR; reason = \"操作未确认（适配器返回失败值）\" }"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "history_align_check 加 T5 防三态折叠回归",
+   "checks": [
+    {"type": "contains", "file": "verify/history_align_check.py", "needle": "T5 {ad.name}.{op} 未走 shimResult"},
+    {"type": "contains", "file": "verify/history_align_check.py", "needle": "result.data == false"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "版本三处联动 0.7.54/code107",
+   "checks": [
+    {"type": "contains", "file": "version.properties", "needle": "versionName=0.7.54"},
+    {"type": "contains", "file": "version.properties", "needle": "versionCode=107"}
+   ]
+  }
+ ]
+}

@@ -1,0 +1,35 @@
+{
+ "version": "0.7.73",
+ "desc": "按用户要求移除知源浏览器：删 BrowserCapturePanel.kt/CookieCapture.kt；MainActivity 回退工坊第5卡/图标/pipelineRightKey映射/browserOpen状态/when分支/面板渲染/AppNav.goCloud绑定；NavPad 删 goCloud；机检删 G27a/b/c+FORBID+变异36-40+两路径常量+注释段，selftest 41→35、实扫234/234。claim 用现存文件 absent 锚点验收删除。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "工坊入口回退4卡：items 无知源浏览器、无🌐图标、无browserOpen路由、AppNav无goCloud绑定",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"val items = listOf(\"云盘净化\", \"链接下载\", \"违禁词检测\", \"源头采料\")"},
+    {"type":"absent","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"知源浏览器"},
+    {"type":"absent","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"browserOpen"},
+    {"type":"absent","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"AppNav.goCloud"},
+    {"type":"absent","file":"app/src/main/java/com/netdisk/app/ui/NavPad.kt","needle":"goCloud"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "机检G27全套删除：无G27锚点/无BROWSER_PANEL常量/无浏览器变异，selftest 35/35",
+   "checks": [
+    {"type":"absent","file":"verify/account_gate.py","needle":"G27"},
+    {"type":"absent","file":"verify/account_gate.py","needle":"BrowserCapturePanel"},
+    {"type":"absent","file":"verify/account_gate.py","needle":"CookieCapture"},
+    {"type":"contains","file":"verify/account_gate.py","needle":"SELFTEST_OK 正反向 35/35"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "版本三处联动0.7.73/code126",
+   "checks": [
+    {"type":"contains","file":"version.properties","needle":"versionName=0.7.73"},
+    {"type":"contains","file":"version.properties","needle":"versionCode=126"}
+   ]
+  }
+ ]
+}

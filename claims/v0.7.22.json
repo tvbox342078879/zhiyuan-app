@@ -1,0 +1,21 @@
+{
+ "version": "0.7.22",
+ "desc": "E1 假 PASS 根治：真机两图坐实同一链接开关前后 E1 解析不同——认不出时 cmd_pan_parse 返回 ERR|认不出分享链接，但 PanDownload.parse 的 Ok 分支直接 split(|) 把 platform=ERR/shareId=认不出… 包成 Ok，E1 假绿且污染下游 E3 报平台=ERR。根子在 E1 不在 E3。修法与 resolve() 的 LINK|/ERR| 判定对称：parse 识别 ERR| 前缀返回 OpResult.Err，认不出即 E1 正确标红。模式排查：门面内仅 parse 一处漏检，其余 split(|) 属本地 state/凭证/license 不同契约。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "PanDownload.parse 的 Ok 分支识别 ERR| 前缀并返回 OpResult.Err，认不出链接 E1 正确标红",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/PanDownload.kt", "needle": "if (payload.startsWith(\"ERR|\")) {"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/PanDownload.kt", "needle": "OpResult.Err(payload.removePrefix(\"ERR|\").ifBlank { \"嗅探失败\" }, false)"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "保留原格式异常判定：非 ERR| 但字段为空仍返回 Unknown，不折叠成成功",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/PanDownload.kt", "needle": "OpResult.Unknown(\"嗅探结果格式异常: ${payload.take(80)}\")"}
+   ]
+  }
+ ]
+}

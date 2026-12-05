@@ -1,0 +1,44 @@
+{
+  "version": "v0.5.7",
+  "desc": "UC视频原画链下载头对齐云取版。真机v0.5.6原画链取到直链但下载0.0MB（错误页）：根因是下载头没对齐云取——UC原画OSS直链按Referer/Origin鉴权，我方缺Origin、Referer错用pan.quark.cn、UA用Electron串。照云取 UCConstants.kt:28/30/32 + UCCoudViewModel.kt:328-333/392：只对UC视频原画链覆盖Chrome/120 UA + drive.uc.cn Referer/Origin + 登录Cookie，并用play_info.size替换网盘标注做expected_size；普通下载路径零改动（QUARK_PC_UA不能污染，否则23018）。同时清除v0.5.5遗留的'会员试看片段/开会员'臆断文案，改中性事实。",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "UC视频原画链专用下载头纯函数对齐云取(Chrome120+drive.uc.cn Referer/Origin)，普通UA未被污染",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "UC_VIDEO_DL_UA = "},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "UC_VIDEO_REFERER = 'https://drive.uc.cn/'"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "UC_VIDEO_ORIGIN = 'https://drive.uc.cn'"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "def uc_video_download_headers():"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "def parse_video_preview_size(payload):"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "_uc_video_original_dlink返回(url,size)；_dl_url加header_override只对原画链生效；play_info.size做expected_size",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "return parse_video_preview_url(pl6), parse_video_preview_size(pl6)"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "expected_size=0, header_override=None):"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "if header_override:"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "dl_headers = uc_video_download_headers()"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "expected_size=eff_expected, header_override=dl_headers)"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "size不符文案去会员臆断，改中性事实",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/dl_engine.py", "needle": "取到的不是完整原文件（下载链路受限/直链失效）"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "版本联动：version.properties v0.5.7/code40 + RELEASES 首行登记",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.5.7"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=40"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "知源-v0.5.7-UC视频下载头对齐版-debug.apk"}
+      ]
+    }
+  ]
+}

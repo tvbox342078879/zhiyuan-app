@@ -1,0 +1,70 @@
+{
+  "version": "v0.5.2",
+  "desc": "照云取走精确参数对齐版。子代理逐行深读云取登录态下载链（QuarkConstants.kt:28-30/63、QuarkCloudViewModel.kt:275-279），发现 v0.5.1 虽搬四机制行为但未对齐云取两个硬编码常量：①UA 串（Electron/18.3.5.12-a038f7b798 Channel/pckk_other_ch，替换原第三方 quark-drive-mcp 的 18.3.5.4/395ed7d3）；②取链 query（补 sys=win32&ve=3.23.2、去空 uc_param_str）。两处取链入口（_quark_my_dlink、cmd_pan_link）同步对齐。B 项 skipProbeWhenSizeKnown 经架构评估未启用：app 取链未带出 size、probe 是 total 唯一通道且含 412/416 兜底，强行跳过会 total=0 失败，诚实记为未启用。三态：沙箱无真账号 Cookie，端到端能否根治真机 36MB apk 403 无法验证，不宣称根治、真机确认前不写 SOP。",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "UA 精确串对齐云取 QuarkConstants.kt:28-30（Electron/18.3.5.12-a038f7b798 ... Channel/pckk_other_ch），取链下载共用 PAN_UA",
+      "checks": [
+        {
+          "type": "contains",
+          "file": "app/src/main/python/pan_shim.py",
+          "needle": "Electron/18.3.5.12-a038f7b798 Safari/537.36 Channel/pckk_other_ch"
+        },
+        {
+          "type": "contains",
+          "file": "app/src/main/python/pan_shim.py",
+          "needle": "UA 精确串对齐标准 QuarkConstants.kt:28-30"
+        }
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "取链 query 对齐云取 QuarkConstants.kt:63：补 sys=win32&ve=3.23.2、去空 uc_param_str，两处取链入口同步",
+      "checks": [
+        {
+          "type": "contains",
+          "file": "app/src/main/python/pan_shim.py",
+          "needle": "/1/clouddrive/file/download?pr=ucpro&fr=pc&sys=win32&ve=3.23.2"
+        },
+        {
+          "type": "contains",
+          "file": "app/src/main/python/pan_shim.py",
+          "needle": "query 对齐 QuarkConstants.kt:63（补 sys=win32&ve=3.23.2"
+        }
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "测试：96 项自检全绿（含 v0.5.2 两条对齐单测），三路 UA 隔离守界 lane_guard 仍绿",
+      "checks": [
+        {
+          "type": "contains",
+          "file": "app/src/main/python/test_dl_engine.py",
+          "needle": "ok('v0.5.2① UA对齐标准QuarkConstants.kt:28-30精确串')"
+        },
+        {
+          "type": "contains",
+          "file": "app/src/main/python/test_dl_engine.py",
+          "needle": "ok('v0.5.2② 取链query对齐标准(sys=win32&ve=3.23.2、去空uc_param_str)')"
+        }
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "版本联动：version.properties v0.5.2/code35",
+      "checks": [
+        {
+          "type": "contains",
+          "file": "version.properties",
+          "needle": "versionName=0.5.2"
+        },
+        {
+          "type": "contains",
+          "file": "version.properties",
+          "needle": "versionCode=35"
+        }
+      ]
+    }
+  ]
+}

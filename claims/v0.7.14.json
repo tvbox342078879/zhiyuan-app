@@ -1,0 +1,61 @@
+{
+ "version": "0.7.14",
+ "desc": "下载能力完整打通（保原生、统一入口、注册式扩展）。P0-1 统一门面 PanDownload.kt（parse/resolve/coverage 薄包装，复用 PythonBridge/DL_SPECS/DownloadService/HistoryStore，不自造通道）+ HistoryItem 加可空 mode/engine；P0-2 夸克游客取链 __pugs（照云取 getGuestShareDownloadLink，复用 pan.py 现成四步 + 捕获 Set-Cookie 的 __pugs，不传账号 Cookie，50MB/23018/31001 三态）；P0-3 补 123（结构化参数 + 双形态 base64 直链解码）、115（proapi 电脑端加密通道，port 云取 Pan115Crypto 为独立 pan115_crypto.py，零 AGPL）取链参数；P0-4 dl_engine 加可选 SHA-256 内容校验（TurboDL 无离线包按方案降级：接口预留不引第三方）；P1-1 卡片「下载」按钮 + 资源 tab 可折叠统一下载面板（游客/登录模式 + 覆盖度读注册表）+ DownloadService 直链模式；P1-2 历史详情多一行来源/引擎（老记录空值不显示）。诚实边界：首页排版保持 v0.7.13 不动（未真机验收不叠加）；群聊无本地数据源，搜索不造假；139/光雅/蓝奏/优享 4 家强依赖真机凭证/JS 引擎，沙箱无法端到端验证，保留现成端点 + 明确 ERR，列待真机取证；所有下载成功以真机为准。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "统一下载门面 + 历史两字段：PanDownload.kt + mode/engine 可空向后兼容",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/PanDownload.kt", "needle": "object PanDownload"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/PanDownload.kt", "needle": "enum class Mode"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/HistoryStore.kt", "needle": "val mode: String? = null"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/HistoryStore.kt", "needle": "val engine: String? = null"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "夸克游客取链 __pugs：不传账号 Cookie + 50MB/23018/31001 三态",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "def _guest_share_dlink"},
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "GUEST_MAX_BYTES = 50 * 1024 * 1024"},
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "headers['Cookie'] = pugs"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "补 123/115 取链参数 + 115 加密通道（独立实现，零 AGPL）",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "def _123_decode_url"},
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "def _ref_obj"},
+    {"type": "contains", "file": "app/src/main/python/pan115_crypto.py", "needle": "MODULUS = int("},
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "import pan115_crypto as _c115"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "SHA-256 可选内容校验（TurboDL 接口预留不引第三方）",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/python/dl_engine.py", "needle": "def sha256_file"},
+    {"type": "contains", "file": "app/src/main/python/dl_engine.py", "needle": "expected_sha256=''"}
+   ]
+  },
+  {
+   "id": "C5",
+   "desc": "统一 UI：卡片下载按钮 + 折叠下载面板 + 覆盖度 + 服务直链模式",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "fun downloadDirect(link: PanDownload.DirectLink"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "统一下载（粘贴即下）"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "PanDownload.coverage()"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/DownloadService.kt", "needle": "const val ACTION_START_DIRECT"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/DownloadService.kt", "needle": "cmd_pan_fetch_direct"}
+   ]
+  },
+  {
+   "id": "C6",
+   "desc": "历史详情来源/引擎一行（老记录空值不显示）",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "来源：${modeLabel.orEmpty()}  ·  引擎：$engineLabel"}
+   ]
+  }
+ ]
+}

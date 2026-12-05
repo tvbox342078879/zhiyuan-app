@@ -1,0 +1,36 @@
+{
+  "version": "v0.5.5",
+  "desc": "下载大小一致性校验版。用户真机『下载大文件下载的是错误的，官方 1.32GB，下载出来不是原文件』+三图（官方列表1.32GB、UC官方播放器弹开通会员进度1:00、我方下载历史14.6MB X-MATROSKA）——非会员试看片段被当原文件下载成功。根因：fetch 链路只传 file.id 不传 file.size，dl_engine 只信直链 probe 的 total、从不与网盘标注 size 对照，下完即写 DONE。修：纯函数 size_mismatch_err 差异>10%判试看片段/受限文件（无标注不臆断）；download probe 后落盘前拦截写 ERR 不写 DONE；cmd_pan_fetch→_dl_url→download 全链贯通 expected_size；Kotlin 两 adapter 传 file.size；DL-01 SOP 断言同步新签名。",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "大小一致性校验纯函数落地：试看片段拦截 + 无标注不臆断",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/dl_engine.py", "needle": "def size_mismatch_err(total, expected_size):"},
+        {"type": "contains", "file": "app/src/main/python/dl_engine.py", "needle": "SIZE_MISMATCH|直链实际"},
+        {"type": "contains", "file": "app/src/main/python/dl_engine.py", "needle": "_size_err = size_mismatch_err(total, expected_size)"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "expected_size 全链贯通：Kotlin 传 file.size → fetch → _dl_url → download",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/adapters/QuarkAdapter.kt", "needle": "chunks.toString(), file.size.toString())"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/adapters/NetDiskAdapter.kt", "needle": "chunks.toString(), file.size.toString())"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "def cmd_pan_fetch(file_id, platform, dest_path, chunks='', expected_size='0'):"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "kw['expected_size'] = int(expected_size)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/TreasureScreen.kt", "needle": "chunks='', expected_size='0'"},
+        {"type": "contains", "file": "scripts/apply_sop.py", "needle": "chunks='', expected_size='0'"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "版本联动：version.properties v0.5.5/code38 + RELEASES 首行登记",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.5.5"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=38"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "知源-v0.5.5-下载大小一致性校验版-debug.apk | 36356b737eb62381fbc44e051dbb2294"}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "version": "v0.4.6",
+  "desc": "UC/Quark 403 从根上：A官方OAuth协议底座（签名/CDN专用鉴权头/包络，默认不切登录）+B并发串行化钳4防412+C打包多文件降级跳过缺失+D通道文案三层收敛成一句。承诺落点写死可机检，缺一即 rc=1 拦出包。",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "A底座：quark_openapi.py 官方协议纯函数（签名算法/CDN专用鉴权头/包络三态），默认不接入现有调用链",
+      "checks": [
+        {"type": "exists", "file": "app/src/main/python/quark_openapi.py"},
+        {"type": "contains", "file": "app/src/main/python/quark_openapi.py", "needle": "SIGN_KEY = 'cf134812e2de4032bd1cb7c3727e84b3'"},
+        {"type": "contains", "file": "app/src/main/python/quark_openapi.py", "needle": "x_pan_client_id=%s; x_pan_access_token=%s"},
+        {"type": "contains", "file": "app/src/main/python/quark_openapi.py", "needle": "hashlib.sha256(('%s&%s&%s&%s' % (m, p, t, sign_key))"},
+        {"type": "absent", "file": "app/src/main/python/pan_shim.py", "needle": "import quark_openapi"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "B串行化：quark/uc 并发钳到4（alist 串行化教训防 CDN 412），清片目录同步钳制",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/dl_engine.py", "needle": "def clamp_chunks(chunks, plat_max):"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "'quark':  {'resolve': _quark_my_dlink, 'alt_ua': QUARK_PC_UA, 'max_chunks': 4}"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "eff_chunks = dl_engine.clamp_chunks(chunks, spec.get('max_chunks'))"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "def _clear_stale_parts(dest_path, chunks, plat=''):"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "C打包降级：多文件跳过缺失项并汇总，单文件缺失仍 ERR 不伪造空包",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "included, skipped = [], []"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "'ERR|无可用源文件（%d 个缺失/越界）：%s'"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "'\\t跳过%d个：%s'"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "D文案收敛：通道类一句人话+诊断头单抽，不再整段拼 _trim_err(r2)",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "def _diag_head(r):"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "'ERR|%s 下载通道被拒：%s，非登录态问题，重绑 Cookie 无效，'"},
+        {"type": "absent", "file": "app/src/main/python/pan_shim.py", "needle": "'请稍后重试或切换其它文件/网络（%s）' % (plat, hint, _trim_err(r2))"}
+      ]
+    },
+    {
+      "id": "C5",
+      "desc": "测试：A/B/C/D 四项自检 + 全套 75 项",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/test_dl_engine.py", "needle": "ok('A底座：官方签名算法/CDN专用鉴权头/包络解析纯函数自检')"},
+        {"type": "contains", "file": "app/src/main/python/test_dl_engine.py", "needle": "ok('B串行化：quark/uc并发钳到4，其它平台不变')"},
+        {"type": "contains", "file": "app/src/main/python/test_dl_engine.py", "needle": "ok('C打包降级：多文件跳过缺失项并汇总，单文件缺失仍ERR不空包')"},
+        {"type": "contains", "file": "app/src/main/python/test_dl_engine.py", "needle": "ok('D文案收敛：诊断头单抽，不重复整段classify_http')"}
+      ]
+    },
+    {
+      "id": "C6",
+      "desc": "版本联动：version.properties v0.4.6/code29",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.4.6"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=29"}
+      ]
+    }
+  ]
+}

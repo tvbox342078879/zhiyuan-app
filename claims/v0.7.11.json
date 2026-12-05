@@ -1,0 +1,27 @@
+{
+ "version": "0.7.11",
+ "desc": "v0.7.10 真机验收两处修复。①恢复入口可见：归档区从「非空才渲染」改为常驻显示并给引导文案（线上实测归档=0 导致恢复按钮无处可显），测活异常卡片加「确认正常」就地复核——点开链接确认假失效后清异常角标、不再计入异常分组（只改本地旁路 SP，不动云端/不占配额，写 AuditLog 可复查）。②网盘链接直连：新增 NetDiskLink 统一入口，按 host 映射网盘 App 包名，setPackage 直连指定分享页跳过浏览器「当前网站请求打开 XX 网盘」确认框；未装/网站链接回退浏览器；Manifest queries 声明 10 家网盘包名满足 targetSdk 35 包可见性；新增网盘只加一行 HOST_PKG。sandbox 无真机，真机确认前不写 SOP。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "恢复入口可见：归档区常驻 + 确认正常就地复核 + AuditLog 留痕",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/LedgerStore.kt", "needle": "fun confirmAlive(id: String)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/LedgerStore.kt", "needle": "event = \"复核确认正常\", device = deviceId"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "ledger.confirmAlive(p.id)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "暂无归档。对上方异常卡片点「标失效」后"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "网盘链接直连：NetDiskLink 统一映射 + setPackage 直连 + 浏览器兜底 + Manifest 包可见性",
+   "checks": [
+    {"type": "exists", "file": "app/src/main/java/com/netdisk/app/control/NetDiskLink.kt"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/NetDiskLink.kt", "needle": "private val HOST_PKG: List<Pair<String, Pair<String, String>>>"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/NetDiskLink.kt", "needle": "Intent(Intent.ACTION_VIEW, uri).setPackage(pkg)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "val r = NetDiskLink.open(ctx, p.link)"},
+    {"type": "contains", "file": "app/src/main/AndroidManifest.xml", "needle": "<package android:name=\"com.baidu.netdisk\" />"}
+   ]
+  }
+ ]
+}

@@ -1,0 +1,106 @@
+{
+ "version": "0.7.66",
+ "desc": "搜索态纯结果视图：关键词非空时整段隐藏发布表单/一键测活·刷新/状态筛选chips/异常复核区，只留搜索框(带✕清空)、群聊命中、资源命中卡；搜索态豁免 probeFilter 二次过滤并给专门空态文案。机检 G22 + FORBID + 变异25/26。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "搜索态两处 !searching 门控整段隐藏管理动作 + 搜索框✕清空（状态变量不丢）",
+   "checks": [
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": "val searching = query.isNotBlank()"
+    },
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": "} // v0.7.66 !searching 发布+测活段结束"
+    },
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": "} // v0.7.66 !searching 筛选+异常段结束"
+    },
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": ".clickable { query = \"\" }"
+    }
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "搜索态豁免 probeFilter 二次过滤 + 专门空态文案",
+   "checks": [
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": "val filtered = if (searching || probeFilter.isBlank()) merged else merged.filter { stateOf(it.id) == probeFilter }"
+    },
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": "Text(\"无匹配资源与群聊消息\", style = MaterialTheme.typography.bodySmall, color = Color(0xFF8B8470))"
+    },
+    {
+     "type": "absent",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": "val filtered = if (probeFilter.isBlank()) merged else merged.filter { stateOf(it.id) == probeFilter }"
+    }
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "机检 G22_搜索态隐藏 + G22b 结构检查 + FORBID + 变异25/26",
+   "checks": [
+    {
+     "type": "contains",
+     "file": "verify/account_gate.py",
+     "needle": "\"G22_搜索态隐藏\": (APP, ["
+    },
+    {
+     "type": "contains",
+     "file": "verify/account_gate.py",
+     "needle": "G22b 搜索态门控缺失或顺序错"
+    },
+    {
+     "type": "contains",
+     "file": "verify/account_gate.py",
+     "needle": "变异26 应 G22 红"
+    }
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "群聊命中卡与资源命中卡保留（搜索结果页仍出结果）",
+   "checks": [
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": "群聊 · ${chatHits.size} 条"
+    },
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": "已上架（${listed.size}）"
+    }
+   ]
+  },
+  {
+   "id": "C5",
+   "desc": "版本三处联动 0.7.66/code119",
+   "checks": [
+    {
+     "type": "contains",
+     "file": "version.properties",
+     "needle": "versionName=0.7.66"
+    },
+    {
+     "type": "contains",
+     "file": "version.properties",
+     "needle": "versionCode=119"
+    }
+   ]
+  }
+ ]
+}

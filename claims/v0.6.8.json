@@ -1,0 +1,50 @@
+{
+ "version": "0.6.8",
+ "desc": "水晶面板统一入口 + 全可见等级引导 + 多选官方全选。用户：1.统一入口，以后增删功能无需全部重做；2.定锚点按优先级排期施工。基于前几轮拍板的等级分级（青铜6/黄金9/体验同黄金/钻石13/星耀同钻石）、对象层级、多选终稿（去转存留分享、取消智选、官方全选）施工。三态诚实：沙箱无真机，真机表现待验证、真机确认前不写 SOP。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "P0 统一入口：功能元数据收进 PanelAction 单一真源（target/batchable/scope），visible() 无参全量，unlocked/batchables/roleLabel/upgradeHow/targetHint 数据驱动；MainActivity when(a.id) 抽成唯一 dispatchAction（三道闸），面板渲染块零 when",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/PanelActions.kt", "needle": "val target: ActionTarget"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/PanelActions.kt", "needle": "val batchable: Boolean"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/PanelActions.kt", "needle": "fun visible(): List<PanelAction> = ALL"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/PanelActions.kt", "needle": "fun batchables()"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "fun dispatchAction(a: PanelAction, f: NetFile)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "val actions = PanelActions.visible()"},
+    {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "actions.chunked(3).forEach { row ->\n                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {\n                            row.forEach { a ->\n                                Box(Modifier.weight(1f)) {\n                                    PanelActionCell(a.icon, a.label, enabled = true)"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "P1 全可见但打不开：PanelActionCell 加 locked 灰显+🔒，点击弹 upgradeFor 升级引导（需哪级+升级路径+签到不解锁）；去 hasLink 误伤",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "locked: Boolean = false"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "upgradeFor?.let { a ->"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "PanelActionCell(a.icon, a.label, locked = !PanelActions.unlocked(role, a))"},
+    {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "PanelActions.visible(ctx, plat, role, isDir, isShareUrl(f.path))"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "P2 多选官方全选：排序后入口、长按进多选默认选该项、单击勾选、全选/取消、批量栏数据驱动 batchables（去转存留分享）、batchDispatch 下载逐个提交其余单次触发",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "var multiMode by remember"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "var selected by remember"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "onLongClick = {"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "PanelActions.batchables().forEach { a ->"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "fun batchDispatch(a: PanelAction, selected: List<NetFile>)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "multiMode = !multiMode"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "版本三处联动 + 台账登记",
+   "checks": [
+    {"type": "contains", "file": "version.properties", "needle": "versionName=0.6.8"},
+    {"type": "contains", "file": "version.properties", "needle": "versionCode=51"},
+    {"type": "contains", "file": "RELEASES.md", "needle": "知源-v0.6.8-水晶面板统一入口版-debug.apk"}
+   ]
+  }
+ ]
+}

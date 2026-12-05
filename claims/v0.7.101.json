@@ -1,0 +1,46 @@
+{
+  "version": "0.7.101",
+  "versionCode": 153,
+  "date": "2026-12-04",
+  "theme": "工坊六步卡片可点开看详情 + 登录卡彻底常驻 + 开关清跳过残留",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "六步卡片点开看详情（contains）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "v0.7.101 点卡片头部展开/收起详情"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "var exp by remember { mutableStateOf(false) }"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "detailFull: String? = null"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "已开启 · 待执行"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "登录卡彻底常驻，loginBound 竞态预判已删（contains+absent）",
+      "checks": [
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "&& !loginBound"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "3 -> if (stepOn[3] && link.isNotBlank()) PurifyLoginCard(link = link) { run() }"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "v0.7.101 loginBound 已删"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "开关切换清「跳过」残留（contains）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "if (cur?.state == \"跳过\") results = results.toMutableList().also { it[i] = StepResult(labels[i], \"\", \"\") }"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "v0.7.101 开关切换清掉上轮\"跳过\"残留"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "版本推进 0.7.101/153（contains）",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.7.101"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=153"},
+        {"type": "contains_any", "file": "RELEASES.md", "needles": ["知源-v0.7.101-六步详情展开版-debug.apk | ⏳待构建", "知源-v0.7.101-六步详情展开版-debug.apk | ffea3a72026fac23a9e79621a3ceea4b"]}
+      ]
+    }
+  ],
+  "boundary": "未真机验证：卡片展开交互、登录卡常驻显示需真机确认；detailFull 仅测活/净化步有内容，其余步展开区只显示摘要",
+  "previous": "0.7.100"
+}

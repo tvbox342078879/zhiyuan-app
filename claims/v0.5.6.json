@@ -1,0 +1,39 @@
+{
+  "version": "v0.5.6",
+  "desc": "UC视频原画直链版。真机实证（云取源码 UCCoudViewModel.kt:274/279-302）：UC 非会员视频裸取链会被服务端换成 14.6MB 官方宣传片（1.32GB 原片下成错文件）；v0.5.5 的 size 校验只识别错文件、未修根因。照云取完整链路：UC 视频自动建1天无码分享→task轮询拿share_id→share/password拿pwd_id→share/token拿stoken→transfer_share/detail拿fid_token→video_preview取原画直链（play_info.url），失败回退 v0.5.2 原链。夸克侧无 video_preview（全仓搜证）故只对 UC 生效；非视频零影响。",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "UC视频原画直链完整链落地：6步参数逐字段对齐云取 UCApi/UCCoudViewModel",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "def _uc_video_original_dlink(file_id, file_name, ck, plat='uc'):"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "def uc_share_create_body(fid, title):"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "def uc_video_preview_query(pwd_id, stoken, fid, fid_token):"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "share/sharepage/video_preview?"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "fid_token"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "share_for_transfer"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "cmd_pan_fetch 接 file_name，UC视频优先原画链、失败回退原链；Kotlin 两 adapter 传 file.name",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "def cmd_pan_fetch(file_id, platform, dest_path, chunks='', expected_size='0', file_name=''):"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "if plat == 'uc' and is_uc_video_name(file_name):"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/adapters/QuarkAdapter.kt", "needle": "chunks.toString(), file.size.toString(), file.name)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/adapters/NetDiskAdapter.kt", "needle": "chunks.toString(), file.size.toString(), file.name)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/TreasureScreen.kt", "needle": "expected_size='0', file_name=''"},
+        {"type": "contains", "file": "scripts/apply_sop.py", "needle": "expected_size='0', file_name=''"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "版本联动：version.properties v0.5.6/code39 + RELEASES 首行登记",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.5.6"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=39"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "知源-v0.5.6-UC视频原画直链版-debug.apk"}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+ "version": "0.7.87",
+ "desc": "测活判据从根上修：异常不再被 except 整体吞成「网络不可达或服务异常」。三层改——①异常分类（超时/SSL/DNS/连接重置/拒绝/不可达）逐类报具体原因；②HEAD 失败自动降级 GET 重试一次（浏览器同款方法，救「能打开却判不了」）；③超时 8s→12s 避免移动网假超时。UI 按具体原因给对应处置按钮。沙箱自测 10/10 正反向全绿。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "异常分类：五类网络异常各报具体原因（contains）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"def _classify_exc(e):"},
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"\"timeout\": \"连接超时（服务器无响应）\""},
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"\"ssl\": \"TLS/证书握手失败\""},
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"\"dns\": \"域名解析失败（DNS）\""},
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"\"reset\": \"连接被重置（服务端主动断开）\""}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "HEAD 失败降级 GET 重试（contains）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"if res[\"code\"] == 0 and res[\"errType\"]:"},
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"f[\"viaMethod\"] = \"GET\""},
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"_TIMEOUT = 12"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "死因用具体 errType，不再笼统网络不可达（contains）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"err = feat.get(\"errType\") or \"\""},
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"return feat.get(\"errMsg\") or _ERR_ZH.get(err, \"网络异常\")"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "UI 按具体原因给对应处置（contains）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"服务器没在时限内响应（可能网络慢或对方限流）"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"TLS/证书校验没通过"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"域名解析失败（DNS 问题）"}
+   ]
+  },
+  {
+   "id": "C5",
+   "desc": "版本三处联动 0.7.87/code139（contains）",
+   "checks": [
+    {"type":"contains","file":"version.properties","needle":"versionName=0.7.87"},
+    {"type":"contains","file":"version.properties","needle":"versionCode=139"},
+    {"type":"contains","file":"RELEASES.md","needle":"知源-v0.7.87-测活判据根因修复版-debug.apk"}
+   ]
+  }
+ ]
+}

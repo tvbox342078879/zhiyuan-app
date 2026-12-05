@@ -1,0 +1,49 @@
+{
+ "version": "0.7.88",
+ "desc": "测活 URL 脏字符根因修复：用户从 App 复制分享文本时链接常带空格/中文「提取码」/换行/全角/零宽字符，urllib 连 URL 都解析不了抛 InvalidURL，旧版归成「网络异常」判不了还没说清。改：①normalize_url 入口清洗，从粘贴文本抠出干净 http(s) 地址（脏字符天然截断）；②_classify_exc 新增 invalid 分类（InvalidURL/UnicodeEncodeError/unknown url type）单独报「链接格式不合法」；③_fetch 把 Request 构造纳入异常捕获（原来在 try 外抛 ValueError）；④detailFull 显示清洗后链接；⑤UI 按 invalid 给「只复制 https 那段」处置。沙箱自测 12/12。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "URL 清洗入口 normalize_url（contains）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"def normalize_url(raw):"},
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"url = normalize_url(raw_url)"},
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"\"urlFixed\": bool(url) and url != raw_url.strip()"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "invalid 分类单独归因（contains）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"\"invalid\": \"链接格式不合法（含空格/中文/隐藏字符）\""},
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"isinstance(e, (http.client.InvalidURL, UnicodeEncodeError))"},
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"\"unknown url type\" in s"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "Request 构造纳入 try（防 ValueError 逃逸）（contains）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"req = urllib.request.Request(url, method=method, headers=h)"},
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"\"cleanUrl\": url, \"urlFixed\""}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "UI invalid 处置 + 清洗后链接展示（contains）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"链接里混进了空格/中文/提取码文字"},
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"\"清洗后：%s\" % (feat.get(\"cleanUrl\") or url)"}
+   ]
+  },
+  {
+   "id": "C5",
+   "desc": "版本三处联动 0.7.88/code140（contains）",
+   "checks": [
+    {"type":"contains","file":"version.properties","needle":"versionName=0.7.88"},
+    {"type":"contains","file":"version.properties","needle":"versionCode=140"},
+    {"type":"contains","file":"RELEASES.md","needle":"知源-v0.7.88-测活链接清洗版-debug.apk"}
+   ]
+  }
+ ]
+}

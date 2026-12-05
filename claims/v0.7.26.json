@@ -1,0 +1,37 @@
+{
+ "version": "0.7.26",
+ "desc": "E4 TurboDL native 从云取 APK 照搬（用户「直接从云取 app 抄，不要又去仓库卡」）：不拉仓库、不引 Maven SDK、不反编译 188 类。so（libturbodl_engine.so e714121e/libquickjs.so 7c1ae636）+ classes.dex 从云取 APK 原样抽取入 jniLibs/assets。云取 proguard-rules.pro:44 keep nativebridge 包，dex 实测 19 个 native 方法签名完整、loadPackaged()=System.loadLibrary(\"turbodl_engine\")（指令实证）。新增 TurboDlNative 门面：DexClassLoader 加载 dex→反射 loadPackaged()+capabilities() 三态探针。E4 从写死 UNKNOWN 改真实探测。下载仍走 Python 引擎兜底（避免探针未通就切引擎假绿）。三态诚实：沙箱无 Android runtime，native 端到端须真机。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "云取 so+dex 原样入位（jniLibs/arm64-v8a + assets/turbodl），md5 与云取一致",
+   "checks": [
+    {"type": "exists", "file": "app/src/main/jniLibs/arm64-v8a/libturbodl_engine.so"},
+    {"type": "exists", "file": "app/src/main/jniLibs/arm64-v8a/libquickjs.so"},
+    {"type": "exists", "file": "app/src/main/assets/turbodl/yunget.dex"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "新增 TurboDlNative 门面：DexClassLoader 加载云取 dex、反射 loadPackaged+capabilities 三态探针",
+   "checks": [
+    {"type": "exists", "file": "app/src/main/java/com/netdisk/app/control/TurboDlNative.kt"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/TurboDlNative.kt", "needle": "DexClassLoader("},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/TurboDlNative.kt", "needle": "dev.turbodl.nativebridge.NativeBridge"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/TurboDlNative.kt", "needle": "bridge.getMethod(\"loadPackaged\").invoke(null)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/TurboDlNative.kt", "needle": "comp.getMethod(\"capabilities\").invoke(inst)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/TurboDlNative.kt", "needle": "assets.open(\"turbodl/yunget.dex\")"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "E4 从写死 UNKNOWN 改为 TurboDlNative.init() 真实三态探测，下载保持 Python 兜底不假绿",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "import com.netdisk.app.control.TurboDlNative"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "val nativeState = withContext(Dispatchers.IO) { TurboDlNative.init(ctx) }"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "setStage(3, nativeState.name, \"${TurboDlNative.detail()}；下载仍走 Python 引擎兜底\")"},
+    {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "setStage(3, \"UNKNOWN\", \"TurboDL native 沙箱无，未接入；走现有 Python 引擎\")"}
+   ]
+  }
+ ]
+}

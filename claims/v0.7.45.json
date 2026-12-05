@@ -1,0 +1,41 @@
+{
+ "version": "0.7.45",
+ "desc": "百度改名 404 根治：shim 契约从开放平台 /xpan/file?method=filemanager&op=rename（缺 access_token 真机 404）改走 web /api/filemanager?opera=rename&async=0&onnest=fail&channel=chunlei&web=1，filelist 补 ondup=fail；单测从'含 filemanager'假阳性改为逐项比对完整 URL+ondup+旧路径根除。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "_baidu_rename 改走 web filemanager 契约，旧开放平台路径根除",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "'https://pan.baidu.com/api/filemanager?opera=rename&async=0'"},
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "'&onnest=fail&channel=chunlei&web=1&bdstoken=' + bt"},
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "[{'path': p, 'newname': name, 'ondup': 'fail'}]"},
+    {"type": "absent", "file": "app/src/main/python/pan_shim.py", "needle": "'https://pan.baidu.com/xpan/file?method=filemanager&op=rename&bdstoken=' + bt"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "cmd_pan_rename 文档同步 web 契约",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "· baidu    → POST /api/filemanager?opera=rename {path, newname, ondup}（web 契约）"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "单测改真契约逐项校验，杜绝'含 filemanager'假阳性",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/python/test_dl_engine.py", "needle": "for _frag in ('/api/filemanager?opera=rename', 'async=0', 'onnest=fail',"},
+    {"type": "contains", "file": "app/src/main/python/test_dl_engine.py", "needle": "assert \"'https://pan.baidu.com/xpan/file?method=filemanager&op=rename&bdstoken=' + bt\" not in _src_brn2"},
+    {"type": "contains", "file": "app/src/main/python/test_dl_engine.py", "needle": "assert '\"ondup\": \"fail\"' in _bfl, _bfl"},
+    {"type": "contains", "file": "app/src/main/python/test_dl_engine.py", "needle": "v0.7.45 百度改名 web 契约"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "版本三处联动 0.7.45/code98",
+   "checks": [
+    {"type": "contains", "file": "version.properties", "needle": "versionName=0.7.45"},
+    {"type": "contains", "file": "version.properties", "needle": "versionCode=98"}
+   ]
+  }
+ ]
+}

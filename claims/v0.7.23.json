@@ -1,0 +1,28 @@
+{
+ "version": "0.7.23",
+ "desc": "游客取链 E3 两处根治（v0.7.22 真机贴图暴露）：①上轮 v0.7.21 按云取加 Origin 时用 pf0['referer']=https://pan.quark.cn/（带尾斜杠），云取 QuarkApi.kt:196/296 硬编码无斜杠；CORS Origin 无 path，带斜杠 detail 直接 403 Invalid CORS request。改 referer.rstrip('/')。②pan_shim.py detail 步把 ok=False 折叠成空列表，:3800 误报『未找到可下载文件』吞掉真 403（同 E3 401 丢 body 病根）。改失败时把服务端正文透进 ERR detail、成功才解析 list。沙箱真实 pwd_id 三变体铁证：无斜杠→200列到1文件 / 带斜杠→403 / 端到端走到 download 拿 401/31001 正文。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "detail 步 Origin 用 referer.rstrip('/') 去尾斜杠，对齐云取无斜杠常量，不再 403",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "origin=pf0['referer'].rstrip('/'))"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "detail 失败不再折叠成空列表：ok=False 时把服务端正文透进 ERR detail",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "if not ok:"},
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "return ('ERR|游客取链 detail 请求失败: %s' % str(d).strip()[:200], {}, 0)"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "业务层失败 status!=200 也透传 code/message，不吞正文",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "if d.get('status') != 200:"}
+   ]
+  }
+ ]
+}

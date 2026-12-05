@@ -1,0 +1,52 @@
+{
+ "version": "0.7.68",
+ "desc": "群聊历史零token：云函数加action=chat(服务端GH_PAT读写私有仓board/chat/，账号+hash登录态门槛)，客户端加ChatClient主路，ImHub历史/持久化改走云函数、GitLedger降级兜底——用户免配GitHub token即可全员看历史。机检G25+FORBID+变异32/33。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "服务端 chat_store：list全员读+append登录写，上限200条，90s缓存",
+   "checks": [
+    {"type":"contains","file":"/workspace/交付/signer_fn/chat_store.py","needle":"class ChatService:"},
+    {"type":"contains","file":"/workspace/交付/signer_fn/chat_store.py","needle":"def list(self, limit=100):"},
+    {"type":"contains","file":"/workspace/交付/signer_fn/chat_store.py","needle":"def append(self, account, hash_hex, from_id, text, ts):"},
+    {"type":"contains","file":"/workspace/交付/signer_fn/chat_store.py","needle":"MAX_PER_USER = 200"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "云函数加action=chat路由，list免登录/append账号自证",
+   "checks": [
+    {"type":"contains","file":"/workspace/交付/signer_fn/index.py","needle":"if action == \"chat\":"},
+    {"type":"contains","file":"/workspace/交付/signer_fn/index.py","needle":"from chat_store import ChatService"},
+    {"type":"contains","file":"/workspace/交付/signer_fn/index.py","needle":"return _resp(200, \"ok\", {\"msgs\": svc.list(p.get(\"limit\", 100))})"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "部署包打进chat_store.py，云端已实测list返回真实历史",
+   "checks": [
+    {"type":"contains","file":"/workspace/交付/signer_fn/deploy.py","needle":"z.writestr('chat_store.py', (HERE/'chat_store.py').read_bytes())"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "客户端ChatClient零token，ImHub主路改走云函数，GitLedger降级兜底",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/control/ChatClient.kt","needle":"object ChatClient {"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/control/ChatClient.kt","needle":"fun list(limit: Int = 100): List<ChatMsg>"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/im/ImHub.kt","needle":"ChatClient.append(appCtx, fromId, text, System.currentTimeMillis())"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/im/ImHub.kt","needle":"ChatClient.list(limit).map { Triple(it.from, it.text, it.ts) }"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/im/ImHub.kt","needle":"GitLedger.loadChat(appCtx, limit).map { Triple(it.from, it.text, it.ts) }"}
+   ]
+  },
+  {
+   "id": "C5",
+   "desc": "机检G25+FORBID禁回退 + 版本三处联动0.7.68/code121",
+   "checks": [
+    {"type":"contains","file":"verify/account_gate.py","needle":"\"G25e_ImHub主路云函数\""},
+    {"type":"contains","file":"version.properties","needle":"versionName=0.7.68"},
+    {"type":"contains","file":"version.properties","needle":"versionCode=121"}
+   ]
+  }
+ ]
+}

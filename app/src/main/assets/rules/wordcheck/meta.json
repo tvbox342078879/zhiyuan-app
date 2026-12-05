@@ -1,0 +1,18 @@
+{
+ "version": 7,
+ "updated": "2026-11-29",
+ "layers": [
+  "l1_absolute.json",
+  "l2_effect.json",
+  "l3_diversion.json",
+  "l4_induce.json",
+  "variants.json",
+  "platform.json"
+ ],
+ "l5": "l5_sensitive.json",
+ "upstream": [
+  "konsheng/Sensitive-lexicon(MIT)",
+  "fwwdn/sensitive-stop-words(Apache-2.0)"
+ ],
+ "note": "公开词库合并，非官方全量；官方从未公布全量词表"
+}

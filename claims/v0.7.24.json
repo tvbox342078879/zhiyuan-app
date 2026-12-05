@@ -1,0 +1,26 @@
+{
+ "version": "0.7.24",
+ "desc": "E2 会话/列目录三态根治（v0.7.23 真机图暴露）：E2 卡在 MainActivity.kt:3945 写死 setStage(1,\"UNKNOWN\",...) 是假态，与 E1 假 PASS 同型（B-02）。E2 与 E3 是同一次 resolve 的串联步骤（pan_shim.py:3758 stoken → :3782 detail → :3811 download），故从 resolve 结果反推 E2，不另发网络、不改 Python 契约。陷阱：31001 在 download 步(:3837)也出现，不能拿 contains 误判 E2 FAIL。改双白名单——会话层前缀(stoken/detail/未找到文件)→FAIL，download 步前缀→PASS，其余→UNKNOWN。真值表 17/17 全绿（含截图 download 401/31001→PASS）。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "PanDownload 新增 sessionState(dl,mode) 从 resolve 结果反推 E2 三态，双白名单精确判定",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/PanDownload.kt", "needle": "fun sessionState(dl: OpResult<DirectLink>, mode: Mode): Pair<String, String>"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/PanDownload.kt", "needle": "r.startsWith(\"游客取链 stoken 失败\")"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/PanDownload.kt", "needle": "r.startsWith(\"游客取链 download 请求失败\")"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/PanDownload.kt", "needle": "r.startsWith(\"该分享需登录后下载\")"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/PanDownload.kt", "needle": "\"UNKNOWN\" to \"会话层无法判定"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "MainActivity 删除写死 UNKNOWN，E2 改在 resolve 后用 sessionState 设置、FAIL return 前已落",
+   "checks": [
+    {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "setStage(1, \"UNKNOWN\", \"云取会话层可搬；本链按 file_ref 直取，多文件列目录未接入\")"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "val (e2State, e2Detail) = PanDownload.sessionState(dl, mode)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "setStage(1, e2State, e2Detail)"}
+   ]
+  }
+ ]
+}

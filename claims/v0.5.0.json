@@ -1,0 +1,50 @@
+{
+  "version": "v0.5.0",
+  "desc": "云取登录态四机制移植版：严格照云取(YunGet)源码搬四机制——①Cookie 新鲜度合并(__puus/__pus 每次取链响应合并回写凭证)、②取链时刻请求头固化(换链只换Cookie保留UA/Referer)、③换链size双校验决定清片/续传、④403 UA降级骨架。纯函数可离线证；MD1接线已启用(cookie-aware取链+合并回写，有变化才写、非quark/uc不碰、无能力降级_pan_req零回归)。MD2/MD3/MD4纯函数已备但接线未启用——真机无账号凭证，端到端能否根治403无法判定，不动现有下载/清片行为，不宣称根治、不写SOP。",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "①Cookie新鲜度纯函数：白名单__puus/__pus存在覆盖不存在追加、非白名单不动、withoutPuUS剥离、空输入不伪造",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/dl_engine.py", "needle": "def merge_from_setcookies(original, setcookies):"},
+        {"type": "contains", "file": "app/src/main/python/dl_engine.py", "needle": "if name in _TRACKED_COOKIES:"},
+        {"type": "contains", "file": "app/src/main/python/dl_engine.py", "needle": "def without_puus(cookie):"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "②③④纯函数：取链时刻头固化、换链只换Cookie保留UA/Referer、size双校验决定清片续传、403 UA降级骨架",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/dl_engine.py", "needle": "def bind_link_headers(url, headers, cookie, size=0, fid=''):"},
+        {"type": "contains", "file": "app/src/main/python/dl_engine.py", "needle": "def rebind_cookie(meta, new_cookie):"},
+        {"type": "contains", "file": "app/src/main/python/dl_engine.py", "needle": "def should_clear_parts(old_total, new_total, auth_err):"},
+        {"type": "contains", "file": "app/src/main/python/dl_engine.py", "needle": "def fallback_ua(ua, attempt=0):"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "①接线：cookie-aware取链读响应Set-Cookie、合并新鲜度回写凭证(有变化才写、非quark/uc不碰)、无能力降级_pan_req零回归",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/pan.py", "needle": "def http_get_cookie_aware(url, timeout=30, headers=None, method='GET', data=None,"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "def _merge_cookie_freshness(plat, ck, setcookies):"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "if callable(_caware) and _pf.get('api') and _pf.get('pr'):"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "测试：四机制纯函数+接线自检全套90项、非quark/uc不写回、降级零回归",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/test_dl_engine.py", "needle": "ok('v0.5.0接线① cookie-aware取链新鲜度合并回写（有变化才写、非quark/uc不碰）')"},
+        {"type": "contains", "file": "app/src/main/python/test_dl_engine.py", "needle": "ok('v0.5.0接线① 无cookie-aware能力降级_pan_req（mock/旧真身零回归）')"}
+      ]
+    },
+    {
+      "id": "C5",
+      "desc": "版本联动：version.properties v0.5.0/code33",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.5.0"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=33"}
+      ]
+    }
+  ]
+}

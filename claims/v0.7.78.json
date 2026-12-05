@@ -1,0 +1,53 @@
+{
+ "version": "0.7.78",
+ "desc": "源头采料页重做（用户五问：丑/不知放了哪些源/失效不知道/排版乱/要简单好用）：数据层零改，只重写 SourceHarvestScreen——删五步流水卡与米黄堆卡，搜索框置顶单行一步到位；源清单可展开看每源真状态灯，读 SourceHealthStore 真实台账（未采样不伪造）；顶部异常数提示；结果直出、三态不折叠保留。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "删五步流水卡与米黄堆卡（排版乱根治）",
+   "checks": [
+    {"type":"absent","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"\"① 载入源清单\" to ruleNote"},
+    {"type":"absent","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"\"③ 并发拉取\" to if (result == null)"},
+    {"type":"absent","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"\"⑤ 结果分栏\" to if (result == null)"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "搜索框置顶单行 + 人话提示（简单好用）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"搜全网公开网盘资源 · 只给链接，不托管不下载"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"modifier = Modifier.fillMaxWidth(), singleLine = true)"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"CrystalButton(if (running) \"搜索中…\" else \"开始采料\""}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "源清单可展开 + 真状态灯（读健康台账，未采样不伪造）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"import com.netdisk.app.control.SourceHealthStore"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"val health = remember(healthTick) { SourceHealthStore.all(ctx) }"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"if (s.fail > s.ok && now - s.lastFailTs < 24L * 3600 * 1000) return \"异常·已降权\" to BAD"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"if (s.ok == 0) return \"未采样\" to Color.Gray"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"PanelCard(Modifier.fillMaxWidth().clickable { srcExpanded = !srcExpanded })"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"if (abnormal > 0) Text(\"$abnormal 个源近期拉取失败，已自动降权；点「源清单」看是哪些\""}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "结果直出 + 三态不折叠保留",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"else \"找到 ${r.items.size} 条 · ${r.perSource.size} 源响应\""},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"if (r.unknownCount > 0) Text(\"${r.unknownCount} 个源无法判定（拉取失败，不代表没资源）\""}
+   ]
+  },
+  {
+   "id": "C5",
+   "desc": "版本三处联动 0.7.78/code130",
+   "checks": [
+    {"type":"contains","file":"version.properties","needle":"versionName=0.7.78"},
+    {"type":"contains","file":"version.properties","needle":"versionCode=130"},
+    {"type":"contains","file":"RELEASES.md","needle":"知源-v0.7.78-源头采料清爽搜索版-debug.apk"}
+   ]
+  }
+ ]
+}

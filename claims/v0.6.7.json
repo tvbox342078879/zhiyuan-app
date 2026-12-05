@@ -1,0 +1,96 @@
+{
+  "version": "v0.6.7",
+  "desc": "统一下载通道根治（用户质疑「下载=我网盘存的文件本身，与平台/格式无关，其他网盘下载环节都一样，不该去找官方通道」）。子代理全仓核对坐实：分流点唯一——pan_shim.py cmd_pan_fetch 两处条件 plat=='uc' and is_uc_video_name(file_name)，仅按文件名后缀，把 UC 视频从原生 file/download 绕到 video_preview 转码链 + 强制 HLS；apk/夸克视频/百度/天翼等 12 家 resolver 无法分流、统一走原生 file/download（35.3MB apk 真机 100% 走通过）。真机已证伪 video_preview 路拿回 20s 试看片头(640x1422/2Mbps)；而 play_info.size 覆盖网盘标注 size 正是「标注1.32GB/成品42MB」错位根源。云取源码 UCConstants.kt:116=ve1.6.1、QuarkConstants.kt:63=ve3.23.2、Go内核按平台切换，我方两处入口写死 3.23.2（UC 发夸克口径）。修三处：①删两处 UC 视频分流，所有平台/格式统一走 file/download 原生直链；②去掉 play_info.size 覆盖、保留网盘标注 size 供一致性校验；③ve 按平台切（download_ve 新函数，UC=1.6.1/夸克=3.23.2），两处取链入口接线。三态诚实：原生通道在 ve=1.6.1 下对 UC 视频能否拿到 4K 原文件——沙箱无真账号无法判定，待真机验证；若真换片，size 一致性校验明确 ERR 拦截，不静默标完成。HLS 引擎保留但退出主链。",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "cmd_pan_fetch 删除 UC 视频两处分流（video_preview 原画链 + 强制 HLS），统一走原生通道",
+      "checks": [
+        {
+          "type": "absent",
+          "file": "app/src/main/python/pan_shim.py",
+          "needle": "if plat == 'uc' and is_uc_video_name(file_name):"
+        },
+        {
+          "type": "absent",
+          "file": "app/src/main/python/pan_shim.py",
+          "needle": "_orig_url, _orig_size = _uc_video_original_dlink("
+        },
+        {
+          "type": "contains",
+          "file": "app/src/main/python/pan_shim.py",
+          "needle": "url = _resolve_dlink(file_id, plat, ck)"
+        },
+        {
+          "type": "contains",
+          "file": "app/src/main/python/pan_shim.py",
+          "needle": "return _dl_url(url, dest_path, plat=plat, cookie=ck,"
+        }
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "ve 按平台切新函数 + 两处取链入口接线（UC=1.6.1 / 夸克=3.23.2）",
+      "checks": [
+        {
+          "type": "contains",
+          "file": "app/src/main/python/pan_shim.py",
+          "needle": "def download_ve(plat):"
+        },
+        {
+          "type": "contains",
+          "file": "app/src/main/python/pan_shim.py",
+          "needle": "return '1.6.1' if plat == 'uc' else '3.23.2'"
+        },
+        {
+          "type": "count",
+          "file": "app/src/main/python/pan_shim.py",
+          "needle": "path = path.replace('ve=3.23.2', 've=' + download_ve(plat))",
+          "min": 2
+        }
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "自检 3 项：ve按平台切/主链删分流/两入口接线（132 项全绿）",
+      "checks": [
+        {
+          "type": "contains",
+          "file": "app/src/main/python/test_dl_engine.py",
+          "needle": "ok('v0.6.7① ve按平台切(UC=1.6.1/夸克=3.23.2)，对齐标准CLOUD_DOWNLOAD_URL')"
+        },
+        {
+          "type": "contains",
+          "file": "app/src/main/python/test_dl_engine.py",
+          "needle": "ok('v0.6.7② 下载主链删UC视频分流(video_preview/HLS)，所有格式同一原生通道')"
+        },
+        {
+          "type": "contains",
+          "file": "app/src/main/python/test_dl_engine.py",
+          "needle": "ok('v0.6.7③ 两处取链入口 ve 均按平台切')"
+        }
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "版本联动 0.6.7(50) + RELEASES 登记",
+      "checks": [
+        {
+          "type": "contains",
+          "file": "version.properties",
+          "needle": "versionName=0.6.7"
+        },
+        {
+          "type": "contains",
+          "file": "version.properties",
+          "needle": "versionCode=50"
+        },
+        {
+          "type": "contains",
+          "file": "RELEASES.md",
+          "needle": "知源-v0.6.7-统一原生下载通道版-debug.apk"
+        }
+      ]
+    }
+  ]
+}

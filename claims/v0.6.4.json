@@ -1,0 +1,47 @@
+{
+  "version": "v0.6.4",
+  "desc": "UC视频HLS并发下载提速。用户反馈『看到进度了，速度不行』。根因：HLS引擎26个ts分片串行逐片下载（hls_engine.py 的 for 循环，download_hls 无 chunks 参数），截图显示的『并发4/4·206』是通用下载引擎的 DIAG side-car（MainActivity.kt:396 仅通用引擎写），HLS 实际零并发。修：hls_engine.download_hls 与 pan_shim._inline_hls_download 同源加 chunks 并发下载——并发度钳 1..4（对齐通用 DL_SPECS max_chunks=4，alist v5.0.18 实证并发过高触发 CDN 412），各分片下载到独立 .segN 临时文件（无竞态）再按 m3u8 原序拼接（乱序完成仍按序），ThreadPoolExecutor import 失败自动降级串行（Chaquopy 兼容），seg 临时文件成功/异常都清理，诊断加 HLS并发N；cmd_pan_fetch 的 _hls_fn 调用点透传 chunks。新增自检2项。诚实边界：并发对单连接限速有效、对整IP总限速无效，实际提速需真机对比；普通文件/夸克/其它平台零影响。",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "hls_engine.download_hls 加 chunks 参数 + 并发度钳4 + 线程池import失败降级串行",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/hls_engine.py", "needle": "expected_size=0, obs=None, chunks=0):"},
+        {"type": "contains", "file": "app/src/main/python/hls_engine.py", "needle": "_workers = max(1, min(int(chunks), 4)) if chunks else 1"},
+        {"type": "contains", "file": "app/src/main/python/hls_engine.py", "needle": "from concurrent.futures import ThreadPoolExecutor, as_completed"},
+        {"type": "contains", "file": "app/src/main/python/hls_engine.py", "needle": "_pool_ok = False\n        _workers = 1"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "各片独立seg临时文件+并发乱序完成按原序拼接+清理",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/hls_engine.py", "needle": "with ThreadPoolExecutor(max_workers=_workers) as pool:"},
+        {"type": "contains", "file": "app/src/main/python/hls_engine.py", "needle": "_seg_files = [(got[i][0]) for i in range(len(segs)) if i in got]"},
+        {"type": "contains", "file": "app/src/main/python/hls_engine.py", "needle": "for sf in _seg_files:"},
+        {"type": "contains", "file": "app/src/main/python/hls_engine.py", "needle": "_rec('HLS并发', _workers)"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "pan_shim 内联兜底同源并发（Chaquopy import失败切内联时同样提速）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "expected_size=0, obs=None, chunks=0):"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "with ThreadPoolExecutor(max_workers=_workers) as _pool:"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "_seg_files = [_got[i][0] for i in range(len(segs))]"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "调用点透传chunks + 新增自检2项 + 版本联动",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "expected_size=eff_expected, obs=_hobs, chunks=chunks)"},
+        {"type": "contains", "file": "app/src/main/python/test_dl_engine.py", "needle": "v0.6.4① HLS并发下载：乱序完成按原序拼接+chunks钳4+seg临时文件清理"},
+        {"type": "contains", "file": "app/src/main/python/test_dl_engine.py", "needle": "v0.6.4② chunks=1 走串行、不打并发标记（零额外开销）"},
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.6.4"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=47"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "知源-v0.6.4-HLS并发提速版-debug.apk"}
+      ]
+    }
+  ]
+}

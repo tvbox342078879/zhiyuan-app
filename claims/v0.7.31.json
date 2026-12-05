@@ -1,0 +1,31 @@
+{
+ "version": "0.7.31",
+ "desc": "E4 native 真下载失败 msg 空根治。取证 /workspace/交付/云取native错误码11取证.md：三方交叉实证（云取 dex NativeSnapshot 构造器 smali + so nQuery 的 NewObject 按位置传参 + 我方字段）确认 v0.7.30 把两个 String 参数写反——云取第2参=sha256、第3参=message，我方写成 (counters,message,sha256)，真实 curl 错误文本落进 sha256、message 读到空 sha256 显示 msg=。改：①NativeSnapshot 字段顺序改 (counters,sha256,message)；②失败上报补 httpStatus=counters[11] 与 sha256 前16位。code=11 的 td 自定义语义仍未取证（dex 无码表、so 符号裁剪），但真实错误文本来自 curl_easy_strerror，修好字段后可在真机读到再分流。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "NativeSnapshot 字段顺序对齐云取 dex 构造器 (counters,sha256,message)",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/dev/turbodl/nativebridge/NativeBridge.kt", "needle": "class NativeSnapshot("},
+    {"type": "contains", "file": "app/src/main/java/dev/turbodl/nativebridge/NativeBridge.kt", "needle": "@JvmField val sha256: String?,"},
+    {"type": "contains", "file": "app/src/main/java/dev/turbodl/nativebridge/NativeBridge.kt", "needle": "@JvmField val message: String?,"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "native 下载失败上报补 httpStatus(counters[11]) 与 sha256 诊断",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/TurboDlNative.kt", "needle": "native 下载失败 code=${c[3]} http=${c[11]}"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/TurboDlNative.kt", "needle": "sha=${snap.sha256?.take(16)"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "版本三处联动 0.7.31/code84",
+   "checks": [
+    {"type": "contains", "file": "version.properties", "needle": "versionName=0.7.31"},
+    {"type": "contains", "file": "version.properties", "needle": "versionCode=84"}
+   ]
+  }
+ ]
+}

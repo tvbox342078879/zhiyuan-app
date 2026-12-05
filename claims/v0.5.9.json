@@ -1,0 +1,45 @@
+{
+  "version": "v0.5.9",
+  "desc": "UC视频HLS(m3u8)下载能力版。真机观测诊断确证：UC视频原画直链data.play_info.url返回的是m3u8播放列表(#EXTM3U/#EXT-X-PLAYLIST-TYPE:VOD/CL=15131)，非视频文件；465.5MB是HLS流总大小。通用下载引擎按单文件Range下载→把15KB列表当文件→报0.0MB。云取靠native .so做HLS分片装配(libturbodl_engine.so,Kotlin无源码可抄)，本版照其效果用纯Python实现VOD HLS：下载m3u8→解析ts分片(相对路径补全)→逐片带Cookie/UA/Referer下载→按序字节拼接成mp4。非m3u8直链返NOT_HLS回退通用下载；AES-128加密明确拒绝不臆造。只对UC视频生效，普通文件/夸克零改动。",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "新增hls_engine.py：VOD m3u8纯函数解析(相对路径补全/EXTINF累加/AES-128拒绝/非m3u8识别)",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/hls_engine.py", "needle": "def parse_m3u8(text, base_url):"},
+        {"type": "contains", "file": "app/src/main/python/hls_engine.py", "needle": "METHOD=AES-128"},
+        {"type": "contains", "file": "app/src/main/python/hls_engine.py", "needle": "NOT_HLS|直链非 m3u8"},
+        {"type": "contains", "file": "app/src/main/python/hls_engine.py", "needle": "urllib.parse.urljoin(base_url, u)"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "download_hls编排：ts按序拼接mp4+state进度+错误自带诊断；非m3u8返NOT_HLS回退",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/hls_engine.py", "needle": "def download_hls(url, dest, headers, state_file=None, timeout=DEF_TIMEOUT,"},
+        {"type": "contains", "file": "app/src/main/python/hls_engine.py", "needle": "out.write(chunk)"},
+        {"type": "contains", "file": "app/src/main/python/hls_engine.py", "needle": "return 'ERR|NOT_HLS|'"},
+        {"type": "contains", "file": "app/src/main/python/hls_engine.py", "needle": "def _err(msg):"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "cmd_pan_fetch对UC视频优先试HLS，带Cookie鉴权；NOT_HLS/异常回退通用下载，其它平台零影响",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "import hls_engine as _hls"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "_hhdr['Cookie'] = ck"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "if _hr.startswith('ERR|NOT_HLS|'):"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "if plat == 'uc' and is_uc_video_name(file_name):"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "版本联动：version.properties v0.5.9/code42 + RELEASES 首行登记",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.5.9"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=42"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "知源-v0.5.9-UC视频HLS下载版-debug.apk"}
+      ]
+    }
+  ]
+}

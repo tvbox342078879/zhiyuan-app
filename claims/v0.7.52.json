@@ -1,0 +1,39 @@
+{
+ "version": "0.7.52",
+ "desc": "百度新建文件夹 web 契约真身：照 v0.7.45 改名修法，能力表 baidu 新建 web→native（v3），pan_shim 加 _baidu_mkdir 并分流，出包机检加 T6/T7 契约闸防 shim 空转。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "pan_shim 新增百度新建真身并在统一入口分流",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "def _baidu_mkdir(parent_path, name, plat='baidu'):"},
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "/api/filemanager?opera=mkdir&async=0"},
+    {"type": "order", "file": "app/src/main/python/pan_shim.py", "def": "def _baidu_mkdir(parent_path, name, plat='baidu'):", "call": "def cmd_pan_mkdir(parent_fid, name, platform):"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "能力表 baidu 新建转 native 且版本升到 3 压过旧缓存",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/assets/rules/harvest/capabilities.json", "needle": "\"version\": 3"},
+    {"type": "contains", "file": "app/src/main/assets/rules/harvest/capabilities.json", "needle": "\"新建文件夹\": \"native\", \"上传\": \"web\""}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "出包机检含百度新建静态+动态契约闸",
+   "checks": [
+    {"type": "contains", "file": "verify/capability_check.py", "needle": "T6 百度新建契约"},
+    {"type": "contains", "file": "verify/capability_check.py", "needle": "T7 百度新建入口分流到真身并返回 ok"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "版本三处联动 0.7.52/code105",
+   "checks": [
+    {"type": "contains", "file": "version.properties", "needle": "versionName=0.7.52"},
+    {"type": "contains", "file": "version.properties", "needle": "versionCode=105"}
+   ]
+  }
+ ]
+}

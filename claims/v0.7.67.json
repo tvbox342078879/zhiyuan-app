@@ -1,0 +1,51 @@
+{
+ "version": "0.7.67",
+ "desc": "群聊消息根治四根因+方向盘默认折叠：①消息真源从Composable内remember提到ImHub应用级单例(切页不丢)；②历史拉取三态结果(OK/Fail带原因)不再吞成空、UI明示失败原因；③持久化Saved/Unsaved三态，失败明示不假绿；④「已连接」纳入joinGroup真实结果；⑤方向盘默认折叠DEFAULT_COLLAPSED真源。机检G23/G24+FORBID+变异27-31。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "消息应用级单例，切页重进续上（不再 Composable remember）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/im/ImHub.kt","needle":"private val messageStore = Collections.synchronizedList(mutableListOf<Msg>())"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/im/ImHub.kt","needle":"fun snapshotMessages(): List<Msg> = synchronized(messageStore) { messageStore.toList() }"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/ImLivePanel.kt","needle":"var msgs by remember { mutableStateOf(ImHub.snapshotMessages()) }"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/ImLivePanel.kt","needle":"if (ImHub.rememberMsg(m)) msgs = ImHub.snapshotMessages()"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "历史拉取三态结果，无token/失败带原因不再吞成空",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/im/ImHub.kt","needle":"sealed class HistoryResult"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/im/ImHub.kt","needle":"fun loadChatHistoryResult(limit: Int = 100): HistoryResult"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/ImLivePanel.kt","needle":"when (val hr = withContext(Dispatchers.IO) { ImHub.loadChatHistoryResult() })"},
+    {"type":"absent","file":"app/src/main/java/com/netdisk/app/im/ImHub.kt","needle":"Log.w(TAG, \"loadChatHistory fail"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "持久化三态，失败明示不假绿",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/im/ImHub.kt","needle":"sealed class PersistResult"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/ImLivePanel.kt","needle":"\"已发送·未留存：${pr.reason}\""}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "已连接状态纳入真实入群结果，不再只看登录",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/im/ImHub.kt","needle":"fun joinedGroup(): Boolean = joinOK && isLoggedIn()"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/ImLivePanel.kt","needle":"ImHub.joinedGroup() -> \"已连接广场 · 已登录\""}
+   ]
+  },
+  {
+   "id": "C5",
+   "desc": "方向盘默认折叠真源 + 版本三处联动 0.7.67/code120",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/NavPad.kt","needle":"const val DEFAULT_COLLAPSED = true"},
+    {"type":"contains","file":"version.properties","needle":"versionName=0.7.67"},
+    {"type":"contains","file":"version.properties","needle":"versionCode=120"}
+   ]
+  }
+ ]
+}

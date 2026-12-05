@@ -1,0 +1,163 @@
+{
+ "version": "0.7.63",
+ "desc": "B方案统一入口：建 RightsTable 39项权益唯一真源(按档位列独立取值，体验档按第2列不归一钻石)，RoleGate/PanelActions/展示矩阵全读它。P0越权修复(授权上架仅作者/删任意仅作者/重命名移动黄金+)；P1拿不到(取直链黄金+/链接信息全员/资源搜索全员)；P2可见性统一(中台7格恒渲染+rightKey锁定态/数据找回钻石+/工坊传role按矩阵锁/宝藏钻石+锁/云盘搜索全员文案)+给错(增量全量同步钻石+不再复用canSearch)；P3配额真源(青铜1/黄金4/体验20/钻石20/∞三处一致)。机检 G15-G18+FORBID+变异14-18。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "权益唯一真源：RightsTable 39项矩阵+按列位独立取值(体验档独立)",
+   "checks": [
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/control/RightsTable.kt",
+     "needle": "val ROWS = listOf("
+    },
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/control/RightsTable.kt",
+     "needle": "fun can(role: Role, feature: String): Boolean = cell(feature, role) != \"-\""
+    },
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/control/RightsTable.kt",
+     "needle": "Role.TRIAL -> 2"
+    },
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": "val rightsMatrix = RightsTable.ROWS"
+    }
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "门禁全读真源：RoleGate/PanelActions",
+   "checks": [
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/control/RoleGate.kt",
+     "needle": "fun canAuthorizeSite(role: Role) = RightsTable.can(role, \"授权上架资源\")"
+    },
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/control/RoleGate.kt",
+     "needle": "fun canSearch(role: Role) = RightsTable.can(role, \"资源搜索\")"
+    },
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/control/PanelActions.kt",
+     "needle": "val rightKey: String = \"\""
+    },
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/control/PanelActions.kt",
+     "needle": "return RightsTable.can(role, key)"
+    }
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "可见性统一：中台恒渲染+锁定/数据找回/工坊/宝藏",
+   "checks": [
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": "val tileLocked = t.rightKey.isNotBlank() && !RightsTable.can(role, t.rightKey)"
+    },
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": "DataRecoveryScreen(ctx, deviceId, RightsTable.can(role, \"数据找回\"))"
+    },
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": "fun PipelineScreen(deviceId: String, role: Role) {"
+    },
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/ui/TreasureScreen.kt",
+     "needle": "val treasureLocked = !RightsTable.can(role, \"宝藏页\")"
+    }
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "给错修复：增量全量同步钻石+",
+   "checks": [
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": "val canSync = RightsTable.can(role, \"增量同步\")"
+    }
+   ]
+  },
+  {
+   "id": "C5",
+   "desc": "配额真源三处一致 1/4/20/20/∞",
+   "checks": [
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/control/Tier.kt",
+     "needle": "BRONZE(\"青铜\", 1)"
+    },
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/control/Tier.kt",
+     "needle": "GOLD(\"黄金\", 4)"
+    },
+    {
+     "type": "contains",
+     "file": "verify/account_gate.py",
+     "needle": "G18b_服务端配额"
+    }
+   ]
+  },
+  {
+   "id": "C6",
+   "desc": "机检 G15-G18",
+   "checks": [
+    {
+     "type": "contains",
+     "file": "verify/account_gate.py",
+     "needle": "G15_权益真源"
+    },
+    {
+     "type": "contains",
+     "file": "verify/account_gate.py",
+     "needle": "G16_可见性统一"
+    },
+    {
+     "type": "contains",
+     "file": "verify/account_gate.py",
+     "needle": "G17_给错修复"
+    },
+    {
+     "type": "contains",
+     "file": "verify/account_gate.py",
+     "needle": "G18_配额真源"
+    },
+    {
+     "type": "contains",
+     "file": "verify/account_gate.py",
+     "needle": "变异18 应红"
+    }
+   ]
+  },
+  {
+   "id": "C7",
+   "desc": "版本三处联动 0.7.63/code116",
+   "checks": [
+    {
+     "type": "contains",
+     "file": "version.properties",
+     "needle": "versionName=0.7.63"
+    },
+    {
+     "type": "contains",
+     "file": "version.properties",
+     "needle": "versionCode=116"
+    }
+   ]
+  }
+ ]
+}

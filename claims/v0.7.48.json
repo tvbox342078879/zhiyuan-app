@@ -1,0 +1,41 @@
+{
+ "version": "0.7.48",
+ "desc": "历史三卡（浏览/下载/操作）从作者中台搬到权益页：抽独立组件 HistoryBoard 内聚状态/刷新/下载目录/打开方式/失败重登/清空；中台只留管理卡与台账；权益宫格加「历史记录」入口；独立 history 排序命名空间，不与中台图标顺序/隐藏互相污染。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "HistoryBoard 独立组件内聚全部历史逻辑",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "private fun HistoryBoard(deviceId: String, role: Role)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "ActivityLog.BUCKETS.associate { b -> b.key to ActivityLog.history(ctx, b.key).all() }"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "OrderStore.read(ctx, \"history\", tiles.map { it.key })"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "OrderStore.write(ctx, \"history\", historyOrder)"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "权益页宫格加入口并调用 HistoryBoard",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "\"历史记录\" to \"📜\""},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "if (rightsOpen == \"历史记录\") HistoryBoard(deviceId, role)"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "中台 ConsoleScreen 删除全部历史残留，只留管理卡",
+   "checks": [
+    {"type": "count", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "if (canManage) {\n                add(ConsoleTile(\"issue\"", "min": 1},
+    {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "\"browse\" to HistoryBody(\"browse\""},
+    {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "\"download\" -> {\n                            // 下载目录卡"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "版本三处联动 0.7.48/code101",
+   "checks": [
+    {"type": "contains", "file": "version.properties", "needle": "versionName=0.7.48"},
+    {"type": "contains", "file": "version.properties", "needle": "versionCode=101"}
+   ]
+  }
+ ]
+}

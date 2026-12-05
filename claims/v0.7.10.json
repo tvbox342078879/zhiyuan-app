@@ -1,0 +1,44 @@
+{
+ "version": "0.7.10",
+ "desc": "统一测活入口 + 可视化 + 人工复核闭环。治根：判活从端侧 probe_alive.py 单一 HEAD 挪到云函数 action=probe，判据做成 probe_engine.py provider 注册表——新增网盘只加 PAN_DOMAINS 一行、新增判据只注册 JUDGE 函数、新增分类只改 _route，端侧零发版；三路判据（9家网盘保守码表/网站通用HEAD→GET+跟随3xx+浏览器UA+超时重测+空内容哨兵/尾巴一律UNKNOWN），三态铁律看不懂归unknown永不误判死。可视化：probeAll 逐条结果写旁路 SP probe_results（不动云端8字段schema），卡片三态角标+中文死因、统计行可点筛选、异常置顶分组、已归档案独立展示。闭环：卡片打开链接复用 ACTION_VIEW 正门+resolveActivity 回退，真失效走现成 report_invalid 归档，假失效新增 board op=restore（owner/作者校验+归档移回+清缓存），全程 AuditLog 留痕。云函数失败 fail-closed 全判 unknown 不改任何资源。sandbox 无真机，真机确认前不写 SOP。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "服务端统一判活入口：probe_engine 注册表 + action=probe（码表热更新，端侧零发版）",
+   "checks": [
+    {"type": "exists", "file": "../交付/signer_fn/probe_engine.py"},
+    {"type": "contains", "file": "../交付/signer_fn/probe_engine.py", "needle": "PAN_DOMAINS = ("},
+    {"type": "contains", "file": "../交付/signer_fn/probe_engine.py", "needle": "JUDGES = {\"pan\": _judge_pan, \"web\": _judge_web, \"tail\": _judge_tail}"},
+    {"type": "contains", "file": "../交付/signer_fn/probe_engine.py", "needle": "def _route(url):"},
+    {"type": "contains", "file": "../交付/signer_fn/index.py", "needle": "if action == \"probe\":"},
+    {"type": "contains", "file": "../交付/signer_fn/index.py", "needle": "out = probe_engine.judge_batch(items)"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "人工复核闭环：board op=restore + archived 入口 + 客户端 probe/restore/archived",
+   "checks": [
+    {"type": "contains", "file": "../交付/signer_fn/board_store.py", "needle": "def restore(self, account, hash_hex, id):"},
+    {"type": "contains", "file": "../交付/signer_fn/board_store.py", "needle": "def archived(self):"},
+    {"type": "contains", "file": "../交付/signer_fn/index.py", "needle": "if op == \"restore\":"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/BoardClient.kt", "needle": "fun probe(ctx: android.content.Context, items: List<Pair<String, String>>): List<ProbeResult>"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/BoardClient.kt", "needle": "fun archived(): List<LedgerStore.Post>"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/LedgerStore.kt", "needle": "fun restore(id: String): Boolean"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "逐条留痕 + 卡片三态角标 + 统计筛选 + 异常置顶 + 打开链接 + AuditLog，云函数失败 fail-closed",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/LedgerStore.kt", "needle": "private const val K_PROBE_RESULTS = \"probe_results\""},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/LedgerStore.kt", "needle": "fun loadProbeRecords(): Map<String, ProbeRecord>"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/LedgerStore.kt", "needle": "st = \"unknown\"; detail = \"判活服务不可用\""},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "val badge = when (rec?.state?.lowercase())"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "val abnormal = merged.filter"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "intent.resolveActivity(ctx.packageManager) != null"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "PostCard(it, showAudit = false, showKind = true, archived = true)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/LedgerStore.kt", "needle": "event = \"统一测活\", device = deviceId"}
+   ]
+  }
+ ]
+}

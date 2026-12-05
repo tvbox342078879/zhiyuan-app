@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- 第三方 LX 音源插件返回的直链常为 http://（酷我/QQ流等），
+         播放器直接加载，需允许明文流量；API 请求自身不受影响 -->
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

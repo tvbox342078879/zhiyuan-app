@@ -1,0 +1,32 @@
+{
+ "version": "0.7.97",
+ "desc": "工坊处理流程去重：删除横排执行步骤，解析/测活/净化/登录/清单/转存六步改为竖排卡片且每步仅一个开关；清单独立展示并可勾选，转存可选目录、只提交勾选项；夸克/UC在目标目录下新建独立批次并保留撤销能力。",
+ "claims": [
+  {"id":"C1","desc":"六步竖排标签与说明（contains）","checks":[
+   {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"val labels = listOf(\"解析\", \"测活\", \"净化\", \"登录\", \"清单\", \"转存\")"},
+   {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"val stepDescs = listOf("},
+   {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"private fun PurifyStepCard("}
+  ]},
+  {"id":"C2","desc":"不再渲染横排执行步骤（absent）","checks":[
+   {"type":"absent","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"Text(\"执行步骤\""},
+   {"type":"absent","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"PurifyResultBoard(results = results)"}
+  ]},
+  {"id":"C3","desc":"独立清单勾选与只提交勾选项（contains）","checks":[
+   {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"cleanItems.count { it.checked }"},
+   {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"val picked = cleanItems.filter { it.checked && it.fid.isNotBlank() }.map { it.fid }"},
+   {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"val readOnlyOn = on.toMutableList().also { if (it.size > 5) it[5] = false }"}
+  ]},
+  {"id":"C4","desc":"转存目录读取并传入两条转存通道（contains）","checks":[
+   {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"fun loadDirs()"},
+   {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"fids.joinToString(\",\"), saveDir)"},
+   {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"cmd_pan_save_sel\", url, code, saveDir"},
+   {"type":"contains","file":"app/src/main/python/transfer_clean.py","needle":"def transfer_clean(url, code='', platform='', fids_csv='', parent_fid='0', sleep_fn=time.sleep):"},
+   {"type":"contains","file":"app/src/main/python/transfer_clean.py","needle":"root_fid = _mkdir(pan, plat, str(parent_fid or '0'), name, ck)"}
+  ]},
+  {"id":"C5","desc":"版本三处联动（contains）","checks":[
+   {"type":"contains","file":"version.properties","needle":"versionName=0.7.97"},
+   {"type":"contains","file":"version.properties","needle":"versionCode=149"},
+   {"type":"contains","file":"RELEASES.md","needle":"知源-v0.7.97-竖排六步与勾选转存版-debug.apk"}
+  ]}
+ ]
+}

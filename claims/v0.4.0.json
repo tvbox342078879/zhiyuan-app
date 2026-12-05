@@ -1,0 +1,96 @@
+{
+  "version": "v0.4.0",
+  "desc": "水晶面板统一 + 承诺闸根治。十项承诺，每项写死可机检落点，缺一即 rc=1 拦截出包。",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "锚点落盘：PROGRESS.md 顶部 v0.4.0 在途",
+      "checks": [
+        {"type": "contains", "file": "PROGRESS.md", "needle": "v0.4.0 水晶面板统一"},
+        {"type": "contains", "file": "PROGRESS.md", "needle": "claim_gate"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "承诺闸自身存在且带正反变异自检",
+      "checks": [
+        {"type": "exists", "file": "verify/claim_gate.py"},
+        {"type": "contains", "file": "verify/claim_gate.py", "needle": "def selftest"},
+        {"type": "contains", "file": "verify/claim_gate.py", "needle": "uuid.uuid4"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "能力表 capabilities.json 落盘且三态齐全",
+      "checks": [
+        {"type": "exists", "file": "app/src/main/assets/rules/harvest/capabilities.json"},
+        {"type": "contains", "file": "app/src/main/assets/rules/harvest/capabilities.json", "needle": "\"native\""},
+        {"type": "contains", "file": "app/src/main/assets/rules/harvest/capabilities.json", "needle": "\"web\""},
+        {"type": "contains", "file": "app/src/main/assets/rules/harvest/capabilities.json", "needle": "\"guide\""}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "能力表走公开仓热更新：客户端 FILES 加项",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/SourceHarvestClient.kt", "needle": "\"capabilities.json\""}
+      ]
+    },
+    {
+      "id": "C5",
+      "desc": "动作注册表 PanelActions.kt：十项动作一次注册",
+      "checks": [
+        {"type": "exists", "file": "app/src/main/java/com/netdisk/app/control/PanelActions.kt"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/PanelActions.kt", "needle": "取直链"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/PanelActions.kt", "needle": "链接信息"},
+        {"type": "count", "file": "app/src/main/java/com/netdisk/app/control/PanelActions.kt", "needle": "PanelAction(", "min": 10}
+      ]
+    },
+    {
+      "id": "C6",
+      "desc": "Kotlin 能力门禁 CapabilityGate：mode + pushToShim",
+      "checks": [
+        {"type": "exists", "file": "app/src/main/java/com/netdisk/app/control/CapabilityGate.kt"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/CapabilityGate.kt", "needle": "fun mode"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/CapabilityGate.kt", "needle": "pushToShim"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/CapabilityGate.kt", "needle": "set_capabilities"}
+      ]
+    },
+    {
+      "id": "C7",
+      "desc": "shim 门禁查表：_write_guard 用 _CAPS，删硬编码白名单",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "def set_capabilities"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "_cap_mode"},
+        {"type": "absent", "file": "app/src/main/python/pan_shim.py", "needle": "if plat in ('baidu', 'xunlei'):"}
+      ]
+    },
+    {
+      "id": "C8",
+      "desc": "UI 统一网格：面板按注册表循环渲染，顶部删写入口",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "PanelActions.visible"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "PanelActionCell"},
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "Text(\"＋新建文件夹\""}
+      ]
+    },
+    {
+      "id": "C9",
+      "desc": "补两真缺口入口：取直链 cmd_pan_dl + 链接信息 cmd_pan_info",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "cmd_pan_dl"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "cmd_pan_info"}
+      ]
+    },
+    {
+      "id": "C10",
+      "desc": "修注释幻影 + 三端联动版本 v0.4.0/code23",
+      "checks": [
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "在线播放(仅作者)"},
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.4.0"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=23"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.4.0 | 23 |"}
+      ]
+    }
+  ]
+}

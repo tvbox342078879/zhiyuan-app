@@ -1,0 +1,7 @@
+{
+  "env_id": "netdisk-app-dev",
+  "role": "知源·Android网盘助手",
+  "version": "P0.39",
+  "repo": "local",
+  "note": "非 git 仓；进度真源见 PROGRESS.md；交付 APK 在 /workspace/交付"
+}

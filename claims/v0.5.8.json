@@ -1,0 +1,35 @@
+{
+  "version": "v0.5.8",
+  "desc": "probe探测层对齐云取+观测版。真机v0.5.7：取链已通(play_info.size=465.5MB)但probe读到0.0MB——range首探bytes=0-0拿到极小total疑似错误页，且probe不记录HTTP状态/响应体，无从判定。照云取 engine_fallback.go:81/115：probe对极小total(<1MB)自动重试无Range GET读真实Content-Length；并把HTTP码/Content-Range/响应体前80字节写入obs字典，size不符时透出错误文案供真机一次定位。只改探测层，取链/头/普通下载路径零改动。",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "probe新增可选参数expected_size/obs，极小total触发无Range复探(照云取engine_fallback.go)，老调用零破坏",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/dl_engine.py", "needle": "def probe(url, headers, timeout=DEF_TIMEOUT, expected_size=0, obs=None):"},
+        {"type": "contains", "file": "app/src/main/python/dl_engine.py", "needle": "def _small_suspicious(t):"},
+        {"type": "contains", "file": "app/src/main/python/dl_engine.py", "needle": "r2 = _open(url, headers, None, timeout)"},
+        {"type": "contains", "file": "app/src/main/python/dl_engine.py", "needle": "采用无Range大小"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "size不符文案透出probe观测(HTTP/Content-Range/响应体片段)，供真机一次定位；无obs时兼容",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/dl_engine.py", "needle": "def size_mismatch_err(total, expected_size, obs=None):"},
+        {"type": "contains", "file": "app/src/main/python/dl_engine.py", "needle": "探测诊断["},
+        {"type": "contains", "file": "app/src/main/python/dl_engine.py", "needle": "probe_obs = {}"},
+        {"type": "contains", "file": "app/src/main/python/dl_engine.py", "needle": "expected_size=int(expected_size or 0), obs=probe_obs"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "版本联动：version.properties v0.5.8/code41 + RELEASES 首行登记",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.5.8"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=41"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "知源-v0.5.8-探测观测版-debug.apk"}
+      ]
+    }
+  ]
+}

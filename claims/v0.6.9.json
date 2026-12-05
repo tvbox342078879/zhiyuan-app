@@ -1,0 +1,51 @@
+{
+ "version": "0.6.9",
+ "desc": "登录注册三项根治 + 账号大小写登录失败根治。用户：1.昨天注册的账号今天登录进不去；2.ABC三块同意施工。诊断坐实：账号 Lwd203318 真实存在于账本(created 2026-11-29)，服务端 login/me/register 均有 lower 归一化，唯独 salt() 漏 lower——用户输入含大写时拼出 accounts/Lwd203318.json 而实际存 lwd203318.json → 404「账号不存在」，登录卡在取盐第一步根本没走到 login。三态诚实：沙箱无真机，真机登录验证待用户确认、确认前不写 SOP。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "根治：账号输入小写归一化（客户端）+ 服务端 salt() 加 strip+lower（双保险）。用户输 Lwd203318 自动变 lwd203318，salt/login 均命中",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "account = it.trim().lowercase()"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "账号不存在，请确认账号名"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "A块：注册邀请码本地拦截 + 一键填入公开种子码(published) + 账号不存在准确引导",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "if (tab == 1 && invite.isBlank())"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "val r = AccountClient.published()"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "账号不存在，请确认账号名；没注册过请切到「注册」并填邀请码"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "B块：分步进度文案+转圈 + 超时 8s/12s",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/AccountClient.kt", "needle": "conn.connectTimeout = 8000"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/AccountClient.kt", "needle": "conn.readTimeout = 12000"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "var step by remember"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "CircularProgressIndicator(modifier = Modifier.size(14.dp)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "ui(s = \"① 正在核对账号…\")"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "C块：登录/注册 FilterChip 自定义 colors/icons/加粗 + 默认落登录",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "selectedContainerColor = CRYSTAL_PRIMARY"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "leadingIcon = { Text(\"🔑\", fontSize = 13.sp) }"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "var tab by remember { mutableIntStateOf(0) }"}
+   ]
+  },
+  {
+   "id": "C5",
+   "desc": "版本三处联动 + 台账登记",
+   "checks": [
+    {"type": "contains", "file": "version.properties", "needle": "versionName=0.6.9"},
+    {"type": "contains", "file": "version.properties", "needle": "versionCode=52"}
+   ]
+  }
+ ]
+}

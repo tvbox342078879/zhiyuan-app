@@ -1,0 +1,107 @@
+{
+  "version": "v0.5.3",
+  "desc": "真机确认即收尾机制版 + UC-03 下载态 SOP。用户质问『不是说机制化为何还要提醒』——根因：真机确认无单一原子入口，收尾分散在账本/RELEASES/PROGRESS 三处靠人记，v0.4.5~v0.5.1 一路 ⏳ 未回真。根修：新增 scripts/confirm_delivery.py 原子收尾命令（一个入口完成三处+一致性自检，幂等可重跑），verify/confirmation_gate.py 纯函数闸（E1 标✅无账本/E2 进度未收尾/E3 账本确认却⏳ 三态），两脚本 selftest 4/4 正反变异通过。用该命令把 v0.5.2 真机确认（35.3MB apk 下载 100%、206 分片）原子收尾：账本 WS-024 verify=yes + RELEASES ⏳→✅ + PROGRESS owner 行收尾。按 SOP 规范 6 步写 UC-03 下载态 SOP（十字段 SopEntry + CLOUD_STATE_OF 登记 + apply_sop.py verify 型 patch），apply_sop verify UC-03 4/4、gate UC-03 PASS（有 verified=yes 工单）。",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "原子收尾命令存在且幂等：一个入口完成账本+RELEASES+PROGRESS 三处 + 自检",
+      "checks": [
+        {
+          "type": "contains",
+          "file": "scripts/confirm_delivery.py",
+          "needle": "def confirm(version, work_id, note, by=\"用户真机\", dry=False):"
+        },
+        {
+          "type": "contains",
+          "file": "scripts/confirm_delivery.py",
+          "needle": "账本 verify 已存在（跳过）"
+        }
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "一致性闸纯函数 + 三态判据（E1/E2/E3）",
+      "checks": [
+        {
+          "type": "contains",
+          "file": "verify/confirmation_gate.py",
+          "needle": "def check(version, releases_text, progress_text, ledger_records):"
+        },
+        {
+          "type": "contains",
+          "file": "verify/confirmation_gate.py",
+          "needle": "E1 RELEASES %s 已标 ✅ 但账本无 verify=yes"
+        }
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "UC-03 下载态 SOP 三处落地：TreasureScreen.kt 条目 + CLOUD_STATE_OF 映射 + apply_sop patch",
+      "checks": [
+        {
+          "type": "contains",
+          "file": "app/src/main/java/com/netdisk/app/ui/TreasureScreen.kt",
+          "needle": "\"UC-03\", \"UC\", \"下载 403\""
+        },
+        {
+          "type": "contains",
+          "file": "app/src/main/java/com/netdisk/app/ui/TreasureScreen.kt",
+          "needle": "\"UC-03\" to \"下载态\""
+        },
+        {
+          "type": "contains",
+          "file": "scripts/apply_sop.py",
+          "needle": "'UC-03': {"
+        }
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "v0.5.2 真机确认已原子收尾：账本 WS-024 + RELEASES ✅",
+      "checks": [
+        {
+          "type": "contains",
+          "file": "LEDGER.jsonl",
+          "needle": "\"id\": \"WS-024\", \"type\": \"verify\", \"verified\": \"yes\""
+        },
+        {
+          "type": "contains",
+          "file": "RELEASES.md",
+          "needle": "知源-v0.5.2-照云取参数对齐版-debug.apk | 29e3b5cf664a9073c89050fd44481300 | ✅ |"
+        }
+      ]
+    },
+    {
+      "id": "C5",
+      "desc": "测试：96 项自检 + 承诺闸/对齐/能力/ui_token 全绿 + 两机制 selftest 4/4",
+      "checks": [
+        {
+          "type": "contains",
+          "file": "app/src/main/python/test_dl_engine.py",
+          "needle": "v0.5.2② 取链query对齐标准(sys=win32&ve=3.23.2、去空uc_param_str)"
+        },
+        {
+          "type": "contains",
+          "file": "verify/confirmation_gate.py",
+          "needle": "真机确认闸自检：%d/%d 通过"
+        }
+      ]
+    },
+    {
+      "id": "C6",
+      "desc": "版本联动：version.properties v0.5.3/code36",
+      "checks": [
+        {
+          "type": "contains",
+          "file": "version.properties",
+          "needle": "versionName=0.5.3"
+        },
+        {
+          "type": "contains",
+          "file": "version.properties",
+          "needle": "versionCode=36"
+        }
+      ]
+    }
+  ]
+}

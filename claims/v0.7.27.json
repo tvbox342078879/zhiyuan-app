@@ -1,0 +1,35 @@
+{
+ "version": "0.7.27",
+ "desc": "E4 dex 加载 SecurityException 根治（v0.7.26 真机图 E4 FAIL：Writable dex file '/data/user/0/com.netdisk.app/files/turbodl/yunget.dex' is not allowed）。根因：TurboDlNative.releaseDex 把 dex 复制到 filesDir（可写目录）再用 DexClassLoader 加载，Android 安全策略禁止。改：API>=26 用 InMemoryDexClassLoader 从 assets 读字节到 DirectByteBuffer 内存加载（不落地），API<26 兜底落私有目录+DexClassLoader。loader 字段类型 DexClassLoader→ClassLoader。三态诚实不变，下载仍 Python 兜底。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "API>=26 改用 InMemoryDexClassLoader 内存加载 dex，不再落地可写目录",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/TurboDlNative.kt", "needle": "import dalvik.system.InMemoryDexClassLoader"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/TurboDlNative.kt", "needle": "InMemoryDexClassLoader(arrayOf(buf), parent)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/TurboDlNative.kt", "needle": "ByteBuffer.allocateDirect(bytes.size)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/TurboDlNative.kt", "needle": "Build.VERSION.SDK_INT >= Build.VERSION_CODES.O"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "loader 字段类型放宽为 ClassLoader，保留 API<26 DexClassLoader 兜底",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/TurboDlNative.kt", "needle": "private var loader: ClassLoader? = null"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/TurboDlNative.kt", "needle": "DexClassLoader(out.absolutePath, optDir.absolutePath, null, parent)"},
+    {"type": "absent", "file": "app/src/main/java/com/netdisk/app/control/TurboDlNative.kt", "needle": "private fun releaseDex"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "云取 so+dex 仍原样入位、E4 仍走 TurboDlNative.init 真实三态、下载仍 Python 兜底（未走偏）",
+   "checks": [
+    {"type": "exists", "file": "app/src/main/jniLibs/arm64-v8a/libturbodl_engine.so"},
+    {"type": "exists", "file": "app/src/main/assets/turbodl/yunget.dex"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "val nativeState = withContext(Dispatchers.IO) { TurboDlNative.init(ctx) }"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "下载仍走 Python 引擎兜底"}
+   ]
+  }
+ ]
+}

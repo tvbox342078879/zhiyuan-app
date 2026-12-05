@@ -1,0 +1,44 @@
+{
+ "version": "0.7.76",
+ "desc": "云盘监测看板人话化：数据层 CloudMonitor.kt 零改，只重写 MainActivity.CloudMonitorBoard——结论置顶、每盘状态人话、技术码折叠、异常给建议。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "结论置顶替代四数字：不显示的旧特征数字已删，新增人话结论三态",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"Text(\"🟢 都正常，不用管\""},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"Text(\"🟡 $bad 个要留意\""},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"Text(\"○ 还没测过\""},
+    {"type":"absent","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"StatChip(\"特征\", \"7\")"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "每盘状态人话 + 三态（正常/异常/没测过），替代技术串平铺",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"Text(\"跟上次一样，能正常访问\""},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"Text(\"🟡 ${t.name} · 连续 2 次访问异常\""},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"Text(\"⚪ ${t.name} · 还没测过\""}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "技术码折叠 + 异常怎么办：点卡片展开才显示 human/基准链接",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"var expandedId by remember { mutableStateOf<String?>(null) }"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"Text(\"技术细节：${r.human}\""},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"Text(\"怎么办：先点链接看是否要登录或验证"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "数据层零改 + 版本三处联动 0.7.76/code128",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/control/CloudMonitor.kt","needle":"if (streak >= 2) alerts[t.id]"},
+    {"type":"contains","file":"version.properties","needle":"versionName=0.7.76"},
+    {"type":"contains","file":"version.properties","needle":"versionCode=128"},
+    {"type":"contains","file":"RELEASES.md","needle":"知源-v0.7.76-云盘监测看板人话版-debug.apk"}
+   ]
+  }
+ ]
+}

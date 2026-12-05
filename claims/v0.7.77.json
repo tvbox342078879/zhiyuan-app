@@ -1,0 +1,57 @@
+{
+ "version": "0.7.77",
+ "desc": "云盘净化判据全量升级（端侧本地，不调云端）：移植探源司/云端 probe_engine 判据思想进 judge_full——真出流+死因分型+provider+置信度+三态不折叠；judge 复用同一内核消除两套判据；引流词表统一真源+弱词阈值降误报；结果区人话化+异常处置。D-08：docx/图片恒无法判定不伪造。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "判活内核全量：judge_full 出全判据字段，judge 复用它返回三态（消除两套判据）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"def judge_full(url, with_range=True):"},
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"return json.loads(judge_full(url, with_range=True))[\"state\"]"},
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"\"deathCause\": cause, \"confidence\": conf"},
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"\"provider\": provider,"},
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"DEAD_CODES = (404, 410)"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "假活不报活 + 死因分型 + 置信度；三态不折叠（unknown 不判死）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"if state == \"alive\" and feat[\"isHtml\"] and (\"登录\" in kw"},
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"return \"需登录（可能未失效）\""},
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"if feat[\"range206\"] and feat[\"bytes\"] > 0 and not feat[\"isHtml\"]:"},
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"return 0.3                    # unknown 一律低置信"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "引流词表统一真源 + 弱词阈值降误报；D-08 不伪造",
+   "checks": [
+    {"type":"contains","file":"app/src/main/python/ad_scanner.py","needle":"KEYWORDS = [\"微信\", \"vx\", \"加我\", \"扫码\", \"二维码\", \"公众号\", \"xmly\", \"私聊\"]"},
+    {"type":"contains","file":"app/src/main/python/ad_scanner.py","needle":"_WEAK = {\"vx\", \"xmly\"}"},
+    {"type":"contains","file":"app/src/main/python/ad_scanner.py","needle":"return \"无法判定|docx 扫描器待接 ad-audit 内核\""},
+    {"type":"absent","file":"app/src/main/python/ad_scanner.py","needle":"return \"hit|\" + kw"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "结果区人话化：结论置顶按判据态统计 + 每步人话 + 技术码折叠 + 异常处置",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"private fun PurifyResultBoard(results: List<StepResult>)"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"PythonBridge.call(\"probe_alive\", \"judge_full\", link.trim())"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"val detail = if (isJudge) judge.optString(\"detail\") else r.detail"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"怎么办：链接确实失效了，换个新分享链接重试"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"技术明细：$tech"}
+   ]
+  },
+  {
+   "id": "C5",
+   "desc": "版本三处联动 0.7.77/code129",
+   "checks": [
+    {"type":"contains","file":"version.properties","needle":"versionName=0.7.77"},
+    {"type":"contains","file":"version.properties","needle":"versionCode=129"},
+    {"type":"contains","file":"RELEASES.md","needle":"知源-v0.7.77-云盘净化判据全量升级版-debug.apk"}
+   ]
+  }
+ ]
+}

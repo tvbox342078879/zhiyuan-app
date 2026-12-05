@@ -1,0 +1,36 @@
+{
+ "version": "0.7.98",
+ "desc": "百度测活接入免登录 shorturlinfo 快检：游客态 -9=分享存在(alive 0.75)、-21=已取消(dead 0.9)、140=链接无效(dead 0.9)，接口异常回落原验码路径；贴百度 cookie 时快检后升级验码(0.85)；批量百度走独立 10 线程快检池；百度转存前先快检死链拦截；快检顺带透传分享者（仅死链响应携带）。",
+ "claims": [
+  {"id":"C1","desc":"免登录快检函数与 errno 校准（contains）","checks":[
+   {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"def _baidu_fast(sid):"},
+   {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"return \"alive\", \"分享存在（免登录确认，未验提取码）\", owner"},
+   {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"return \"dead\", \"分享已被取消（来晚啦）\", owner"},
+   {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"return \"dead\", \"链接无效/不存在\", owner"}
+  ]},
+  {"id":"C2","desc":"双轨判据：游客快检 + cookie 验码升档（contains）","checks":[
+   {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"if st == \"alive\" and not ck:"},
+   {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"return True, \"分享有效、提取码正确（已登录验证）\", owner"},
+   {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"base[\"confidence\"] = 0.75 if \"未验提取码\" in detail else 0.85"}
+  ]},
+  {"id":"C3","desc":"批量百度独立快检池与回落（contains）","checks":[
+   {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"def _baidu_fast_row(u):"},
+   {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"with _cf.ThreadPoolExecutor(max_workers=10) as ex:"}
+  ]},
+  {"id":"C4","desc":"百度转存前死链预检（contains）","checks":[
+   {"type":"contains","file":"app/src/main/python/pan_shim.py","needle":"from probe_alive import _baidu_fast"},
+   {"type":"contains","file":"app/src/main/python/pan_shim.py","needle":"return 'ERR|分享已失效（%s），取消转存' % _detail"}
+  ]},
+  {"id":"C5","desc":"自测覆盖快检三态与批量行（contains）","checks":[
+   {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"run_bd_fast(\"bd_fast_alive\", -9, \"alive\", \"分享存在\")"},
+   {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"run_bd_fast(\"bd_fast_cancel\", -21, \"dead\", \"已被取消\")"},
+   {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"run_bd_fast(\"bd_fast_invalid\", 140, \"dead\", \"链接无效\")"},
+   {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"results.append((\"batch_baidu_fast_row\""}
+  ]},
+  {"id":"C6","desc":"版本三处联动（contains）","checks":[
+   {"type":"contains","file":"version.properties","needle":"versionName=0.7.98"},
+   {"type":"contains","file":"version.properties","needle":"versionCode=150"},
+   {"type":"contains","file":"RELEASES.md","needle":"知源-v0.7.98-百度快检与转存预检版-debug.apk"}
+  ]}
+ ]
+}

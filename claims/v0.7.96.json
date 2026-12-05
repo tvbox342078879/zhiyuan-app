@@ -1,0 +1,38 @@
+{
+ "version": "0.7.96",
+ "desc": "净化转存暂存/改名/撤销闭环：夸克与UC每次转存到新建独立批次目录，回读校验文件数与总大小后才标完成；按share_clean.clean_name清洗目录与文件名并保存原名映射，重名加序号；失败保留批次fid，撤销只删除该批次目录，不按名字或时间猜删。批量卡单条转存、单条流程与勾选转存统一接入。其它平台明确不支持本闭环并走原通道，不伪造暂存能力。",
+ "claims": [
+  {"id":"C1","desc":"独立执行器与三档判据同源（contains）","checks":[
+   {"type":"contains","file":"app/src/main/python/transfer_clean.py","needle":"def transfer_clean(url, code='', platform='', fids_csv='', sleep_fn=time.sleep):"},
+   {"type":"contains","file":"app/src/main/python/transfer_clean.py","needle":"import share_clean"},
+   {"type":"contains","file":"app/src/main/python/transfer_clean.py","needle":"if plat not in ('quark', 'uc'):"}
+  ]},
+  {"id":"C2","desc":"暂存锚点、回读校验与原名映射（contains）","checks":[
+   {"type":"contains","file":"app/src/main/python/transfer_clean.py","needle":"root_fid = _mkdir(pan, plat, '0', name, ck)"},
+   {"type":"contains","file":"app/src/main/python/transfer_clean.py","needle":"actual = _list_tree(pan, plat, root_fid, ck)"},
+   {"type":"contains","file":"app/src/main/python/transfer_clean.py","needle":"暂存校验不符"},
+   {"type":"contains","file":"app/src/main/python/transfer_clean.py","needle":"batch['renames'] = list(renamed.values())"}
+  ]},
+  {"id":"C3","desc":"撤销只删快照批次fid且幂等（contains）","checks":[
+   {"type":"contains","file":"app/src/main/python/transfer_clean.py","needle":"def undo_batch(batch_id, platform=''):"},
+   {"type":"contains","file":"app/src/main/python/transfer_clean.py","needle":"'filelist': [fid]"},
+   {"type":"contains","file":"app/src/main/python/transfer_clean.py","needle":"alreadyUndone"},
+   {"type":"contains","file":"app/src/main/python/transfer_clean.py","needle":"os.chmod(tmp, 0o600)"}
+  ]},
+  {"id":"C4","desc":"单条主流程接入暂存执行器（contains）","checks":[
+   {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"PythonBridge.call(\"transfer_clean\", \"transfer_clean\""},
+   {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"private fun CleanTransferCard("},
+   {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"lastTransfer = out.transfer"}
+  ]},
+  {"id":"C5","desc":"批量单条与勾选转存也接入，并有撤销确认（contains）","checks":[
+   {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"if (transfer != null) lastTransfer = transfer"},
+   {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"撤销本批（只删此暂存目录）"},
+   {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"PythonBridge.call(\"transfer_clean\", \"undo_batch\""}
+  ]},
+  {"id":"C6","desc":"版本三处联动（contains）","checks":[
+   {"type":"contains","file":"version.properties","needle":"versionName=0.7.96"},
+   {"type":"contains","file":"version.properties","needle":"versionCode=148"},
+   {"type":"contains","file":"RELEASES.md","needle":"知源-v0.7.96-暂存改名撤销版-debug.apk"}
+  ]}
+ ]
+}

@@ -1,0 +1,41 @@
+{
+ "version": "0.7.86",
+ "desc": "作者切档面板消失源头根治：whoami 单次失败吞异常导致 authorBaseline 永久假、切档卡隐藏。改三态可见+可重试：失败记原因、AppNav.retryIdentity 全局回调、账号卡对作者号显示重新识别入口。沙箱编译 rc=0、机检全绿；未真机确认。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "whoami 可重试且失败原因可见（contains）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"LaunchedEffect(whoamiRetry)"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"whoamiErr = res.exceptionOrNull()?.message"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"作者身份未识别"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"重新识别作者身份"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "AppNav 全局重试回调（contains）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/NavPad.kt","needle":"var retryIdentity: (() -> Unit)? = null"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"AppNav.retryIdentity = { whoamiRetry++ }"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "机检锚点行原样保留（contains，回归防误改签名）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"var authorBaseline by remember { mutableStateOf(baseRole == Role.AUTHOR) }"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"if (authorBaseline) AuthorTierSwitchCard(ctx, onTierChanged, onRestoreAuthor)"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "版本三处联动 0.7.86/code138（contains）",
+   "checks": [
+    {"type":"contains","file":"version.properties","needle":"versionName=0.7.86"},
+    {"type":"contains","file":"version.properties","needle":"versionCode=138"},
+    {"type":"contains","file":"RELEASES.md","needle":"知源-v0.7.86-作者身份重识别版-debug.apk"}
+   ]
+  }
+ ]
+}

@@ -1,0 +1,33 @@
+{
+ "version": "0.7.13",
+ "desc": "首页资源板块重设计落地（第十一版效果稿，纯 UI 重排，数据结构/服务端零改动）。①去健康度面板：原方案的一环存活率+四宫格仪表盘不落地（代码本来也无独立面板，统计本就内联），改为数据融进现成组件；②资源 tab 角标：二级 tab「资源」带资源总数角标（口径=非需求资源），一眼见规模；③状态 chips 胶囊化：原「测活 全部N 存活🟢N 无法判定🟡N 失效🔴N」改为带色点+计数的胶囊 chips（全部/存活/待复核/失效），去「测活」字样，点击下钻筛选逻辑不变；④资源卡片视觉：按网盘 host 取彩色渐变图标块+资源名做标题，状态胶囊由 emoji 改色点，『无法判定』中文死因保留到独立小字行（三态诚实不丢），分享者 by 账号/删除/打开/恢复/标失效等全部操作保持。风险：纯 Compose 布局重排，无网络/schema/权限改动；sandbox 无真机，真机确认前不写 SOP。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "资源 tab 数字角标：二级 tab「资源」带资源总数",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "数据融进入口：资源 tab 带资源总数角标"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "val resCount = posts.count { it.kind != LedgerStore.Kind.DEMAND }"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "状态 chips 胶囊化：带色点+计数、去测活字样与独立面板",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "数据融入：状态筛选 chips 带色点+计数，去「测活」字样与独立面板"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "\"unknown\" -> Triple(\"待复核\", nUnknown, WARN)"},
+    {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "Text(\"测活\", style = MaterialTheme.typography.labelLarge"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "资源卡片视觉：彩色图标块+资源名标题+状态色点胶囊+死因保留",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "卡片视觉：按网盘 host 取彩色图标块 + 资源名标题；状态胶囊带色点"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "Brush.linearGradient(listOf(kindIco.second, kindIco.third))"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "死因保留到独立小字行（三态诚实：unknown 的中文死因不丢）"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "if (o.isBlank()) \"\" else if (accountAuthor) \"by $o\" else \"by ${o.take(2)}***\""}
+   ]
+  }
+ ]
+}

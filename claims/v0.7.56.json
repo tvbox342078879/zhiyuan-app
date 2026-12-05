@@ -1,0 +1,56 @@
+{
+ "version": "0.7.56",
+ "desc": "账号系统 UI 按效果图落地：账号卡一张卡铺开三区——①身份验签 baseline（只读）②功能等级当前生效（徽章+配额+权限清单，读 activeRole）③作者切档区五档+恢复作者后门（仅作者可见）。切档从「我的等级」二级页上移到账号卡首屏，普通用户永不显示切档区。机检闸新增 G7 账号卡三区 UI 锚点，堵住「逻辑绿但界面没变」漏洞。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "账号卡三区 UI 铺开（效果图一致）",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "fun AccountCard(deviceId: String, onRefresh: () -> Unit = {}, accountRole: String = \"\","},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "Text(\"① 身份 · 验签 baseline（本机独立 · 只读）\""},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "Text(\"② 功能等级 · 当前生效\""},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "Text(\"③ 作者切档区（五档 · 仅作者可见）\""}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "功能等级区读 activeRole 的徽章/配额/权限清单",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "val curTier = Tier.baseOf(displayRole)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "RoleGate.canMove(displayRole)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "RoleGate.canSign(displayRole)"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "ProfileScreen 首屏传 displayRole/authorBaseline 给账号卡",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "AccountCard(deviceId, accountRole = accountRole, displayRole = displayRole,"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "切档区从二级页移除，不再重复",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "切档区已上移到账号卡三区（见 AccountCard ③），此处不再重复"}
+   ]
+  },
+  {
+   "id": "C5",
+   "desc": "机检闸 G7 锁 UI 锚点 + 正反变异自检",
+   "checks": [
+    {"type": "contains", "file": "verify/account_gate.py", "needle": "G7_账号卡三区UI"},
+    {"type": "contains", "file": "verify/account_gate.py", "needle": "变异4 应 G7 红"},
+    {"type": "contains", "file": "ship.sh", "needle": "python3 verify/account_gate.py"}
+   ]
+  },
+  {
+   "id": "C6",
+   "desc": "版本三处联动 0.7.56/code109",
+   "checks": [
+    {"type": "contains", "file": "version.properties", "needle": "versionName=0.7.56"},
+    {"type": "contains", "file": "version.properties", "needle": "versionCode=109"}
+   ]
+  }
+ ]
+}

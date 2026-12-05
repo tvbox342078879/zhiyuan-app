@@ -1,0 +1,61 @@
+{
+ "version": "0.7.81",
+ "desc": "选类目照教材站重做 + 教材站源内置（用户「选类目做的不好，按照我给的做」「把这个链接也做进去源数据里面」）：选类目从频次取前8挤一行改成教材站三步式（第①步年级/第②步科目/第③步版本）+FlowRow全量选项流式换行+「全部」默认高亮+搜索框按钮+结果卡片标签；选项按本地快照真实值教学顺序排（GRADE_ORDER/SUBJECT_ORDER/VERSION_ORDER，保证每项可筛出结果）；教材站 resources.json(2095)/textbooks.json(913) 二维数组做成内置源（写死在引擎 load 合并、不随 sources.json 热更新丢失）+textbook2d 解析器客户端按词过滤；链接带 sharecode 才能取(无则403)。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "选类目三步式：第①步年级/第②步科目/第③步版本标题 + FlowRow 全量流式换行 + 全部默认",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"// ── 抽屉④ 选类目：照教材站三步式（年级→科目→版本）+ 关键词搜索，教材快照本地筛 ──"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"stepRow(\"第①步：选择年级\", EduCatalog.options(ctx, \"grade\"), eduGrade) { eduGrade = it }"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"stepRow(\"第②步：选择科目\", EduCatalog.options(ctx, \"subject\"), eduSubject) { eduSubject = it }"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"stepRow(\"第③步：选择版本\", EduCatalog.options(ctx, \"version\"), eduVersion) { eduVersion = it }"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp),"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"if (v.isBlank()) \"全部\" else v"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "选类目选项按教学顺序全量排（不再频次取前8），每项可筛出结果",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/control/EduCatalog.kt","needle":"private val GRADE_ORDER = listOf("},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/control/EduCatalog.kt","needle":"private val SUBJECT_ORDER = listOf(\"语文\",\"数学\",\"英语\",\"物理\",\"化学\",\"生物\",\"政治\",\"历史\",\"地理\",\"科学\")"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/control/EduCatalog.kt","needle":"private val VERSION_ORDER = listOf(\"人教版\",\"北师大版\",\"教科版\",\"沪科版\",\"沪粤版\",\"苏科版\",\"鲁科版\")"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/control/EduCatalog.kt","needle":"val head = order.filter { it in freq }"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/control/EduCatalog.kt","needle":"val tail = freq.keys.filter { it !in order }.sortedByDescending { freq[it] }"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "搜索框+搜索按钮 + 结果卡片标签（照图2：找到 N 条资源）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"placeholder = { Text(\"或输入关键词搜索，例：课本\", fontSize = 11.5.sp) },"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"Text(\"搜索\", fontSize = 12.sp) }"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"Text(\"找到 ${eduBooks.size} 条的资源 · 静态快照链接可能失效，复制后先走云盘净化测活\","},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"listOf(b.grade, b.subject, b.version).filter { it.isNotBlank() }.forEach { tag ->"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "教材站二维数组做成内置源（不随 sources.json 热更新丢失）+ textbook2d 解析器客户端按词过滤",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/control/SourceHarvestEngine.kt","needle":"private val BUILTIN_EDU_SOURCES: List<SourceConfig>"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/control/SourceHarvestEngine.kt","needle":"https://textbook-hub-74909.app.workbuddy.host/resources.json?sharecode=SMBRCYGNCT"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/control/SourceHarvestEngine.kt","needle":"https://textbook-hub-74909.app.workbuddy.host/textbooks.json?sharecode=SMBRCYGNCT"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/control/SourceHarvestEngine.kt","needle":"sources.addAll(BUILTIN_EDU_SOURCES.filterNot { it.id in builtinIds })"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/control/SourceHarvestEngine.kt","needle":"\"textbook2d\" -> parseTextbook2d(text, src, query)"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/control/SourceHarvestEngine.kt","needle":"private fun parseTextbook2d(text: String, src: SourceConfig, query: String): List<Item>"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/control/SourceHarvestEngine.kt","needle":"val effectiveQuery = if (src.queryDependent || src.parser == \"textbook2d\") query else \"\""}
+   ]
+  },
+  {
+   "id": "C5",
+   "desc": "版本三处联动 0.7.81/code133",
+   "checks": [
+    {"type":"contains","file":"version.properties","needle":"versionName=0.7.81"},
+    {"type":"contains","file":"version.properties","needle":"versionCode=133"},
+    {"type":"contains","file":"RELEASES.md","needle":"知源-v0.7.81-选类目三步式与教材源内置版-debug.apk"}
+   ]
+  }
+ ]
+}

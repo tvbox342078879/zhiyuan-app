@@ -1,0 +1,91 @@
+{
+  "version": "v0.4.2",
+  "desc": "水晶面板能力判定重构：对象自带(INTRINSIC)与平台真身(PLATFORM)分层，新增统一入口对齐闸。八处承诺写死可机检落点，缺一即 rc=1 拦截出包。",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "锚点落盘：PROGRESS.md 顶部 v0.4.2 在途",
+      "checks": [
+        {"type": "contains", "file": "PROGRESS.md", "needle": "v0.4.2 水晶面板能力判定重构"},
+        {"type": "contains", "file": "PROGRESS.md", "needle": "panel_align_check"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "ActionScope 分层：INTRINSIC 五动作不查能力表恒显示",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/PanelActions.kt", "needle": "enum class ActionScope { INTRINSIC, PLATFORM }"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/PanelActions.kt", "needle": "a.scope == ActionScope.INTRINSIC || CapabilityGate.can"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/PanelActions.kt", "needle": "PanelAction(\"detail\""}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "文件夹自带能力齐全：详情/重命名/移动/新建/删除均标 INTRINSIC",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/PanelActions.kt", "needle": "PanelAction(\"rename\""},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/PanelActions.kt", "needle": "PanelAction(\"move\""},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/PanelActions.kt", "needle": "PanelAction(\"mkdir\""},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/PanelActions.kt", "needle": "PanelAction(\"delete\""}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "DIR 恒无下载/阅读/取直链/链接信息（!isDir 门）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/PanelActions.kt", "needle": "\"read\", \"download\" -> !isDir"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/PanelActions.kt", "needle": "\"link\", \"info\" -> !isDir && hasLink"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "文件夹不支持下载，请点进去选择文件"}
+      ]
+    },
+    {
+      "id": "C5",
+      "desc": "删 pause 假动作：注册表与执行分派均移除",
+      "checks": [
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/control/PanelActions.kt", "needle": "PanelAction(\"pause\""},
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "\"pause\" ->"}
+      ]
+    },
+    {
+      "id": "C6",
+      "desc": "⋯ 入口恒开：不再被 canDelete 卡住，逐动作角色门交给 visible",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "⋯ 恒显示（有任一可见动作即可进面板）"},
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "if (RoleGate.canDelete(role)) {\n                            Spacer"}
+      ]
+    },
+    {
+      "id": "C7",
+      "desc": "mkdir 作用域修正：点中的文件夹内新建，不再作用 dirStack",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "var mkdirParent by remember"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "mkdirParent = if (isDir) f.id else"},
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "Registry.get(current ?: \"quark\")?.mkdir(dirStack.lastOrNull()?.first ?: \"0\", nv)"}
+      ]
+    },
+    {
+      "id": "C8",
+      "desc": "archive 词表补齐：zip 不再显 OTHER",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/adapters/NetDiskAdapter.kt", "needle": "\"zip\", \"rar\", \"7z\", \"archive\" -> FileKind.ARCHIVE"}
+      ]
+    },
+    {
+      "id": "C9",
+      "desc": "统一入口对齐闸落地：注册表/分派/能力表三端强制对齐，反向可拦",
+      "checks": [
+        {"type": "contains", "file": "verify/panel_align_check.py", "needle": "panel_align_check：PASS"},
+        {"type": "contains", "file": "verify/panel_align_check.py", "needle": "T2 注册表动作"},
+        {"type": "contains", "file": "verify/panel_align_check.py", "needle": "T4 PLATFORM 动作"}
+      ]
+    },
+    {
+      "id": "C10",
+      "desc": "版本三处联动 v0.4.2/code25",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.4.2"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=25"}
+      ]
+    }
+  ]
+}

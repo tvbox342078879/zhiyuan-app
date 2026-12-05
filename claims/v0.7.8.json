@@ -1,0 +1,37 @@
+{
+ "version": "0.7.8",
+ "desc": "修复作者号登录看不到作者入口：上一轮已把签发/切档/账台的服务端鉴权改成账号作者号（账本 role=AUTHOR 真源），但客户端三处作者入口门禁仍只读本机授权码 role——作者号 lwd203318 本机无作者码则 role=GUEST，入口全隐藏。改：AppShell 顶层 whoami 一次读服务端账本 role（账号+hash 自证只读，失败/未登录 fail-closed=false），得 accountAuthor/accountRole 下传；切档卡/签发卡/中台管理卡门禁统一改「本机码 OR accountAuthor」；账号卡当前身份显示账本真值（whoami 异步回传刷新，登出不同步）。服务端零改动（whoami 已返回 role）。诚实边界：账号作者身份由 whoami 账本 role 判定，账号卡冷启动首帧可能短暂显示旧值后刷新；sandbox 无真机，真机验证待用户确认不写 SOP。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "AppShell 查账号作者号并下传：whoami 读账本 role，fail-closed",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "var accountAuthor by remember { mutableStateOf(false) }"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "runCatching { BoardClient.whoami(navCtx) }.getOrNull()"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "accountAuthor = r.role == \"AUTHOR\""},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "ConsoleScreen(deviceId, role, accountAuthor)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "ProfileScreen(role, license, deviceId, onLicense, accountAuthor, accountRole)"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "三处作者入口门禁改本机码 OR 账号作者号：切档/签发/中台",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "if (RoleGate.canEditRules(role) || accountAuthor) AuthorTierSwitchCard(ctx)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "RoleGate.canSign(role) || accountAuthor"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "val canManage = RoleGate.canSeeConsole(role) || accountAuthor"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "fun ConsoleScreen(deviceId: String, role: Role = Role.AUTHOR, accountAuthor: Boolean = false)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "accountAuthor: Boolean = false, accountRole: String = \"\""}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "账号卡身份显示账本真值：whoami 异步刷新，登出不同步",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "fun AccountCard(deviceId: String, onRefresh: () -> Unit = {}, accountRole: String = \"\")"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "accountRole.ifBlank { AccountStore.session(ctx)?.role ?: \"GUEST\" }"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "LaunchedEffect(accountRole) { if (acct.isNotBlank() && accountRole.isNotBlank()) role = accountRole }"}
+   ]
+  }
+ ]
+}

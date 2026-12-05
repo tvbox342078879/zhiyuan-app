@@ -1,0 +1,49 @@
+{
+  "version": "0.7.100",
+  "code": 152,
+  "date": "2026-12-04",
+  "desc": "工坊/批量转存三卡根治：①能力表启动即注入（原只在云盘页推，直接开工坊页 shim 表为空 → _cap_mode fail-closed 判 web → baidu 转存被误拦「暂不支持应用内转存」）；②登录贴 Cookie 卡常驻（开关开+已解析平台+未登录即显示，不等跑完，绑定态随结果刷新）；③目录弹窗报错人话化（服务器口径 ~/.codebuddy/.baidu_cookie/BAIDU_COOKIE 不再漏进 App，缺登录态统一引导到第 4 步）；④批量单条转存接目录选择（原硬编码根目录）。六步与批量两条链路共用修复。",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "能力表启动注入（contains）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/NetDiskApp.kt", "needle": "v0.7.100 能力表启动即注入 shim"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/NetDiskApp.kt", "needle": "runCatching { CapabilityGate.pushToShim(this) }"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/NetDiskApp.kt", "needle": "import com.netdisk.app.control.CapabilityGate"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "登录卡常驻（contains）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "3 -> if (stepOn[3] && link.isNotBlank() && !loginBound) PurifyLoginCard(link = link) { run() }"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "loginBound = plat.isNotBlank() && runCatching { CredentialStore.has(plat) }.getOrDefault(false)"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "目录报错人话化 + 批量转存接目录（contains）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "fun humanizeDirError(reason: String): String"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "未登录，请先在第 4 步「登录」贴 Cookie（仅保存在本机），再选目录"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "} else ad.save(ps.data, saveDir)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "r.url, ps.data.code ?: \"\", ad.id, \"\", saveDir)"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "ship.sh 占位行 needle 与回填对齐标准列序（contains）",
+      "checks": [
+        {"type": "contains", "file": "ship.sh", "needle": "needle = '| ' + sys.argv[1] + ' | ⏳待构建 |'"},
+        {"type": "contains", "file": "ship.sh", "needle": "needle = '| ' + name + ' | ⏳待构建 |'"},
+        {"type": "contains", "file": "ship.sh", "needle": "RELEASES 缺待构建占位行"}
+      ]
+    }
+  ],
+  "tests": [
+    {"name": "ship.sh 前置机检 release_check", "result": "rc=0（出包时验证）"},
+    {"name": "Gradle 编译", "result": "ship.sh 内编译通过（出包时验证）"}
+  ],
+  "boundaries": "baidu 转存 native 放行后仍需登录态 cookie 才能真转存（登录入口本版常驻补上）；未真机验证"
+}

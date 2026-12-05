@@ -1,0 +1,33 @@
+{
+ "version": "0.7.29",
+ "desc": "E4 JNI ClassLoader 隔离根治（v0.7.28 真机 E4 FAIL 真因链：UnsatisfiedLinkError: dalvik.system.InMemoryDexClassLoader[...] —— native 类由 InMemoryDexClassLoader 加载，System.loadLibrary 的 so 由主 ClassLoader 加载，JNI 按 ClassLoader 隔离查找不匹配）。so 导出标准 Java_dev_turbodl_nativebridge_NativeBridge_n* 符号（nm -D 实证、无 JNI_OnLoad 动态注册）、nCapabilities()Ljava/lang/String; 无参纯 JNI（dex insns=0）。改：①主 dex 新增 Kotlin 类 dev.turbodl.nativebridge.NativeBridge（包名/类名/方法签名照抄云取），external nCapabilities()；②TurboDlNative 弃 InMemoryDexClassLoader，直接用主 dex bridge 类（与主 ClassLoader 的 so 同 ClassLoader→JNI 名字查找命中）；③保留 describe cause 链诊断。三态诚实不变，下载仍 Python 兜底。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "主 dex 新增 NativeBridge 类，包名/类名/方法签名照抄云取 JNI 符号",
+   "checks": [
+    {"type": "exists", "file": "app/src/main/java/dev/turbodl/nativebridge/NativeBridge.kt"},
+    {"type": "contains", "file": "app/src/main/java/dev/turbodl/nativebridge/NativeBridge.kt", "needle": "package dev.turbodl.nativebridge"},
+    {"type": "contains", "file": "app/src/main/java/dev/turbodl/nativebridge/NativeBridge.kt", "needle": "external fun nCapabilities(): String?"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "TurboDlNative 弃 InMemoryDexClassLoader，改用主 dex bridge 类 + 主 ClassLoader so",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/TurboDlNative.kt", "needle": "import dev.turbodl.nativebridge.NativeBridge"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/TurboDlNative.kt", "needle": "val capsVal = NativeBridge().nCapabilities()"},
+    {"type": "absent", "file": "app/src/main/java/com/netdisk/app/control/TurboDlNative.kt", "needle": "InMemoryDexClassLoader("}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "so 原样入位 + describe cause 链保留 + 下载仍 Python 兜底（未走偏）",
+   "checks": [
+    {"type": "exists", "file": "app/src/main/jniLibs/arm64-v8a/libturbodl_engine.so"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/TurboDlNative.kt", "needle": "private fun describe(e: Throwable): String"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "下载仍走 Python 引擎兜底"}
+   ]
+  }
+ ]
+}

@@ -1,0 +1,41 @@
+{
+  "version": "v0.6.3",
+  "desc": "UC视频HLS进度条恒0%根治。用户07:41反馈下载一直不会动、看不到进度。根因：HLS两处进度state写DOWN|done|0，total恒为0；Kotlin parseDlState(MainActivity.kt:409) 的 pct=if(t>0) d*100/t else 0，total=0 → 进度条永久0%；且点下载瞬间预置的 DL|0|标注大小 被HLS首帧 DOWN|0|0 冲成0，进度条直接归零。修：hls_engine._state_write 与 pan_shim 内联 _sw 同源对齐通用引擎契约 DL|done|expected_size——首帧 DL|0|total(play_info.size)，分片帧 DL|done|total；expected_size<=0 保留 total=0（诚实不伪造占比）；DONE 帧不变。新增自检2项。普通文件/夸克/其它平台零影响。",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "hls_engine 进度 state 对齐通用引擎契约 DL|done|expected_size",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/hls_engine.py", "needle": "_dl_total = int(expected_size) if expected_size and int(expected_size) > 0 else 0"},
+        {"type": "contains", "file": "app/src/main/python/hls_engine.py", "needle": "_state_write(state_file, 'DL', 0, _dl_total)"},
+        {"type": "contains", "file": "app/src/main/python/hls_engine.py", "needle": "_state_write(state_file, 'DL', done, _dl_total)"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "pan_shim 内联兜底 _sw 同源修复（Chaquopy import失败切内联时进度同样可见）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "_dl_total = int(expected_size) if expected_size and int(expected_size) > 0 else 0"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "_sw('DL', 0, _dl_total)"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "_sw('DL', done, _dl_total)"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "新增自检2项验证进度契约：首帧total>0、expected_size<=0不伪造",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/test_dl_engine.py", "needle": "v0.6.3① HLS进度首帧DL|0|expected_size(total>0)"},
+        {"type": "contains", "file": "app/src/main/python/test_dl_engine.py", "needle": "v0.6.3② expected_size<=0保留total=0不伪造占比"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "版本联动：version.properties v0.6.3/code46 + RELEASES首行登记",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.6.3"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=46"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "知源-v0.6.3-HLS进度条根治版-debug.apk"}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+ "version": "0.7.44",
+ "desc": "百度改名真身：shim 接 xpan/file?method=filemanager&op=rename（bdstoken+完整路径，errno 不吞码），能力表 baidu 重命名 web→native，随包版本优先防旧缓存压制。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "pan_shim 新增百度改名真身，cmd_pan_rename 按平台分流",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "def _baidu_rename(path, new_name, plat='baidu'):"},
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "url = 'https://pan.baidu.com/xpan/file?method=filemanager&op=rename&bdstoken=' + bt"},
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "if plat == 'baidu':"},
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "'filelist': _json.dumps([{'path': p, 'newname': name}], ensure_ascii=False),"},
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "return 'ERR|百度重命名被拒: errno=%s %s' % (errno, _baidu_errno_hint(errno))"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "能力表 baidu 重命名 native + version 2（覆盖旧缓存）",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/assets/rules/harvest/capabilities.json", "needle": "\"重命名\": \"native\", \"移动\": \"web\", \"删除\": \"web\","},
+    {"type": "contains", "file": "app/src/main/assets/rules/harvest/capabilities.json", "needle": "\"version\": 2,"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "CapabilityGate 随包版本优先，旧 SP 缓存不压新表",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/CapabilityGate.kt", "needle": "remote.optInt(\"version\", 0) > embedded.optInt(\"version\", 0)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/CapabilityGate.kt", "needle": "val embedded = try {"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "离线单测覆盖百度改名契约与 errno 不吞码",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/python/test_dl_engine.py", "needle": "v0.7.44 百度改名真身"},
+    {"type": "contains", "file": "app/src/main/python/test_dl_engine.py", "needle": "assert 'bdstoken=BT123' in _brn_calls['url']"}
+   ]
+  },
+  {
+   "id": "C5",
+   "desc": "版本三处联动 0.7.44/code97",
+   "checks": [
+    {"type": "contains", "file": "version.properties", "needle": "versionName=0.7.44"},
+    {"type": "contains", "file": "version.properties", "needle": "versionCode=97"}
+   ]
+  }
+ ]
+}

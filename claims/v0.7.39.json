@@ -1,0 +1,41 @@
+{
+ "version": "0.7.39",
+ "desc": "根治 v0.7.38 点打开所在文件夹打不开：document uri 替 tree uri + Manifest queries 声明目录 intent/DocumentsUI + 四级兜底。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "openDownloadDir 用 document uri 而非 tree uri（ACTION_VIEW 打开目录只认 document uri）",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "buildDocumentUri(authority, \"primary:Download\")"},
+    {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "buildTreeDocumentUri(authority, \"primary:Download\")"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "Manifest queries 声明目录 mime intent + 文件管理器包（targetSdk 35 可见性根因）",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/AndroidManifest.xml", "needle": "android:mimeType=\"vnd.android.document/directory\""},
+    {"type": "contains", "file": "app/src/main/AndroidManifest.xml", "needle": "com.android.documentsui"},
+    {"type": "contains", "file": "app/src/main/AndroidManifest.xml", "needle": "com.huawei.hidisk"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "四级兜底：原生→DocumentsUI→华为文件管理→SAF ACTION_OPEN_DOCUMENT_TREE",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "viewDir(\"com.android.documentsui\")"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "viewDir(\"com.huawei.hidisk\")"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "Intent.ACTION_OPEN_DOCUMENT_TREE"},
+    {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "setDataAndType(targetUri, \"*/*\")"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "版本三处联动 0.7.39/code92",
+   "checks": [
+    {"type": "contains", "file": "version.properties", "needle": "versionName=0.7.39"},
+    {"type": "contains", "file": "version.properties", "needle": "versionCode=92"}
+   ]
+  }
+ ]
+}

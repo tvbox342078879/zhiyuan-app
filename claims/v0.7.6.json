@@ -1,0 +1,37 @@
+{
+ "version": "0.7.6",
+ "desc": "作者号白名单免口令：把作者身份真源从共享口令 ADMIN_TOKEN 搬到服务端账本 role==AUTHOR。account_store 加 require_author() 唯一真源（账号+hash 自证 + 账本 role==AUTHOR，否则 403）；签发 action=sign 从统一口令闸分流、改账号作者号鉴权（hash 进 POST body），台账 action=list 保留口令；切档 set_test_tier 作者闸下沉 svc 层复用 require_author，index 删口令校验。客户端 SignClient 加 post()（hash 不进 URL）、sign 改账号作者号免口令；BoardClient.setTestTier 去 token；MainActivity SignCard/AuthorTierSwitchCard 删口令输入框、账号即凭证。账本前置：lwd203318 role GUEST→AUTHOR（set_author.py 管理脚本，否则白名单空转）。selftest[2]签发白名单 + [13]切档作者闸 + selftest_board [13] 覆盖。诚实边界：作者真源=账本 role（管理员脚本维护，非自助）；台账/账台口令本次不动；sandbox 无真机，真机验证待用户确认不写 SOP。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "服务端作者真源唯一：require_author（账号+hash+账本 role==AUTHOR），签发与切档共用",
+   "checks": [
+    {"type": "contains", "file": "/workspace/交付/signer_fn/account_store.py", "needle": "def require_author(db, account, hash_hex):"},
+    {"type": "contains", "file": "/workspace/交付/signer_fn/account_store.py", "needle": "if rec.get(\"role\") != \"AUTHOR\":"},
+    {"type": "contains", "file": "/workspace/交付/signer_fn/board_store.py", "needle": "from account_store import AccountError, _valid_account, require_author"},
+    {"type": "contains", "file": "/workspace/交付/signer_fn/board_store.py", "needle": "a, rec = require_author(self.db, account, hash_hex)"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "签发免口令改账号作者号（action=sign 分流），台账 list 仍口令；切档 op 去口令闸",
+   "checks": [
+    {"type": "contains", "file": "/workspace/交付/signer_fn/index.py", "needle": "author_signed = False"},
+    {"type": "contains", "file": "/workspace/交付/signer_fn/index.py", "needle": "require_author(_author_ledger(), p.get(\"account\", \"\"), p.get(\"hash\", \"\"))"},
+    {"type": "contains", "file": "/workspace/交付/signer_fn/index.py", "needle": "if op == \"set_test_tier\":"},
+    {"type": "contains", "file": "/workspace/交付/signer_fn/index.py", "needle": "def _author_ledger():"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "客户端免口令：SignClient post(hash 进 body)+sign 账号作者号，BoardClient 切档去 token，UI 删口令框",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/SignClient.kt", "needle": "private fun post(vararg kv: String): JSONObject"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/SignClient.kt", "needle": "fun sign(account: String, hash: String, device: String, role: String, plan: String, caller: String): SignResult"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/BoardClient.kt", "needle": "fun setTestTier(ctx: android.content.Context, tier: String): TierInfo"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "SignClient.sign(a, h, target, role, plan, note)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "作者号免口令，账号即凭证"}
+   ]
+  }
+ ]
+}

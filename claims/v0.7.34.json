@@ -1,0 +1,39 @@
+{
+ "version": "0.7.34",
+ "desc": "下载历史「打开方式」并列新增原生分享入口。用户要安卓原生/微信/云盘分享能力不丢失：现有「系统应用」打开卡原样保留，新增「📤分享」卡走 ACTION_SEND + createChooser，弹系统面板（微信/QQ/微博/钉钉等社交目标）。API29+ mediaUri 是 MediaStore content:// 直接分享；低版本绝对路径经 FileProvider 转 content://（补 file_paths.xml + manifest provider）。云盘私有后端能力（公开链接/加密链接/发送到电脑）依赖其账号后端，知源无此云接口，未做且已告知用户。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "OpenWithSheet 保留系统应用/查看详情，并列新增分享卡（三卡）",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "OpenWithCard(\"📤\", \"分享\", \"发到微信/QQ等\", Modifier.weight(1f), onShare)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "OpenWithCard(\"📱\", \"系统应用\", \"用已安装应用打开\", Modifier.weight(1f), onOpenApp)"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "分享走 ACTION_SEND+createChooser，content:// 直分享 + FileProvider 兜底",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "val send = Intent(Intent.ACTION_SEND).apply {"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "ctx.startActivity(Intent.createChooser(send, \"分享到\"))"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "androidx.core.content.FileProvider.getUriForFile("}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "FileProvider manifest 声明 + file_paths.xml 下载目录",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/AndroidManifest.xml", "needle": "androidx.core.content.FileProvider"},
+    {"type": "contains", "file": "app/src/main/res/xml/file_paths.xml", "needle": "<external-path name=\"download\" path=\"Download/\" />"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "版本三处联动 0.7.34/code87",
+   "checks": [
+    {"type": "contains", "file": "version.properties", "needle": "versionName=0.7.34"},
+    {"type": "contains", "file": "version.properties", "needle": "versionCode=87"}
+   ]
+  }
+ ]
+}

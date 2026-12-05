@@ -1,0 +1,61 @@
+{
+  "version": "0.7.105",
+  "code": 157,
+  "date": "2026-12-05",
+  "apk": "知源-v0.7.105-米黄粉歌词播放器版-debug.apk",
+  "summary": "音乐播放器功能补全与米黄粉视觉定稿：①歌词能力全链路打通（music_shim _parse_lrc/lyrics → pan_shim cmd_music_lyrics → MusicRepo.lyrics/LyricLine → MusicScreen 点歌取词 → PlayerScreen 滚动高亮），lrclib 实测「晴天」42 行同步歌词；②标准播放器功能齐备（循环三态/上一曲/播放/下一曲/队列 + 收藏/音质/音量/歌词 + 进度条上移到歌词与按键之间可拖动）；③米黄粉色板定稿（米黄底 #FFF6E4 + 米粉强调 #F6B8C4 + 深褐文字 + 旋转黑胶唱片）；④音乐态独立 UI 与网盘视频控制层隔离，video 原路径不受影响",
+  "claims": [
+    {
+      "id": "C1",
+      "scope": "歌词内核与门面（Python 真身）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "def _parse_lrc(raw):"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "def lyrics(name, artist=\"\"):"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "def cmd_music_lyrics(name, artist=''):"}
+      ],
+      "landing": "music_shim 内置 LRC 解析 + lrclib 取词（LINE|毫秒|文本 协议）；pan_shim 门面转发 cmd_music_lyrics；self_check 均纳入断言"
+    },
+    {
+      "id": "C2",
+      "scope": "Kotlin 歌词解析与点歌取词",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/MusicRepo.kt", "needle": "data class LyricLine(val timeMs: Long, val text: String)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/MusicRepo.kt", "needle": "fun lyrics(name: String, artist: String = \"\"): OpResult<List<LyricLine>>"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "withContext(Dispatchers.IO) { MusicRepo.lyrics(t.name, t.artist) }"}
+      ],
+      "landing": "MusicRepo.lyrics 解析 LINE|ms|text 为 LyricLine 列表；MusicScreen 点歌时取链并发取词，构造 PlayItem(lyrics=...)"
+    },
+    {
+      "id": "C3",
+      "scope": "米黄粉播放器视觉定稿",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/PlayerScreen.kt", "needle": "音乐态米黄粉色板"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/PlayerScreen.kt", "needle": "歌词区：当前行高亮 + 上下行淡出"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/PlayerScreen.kt", "needle": "黑胶唱片盘"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/PlayerScreen.kt", "needle": "Color(0xFFF6B8C4), MusicPlayerPink"}
+      ],
+      "landing": "米黄底 + 米粉强调 + 深褐文字；旋转黑胶唱片中心封面/粉色音符；歌词滚动高亮"
+    },
+    {
+      "id": "C4",
+      "scope": "标准播放器功能齐备",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/PlayerScreen.kt", "needle": "控制键：循环 / 上一曲 / 播放 / 下一曲 / 队列"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/PlayerScreen.kt", "needle": "var repeatMode by remember { mutableIntStateOf(1) }"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/PlayerScreen.kt", "needle": "底部功能条：收藏 / 音质 / 音量 / 歌词"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/PlayerScreen.kt", "needle": "进度条：歌词与按键之间，可拖动"}
+      ],
+      "landing": "循环三态（关/列表/单曲）+ 上一曲/播放/下一曲/队列 + 收藏/音质/音量/歌词；进度条上移到歌词与按键之间避开系统手势区"
+    },
+    {
+      "id": "C5",
+      "scope": "版本三处联动与登记",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.7.105"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=157"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.7.105 | 157"}
+      ],
+      "landing": "version.properties/RELEASES/claim 三处联动 0.7.105/157"
+    }
+  ]
+}

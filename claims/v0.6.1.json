@@ -1,0 +1,41 @@
+{
+  "version": "v0.6.1",
+  "desc": "UC视频HLS NameError根治。v0.6.0真机07:18报错首次透出『HLS未生效:HLS异常(NameError)』——坐实HLS分支从v0.5.9起从未跑通。根因：pan_shim.py:3678 调 download_hls 传 timeout=timeout，但 cmd_pan_fetch 作用域无 timeout 变量（pyflakes 静态分析唯一 undefined name），调用当场抛NameError被3684 catch回退通用下载；此前『import静默吞/&amp;反转义/时间对不上』全是误判。修：删除 timeout=timeout 实参，走 download_hls 默认 DEF_TIMEOUT=60；新增 verify/undefined_check.py 静态闸只拦 undefined name 防同类溜进包。普通文件/夸克/其它平台零影响。",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "删除HLS调用的未定义timeout实参，走download_hls默认60（pan_shim.py:3678）",
+      "checks": [
+        {"type": "absent", "file": "app/src/main/python/pan_shim.py", "needle": "timeout=timeout, expected_size=eff_expected, obs=_hobs"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "_hr = _hls_fn(url, dest_path, _hhdr, state_file=dest_path + '.state',"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "expected_size=eff_expected, obs=_hobs)"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "机制级防复发：新增undefined_check.py静态闸，只拦undefined name忽略历史unused债",
+      "checks": [
+        {"type": "exists", "file": "verify/undefined_check.py"},
+        {"type": "contains", "file": "verify/undefined_check.py", "needle": "if \"undefined name\" in line:"},
+        {"type": "contains", "file": "verify/undefined_check.py", "needle": "app/src/main/python/pan_shim.py"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "HLS调用链保留：内联兜底/禁静默吞/诊断透出未被本次改动破坏",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "_hls_fn = _inline_hls_download  # Chaquopy import 失败 → 内联兜底"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "return _r + '｜HLS未生效:' + _hls_why"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "版本联动：version.properties v0.6.1/code44 + RELEASES首行登记",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.6.1"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=44"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "知源-v0.6.1-HLS-NameError根治版-debug.apk"}
+      ]
+    }
+  ]
+}

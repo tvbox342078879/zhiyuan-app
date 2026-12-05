@@ -1,0 +1,20 @@
+{
+  "_说明": "claim 模板（v0.7.101 机制化）：每版复制为 v<版本>.json 再填。字段=claims 数组，每项必须有 id/desc/checks；checks 每项 type+file，type∈contains|contains_any|absent|exists|absent_file|order|count。needle 用代码里的版本注释原文（v0.7.xxx），保证 claim 与代码同源。⚠️ 出包后 md5 会回填，涉及 RELEASES md5 列的检查用 contains_any（待构建+实值双候选）。此文件下划线开头不会被 claim_gate 当版本清单。",
+  "version": "0.0.0",
+  "versionCode": 0,
+  "date": "YYYY-MM-DD",
+  "theme": "一句话主题",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "改动点一句话",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/…", "needle": "v0.7.xxx 注释原文"},
+        {"type": "absent", "file": "app/src/main/…", "needle": "被删掉的旧代码片段"},
+        {"type": "contains_any", "file": "RELEASES.md", "needles": ["APK名 | ⏳待构建", "APK名 | <md5>"]}
+      ]
+    }
+  ],
+  "boundary": "未真机验证项如实写",
+  "previous": "0.7.xxx"
+}

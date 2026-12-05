@@ -1,0 +1,54 @@
+{
+ "version": "0.7.92",
+ "desc": "云盘净化批量测活（用户问「支持批量检测？」→「做」）：①Python 新增 extract_urls（复用 normalize_url 同一正则，保序去重、单批上限 30、报 dropped）与 batch_judge（ThreadPool 并发 3-4 跑 judge_deep，单条异常只记 unknown 不打断整批、结果保序、返回 alive/dead/unknown 汇总）；②Kotlin 新增 extractLinks/judgeBatch，每批 3 条串行提交（批间 250ms 小憩防限流），N/M 进度回传；③贴多条链接自动走批量、只验活——不转存、不扫引流（批量转存会填满用户网盘且必被限流）；④UI 新增 PurifyBatchBoard：汇总一行（共N条·能用x·失效y·判不了z）+ 进度条 + 逐条薄行 + 一键复制。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "Python 批量判活：抠链去重 + 并发判活 + 单条异常不打断（contains）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"def extract_urls(text):"},
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"def batch_judge(urls_json, workers=3):"},
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"_BATCH_MAX = 30"},
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"for r in ex.map(one, urls):"},
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"\"cause\": \"判据异常：%s\" % e"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "Kotlin 批量内核：抠链 + 分批提交 + 进度回调（contains）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"private suspend fun extractLinks(rawText: String): List<String>"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"private suspend fun judgeBatch("},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"urls.chunked(3).forEach { grp ->"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"onProgress(minOf(rows.size, urls.size), urls.size)"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "UI 批量结果卡：汇总 + 进度条 + 复制（contains）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"private fun PurifyBatchBoard(out: BatchOutcome?, busy: Boolean, done: Int, total: Int)"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"LinearProgressIndicator("},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"cm?.setPrimaryClip(ClipData.newPlainText(\"批量测活\", sb.toString()))"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "多条自动分流到批量，且批量不转存不扫引流（contains + absent）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"if (urls.size > 1) {"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"batch = judgeBatch(urls) { d, _ -> batchDone = d }"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"PurifyBatchBoard(batch, busy, batchDone, batchTotal)"}
+   ]
+  },
+  {
+   "id": "C5",
+   "desc": "版本三处联动 0.7.92/code144（contains）",
+   "checks": [
+    {"type":"contains","file":"version.properties","needle":"versionName=0.7.92"},
+    {"type":"contains","file":"version.properties","needle":"versionCode=144"},
+    {"type":"contains","file":"RELEASES.md","needle":"知源-v0.7.92-批量测活版-debug.apk"}
+   ]
+  }
+ ]
+}

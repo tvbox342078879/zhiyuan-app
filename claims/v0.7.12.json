@@ -1,0 +1,25 @@
+{
+ "version": "0.7.12",
+ "desc": "v0.7.11 真机反馈两处优化。①卡片紧凑化：元信息原带 Modifier.weight(1f) 与一排按钮争抢宽度被挤成竖排（LIST/ED、12-/01）撑高卡片约 280px；改为元信息挪出按钮 Row 独立成全宽单行（maxLines=1+Ellipsis），链接/正文压单行，6 个操作按钮 contentPadding 水平 6dp 收紧，卡片降到约 90px。②分享者显示：服务端 list 本就透传 owner（board_store.py 存 lower 账号、无字段过滤），客户端 Post 加 owner 字段并解析，元信息行加 by 账号；作者全显账号、普通用户脱敏（take(2)+***），作者标志从 AppShell 下传到 HomeScreen/PostCard。服务端零改动。sandbox 无真机，真机确认前不写 SOP。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "卡片紧凑化：元信息独立全宽单行 + 链接正文单行 + 按钮收紧",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "元信息独立成行（全宽单行）"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "Text(p.link, style = MaterialTheme.typography.bodySmall, maxLines = 1"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "分享者显示：Post 加 owner + 双端解析 + 作者全显/普通脱敏 + 作者标志下传",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/LedgerStore.kt", "needle": "val owner: String = \"\""},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/BoardClient.kt", "needle": "owner = j.optString(\"owner\")"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "if (o.isBlank()) \"\" else if (accountAuthor) \"by $o\" else \"by ${o.take(2)}***\""},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "accountAuthor = accountAuthor)"}
+   ]
+  }
+ ]
+}

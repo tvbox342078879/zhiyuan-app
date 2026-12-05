@@ -1,0 +1,32 @@
+{
+ "version": "0.7.4",
+ "desc": "资源防绕过三项根治：①修发布成功却显示已上架(0)——服务端 index.py:112 返回 {posts:[...]}（JSONObject），客户端旧代码强转 JSONArray 吞空，改为兼容解析 posts 数组、结构异常 fail-closed 抛异常；②服务端 board_store.post 强校验——status 按 kind 权威生成（网盘/官池 LISTED、书签/需求 SUBMITTED，不信客户端自报）、ts 服务端生成（防伪造昨天规避配额）、每板块每日配额按账号账本 tier 强制（青铜5/黄金10/钻石20/星耀无限，作者豁免）；③凭据面——hash 等写操作参数从 GET query 移入 POST body（治明文泄露），GET 仅保留 list 只读。诚实边界：作者授权码离线验签，服务端账号账本无 AUTHOR 字段，作者白名单豁免待定；当前 role=AUTHOR/tier=STAR 账本记录可豁免。sandbox 无真机，真机验证待用户确认不写 SOP。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "修显示：BoardClient.list 兼容服务端 {posts:[...]} JSONObject，结构异常 fail-closed 不吞空",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/BoardClient.kt", "needle": "is JSONObject -> data.optJSONArray(\"posts\")"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/BoardClient.kt", "needle": "资源列表结构异常：缺 posts 字段"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "凭据面：新增 POST body 写调用 callPost，写操作 hash 不再进 GET query",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/BoardClient.kt", "needle": "private fun callPost(vararg kv: String)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/BoardClient.kt", "needle": "callPost(\"op\", \"post\", \"account\", a, \"hash\", h,"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/BoardClient.kt", "needle": "callPost(\"op\", \"remove\", \"account\", a, \"hash\", h, \"id\", id)"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "服务端强校验：status 按 kind 权威 + 配额按 tier + ts 服务端时间（board_store.py），selftest 覆盖",
+   "checks": [
+    {"type": "contains", "file": "/workspace/交付/signer_fn/board_store.py", "needle": "STATUS_BY_KIND = {"},
+    {"type": "contains", "file": "/workspace/交付/signer_fn/board_store.py", "needle": "TIER_QUOTA = {\"BRONZE\": 5, \"GOLD\": 10, \"DIAMOND\": 20, \"STAR\": 10 ** 9}"},
+    {"type": "contains", "file": "/workspace/交付/signer_fn/selftest_board.py", "needle": "青铜网盘超5条→409（服务端权威配额）"}
+   ]
+  }
+ ]
+}

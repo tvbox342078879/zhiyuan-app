@@ -1,0 +1,50 @@
+{
+ "version": "0.7.57",
+ "desc": "账号系统收成宫格同层入口：去掉权益页顶部常驻账号大卡，把「账号系统」加进权益宫格与每日签到平级，点开才展开账号卡三区（身份/功能等级配额/作者五档切档+后门）。机检 G8 锁宫格入口并带首屏常驻回归拦截，堵住界面回退。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "账号系统进宫格 items，与每日签到同层",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "val items = listOf(\"账号系统\", \"我的等级\", \"每日签到\", \"签发授权码\", \"下载线程\") +"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "\"账号系统\" to \"👤\""},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "\"账号系统\" to Color(0xFF6A5ACD)"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "首屏不再常驻账号卡，改宫格入口",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "// v0.7.57：账号系统收成宫格入口（与每日签到同层），不再在宫格顶部常驻大卡"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "// v0.7.57：账号系统同层入口——点宫格「账号系统」才展开账号卡（三区：身份/等级配额/五档切档+后门）"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "点「账号系统」在二级页展开账号卡三区",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "if (rightsOpen == \"账号系统\") AccountCard(deviceId, accountRole = accountRole, displayRole = displayRole,"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "Text(\"① 身份 · 验签 baseline（本机独立 · 只读）\""},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "Text(\"② 功能等级 · 当前生效\""},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "Text(\"③ 作者切档区（五档 · 仅作者可见）\""}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "机检 G8 锁宫格入口 + 正反变异自检",
+   "checks": [
+    {"type": "contains", "file": "verify/account_gate.py", "needle": "G8_账号系统宫格入口"},
+    {"type": "contains", "file": "verify/account_gate.py", "needle": "变异5 应 G8 红"},
+    {"type": "contains", "file": "ship.sh", "needle": "python3 verify/account_gate.py"}
+   ]
+  },
+  {
+   "id": "C5",
+   "desc": "版本三处联动 0.7.57/code110",
+   "checks": [
+    {"type": "contains", "file": "version.properties", "needle": "versionName=0.7.57"},
+    {"type": "contains", "file": "version.properties", "needle": "versionCode=110"}
+   ]
+  }
+ ]
+}

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 原生分享 FileProvider：低版本(API<29)下载文件是公共 Download/ 绝对路径，
+     file:// 对微信/QQ 等三方 app 触发 FileUriExposedException，须转 content://。
+     API29+ 走 MediaStore content:// 不经此配置，此处仅兜底。 -->
+<paths>
+    <external-path name="download" path="Download/" />
+</paths>

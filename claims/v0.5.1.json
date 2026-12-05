@@ -1,0 +1,122 @@
+{
+  "version": "v0.5.1",
+  "desc": "照云取走纠正版：砍掉 v0.4.7 自造的 OAuth 优先通道（真机 errno 404 实证取链端点不通），默认走云取唯一路线——网页 Cookie 取链 + __puus/__pus 新鲜度(MD1) + 取链时刻头固化(MD2) + 403/410 换链不清片按字节续传(MD3) + 403 UA 降级骨架(MD4)。OAuth 代码保留但 OAUTH_FIRST=False 默认不走，开关可开做对照实验。MD2/MD3/MD4 本次接线启用（4 条接线单测）。三态：沙箱无真账号，端到端能否根治真机 35.3MB apk 的 403 无法验证，不宣称根治、不写 SOP。",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "砍OAuth优先：OAUTH_FIRST=False 开关常量默认关，cmd_pan_fetch 取链默认走网页 Cookie 路（云取唯一路线）",
+      "checks": [
+        {
+          "type": "contains",
+          "file": "app/src/main/python/pan_shim.py",
+          "needle": "OAUTH_FIRST = False"
+        },
+        {
+          "type": "contains",
+          "file": "app/src/main/python/pan_shim.py",
+          "needle": "if OAUTH_FIRST and plat in ('quark', 'uc'):"
+        },
+        {
+          "type": "contains",
+          "file": "app/src/main/python/pan_shim.py",
+          "needle": "if OAUTH_FIRST and _open_tok:"
+        }
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "MD2接线：取链时刻头绑定固化到.linkmeta（UA/Referer/Cookie），size来自取链API重试不冲掉",
+      "checks": [
+        {
+          "type": "contains",
+          "file": "app/src/main/python/pan_shim.py",
+          "needle": "def _bind_link_meta(dest_path, plat, url, cookie, ua):"
+        },
+        {
+          "type": "contains",
+          "file": "app/src/main/python/pan_shim.py",
+          "needle": "old_size = _link_meta_size(dest_path)   # 保留已固化的取链 size（重试不冲掉）"
+        },
+        {
+          "type": "contains",
+          "file": "app/src/main/python/pan_shim.py",
+          "needle": "_bind_link_meta(dest_path, plat, url, ck, use_ua)"
+        }
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "MD3接线：鉴权时效失败按size双校验决定清片/续传，size一致不清片按字节续传",
+      "checks": [
+        {
+          "type": "contains",
+          "file": "app/src/main/python/pan_shim.py",
+          "needle": "new_total = _link_meta_size(dest_path) or old_total"
+        },
+        {
+          "type": "contains",
+          "file": "app/src/main/python/pan_shim.py",
+          "needle": "if dl_engine.should_clear_parts(old_total, new_total, True):"
+        }
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "MD4接线：403重试降curl UA（fallback_ua），_dl_url加ua_override默认None守界，lane_guard校验默认None",
+      "checks": [
+        {
+          "type": "contains",
+          "file": "app/src/main/python/pan_shim.py",
+          "needle": "dl_ua = dl_engine.fallback_ua(use_ua, _attempt_no[0] - 1) if _ua_fallback_ok(plat) else use_ua"
+        },
+        {
+          "type": "contains",
+          "file": "app/src/main/python/pan_shim.py",
+          "needle": "def _dl_url(url, dest_path, plat='quark', timeout=120, cookie='', resume=True, chunks=None, owner='', ua_override=None):"
+        },
+        {
+          "type": "contains",
+          "file": "app/src/main/python/lane_guard.py",
+          "needle": "fails.append('_dl_url ua_override 默认值非 None(会污染默认UA)')"
+        }
+      ]
+    },
+    {
+      "id": "C5",
+      "desc": "测试：94项自检全绿（含v0.5.1四条接线单测），三路UA隔离守界lane_guard仍绿",
+      "checks": [
+        {
+          "type": "contains",
+          "file": "app/src/main/python/test_dl_engine.py",
+          "needle": "ok('v0.5.1接线 默认OAUTH_FIRST=False（按既定口径网页Cookie路）')"
+        },
+        {
+          "type": "contains",
+          "file": "app/src/main/python/test_dl_engine.py",
+          "needle": "ok('v0.5.1接线③ MD4 403重试降curl UA（首次浏览器UA→重试curl）')"
+        },
+        {
+          "type": "contains",
+          "file": "app/src/main/python/test_dl_engine.py",
+          "needle": "ok('v0.5.1接线④ MD3 size变化时清片（参考实现expectedSize双校验）')"
+        }
+      ]
+    },
+    {
+      "id": "C6",
+      "desc": "版本联动：version.properties v0.5.1/code34",
+      "checks": [
+        {
+          "type": "contains",
+          "file": "version.properties",
+          "needle": "versionName=0.5.1"
+        },
+        {
+          "type": "contains",
+          "file": "version.properties",
+          "needle": "versionCode=34"
+        }
+      ]
+    }
+  ]
+}

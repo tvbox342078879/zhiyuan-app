@@ -1,0 +1,90 @@
+{
+ "version": "0.7.61",
+ "desc": "更正权益宫格入口与矩阵项名实不符：签发授权码→授权码升级（升级通道，全员输入授权码验证升级，全员开放）；作者签发=授权通道已在中台单列保持作者专属；同步 items/icons/tints/判断/中台与升级文案；机检 G11 锁正名+FORBID 禁旧名回退+变异10；实测 64/64。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "升级通道正名：入口/矩阵项改授权码升级且全员开放",
+   "checks": [
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": "val items = listOf(\"账号系统\", \"我的等级\", \"每日签到\", \"授权码升级\", \"下载线程\") +"
+    },
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": "\"授权码升级|+|+|+|+|+\","
+    },
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": "if (rightsOpen == \"授权码升级\") PanelCard(Modifier.fillMaxWidth()) {"
+    },
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": "到「授权码升级」验证即时生效"
+    }
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "作者签发保留为中台授权通道（作者专属，未被误放全员）",
+   "checks": [
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": "\"发授权码 / 规则设置|-|-|-|-|+\","
+    },
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": "if (rightsOpen == \"授权码升级\" && RoleGate.canSign(role)) SignCard(ctx, deviceId)"
+    }
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "机检 G11 正名+FORBID 禁回退+变异10",
+   "checks": [
+    {
+     "type": "contains",
+     "file": "verify/account_gate.py",
+     "needle": "G11 锁升级通道正名"
+    },
+    {
+     "type": "contains",
+     "file": "verify/account_gate.py",
+     "needle": "v0.7.61 升级通道正名回归"
+    },
+    {
+     "type": "contains",
+     "file": "verify/account_gate.py",
+     "needle": "变异10 应红"
+    },
+    {
+     "type": "contains",
+     "file": "ship.sh",
+     "needle": "python3 verify/account_gate.py"
+    }
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "版本三处联动 0.7.61/code114",
+   "checks": [
+    {
+     "type": "contains",
+     "file": "version.properties",
+     "needle": "versionName=0.7.61"
+    },
+    {
+     "type": "contains",
+     "file": "version.properties",
+     "needle": "versionCode=114"
+    }
+   ]
+  }
+ ]
+}

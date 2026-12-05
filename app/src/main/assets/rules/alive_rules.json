@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "note": "测活判据（只读，编译进apk，用户不可改）",
+  "dead_codes": [404, 410, 41012],
+  "unknown_codes": [429, 500, 502, 503, 504],
+  "timeout_ms": 8000,
+  "pass_range": [200, 399]
+}

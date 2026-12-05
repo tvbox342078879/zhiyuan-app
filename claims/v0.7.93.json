@@ -1,0 +1,50 @@
+{
+ "version": "0.7.93",
+ "desc": "批量测活误判根治（用户「批量不准啊，修」+截图 6/6 有效夸克链接全判失效）：实测 6 条真实链接坐实根因——这 6 个分享根目录只有一个文件夹（dir=true），pan_shim 取链循环跳过 dir 直接判「未找到可下载文件」，judge_deep 据此判 dead(0.8)。修：①游客链 _guest_share_dlink 改为 BFS 下钻（层数/目录数双上限 12，防深目录拖死），找到第一个真文件再取链；②登录取链 _login_share_dlink 同修（否则贴了 cookie 仍判没有文件）；③空分享与「只有空目录/层数过深」文案分流，后者归 unknown 不判 dead；④批量结果卡把「需登录」单独计数说明，并给登录入口整批复验。真实 6 条链接复核：dead 6 → unknown 6（下载需登录），不再误判失效。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "游客取链支持目录型分享下钻（contains）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/python/pan_shim.py","needle":"v0.7.93 目录型分享：根目录常常只放一个文件夹"},
+    {"type":"contains","file":"app/src/main/python/pan_shim.py","needle":"def _ls(pdir_fid):"},
+    {"type":"contains","file":"app/src/main/python/pan_shim.py","needle":"while frontier and not fid and scanned < 12:"},
+    {"type":"contains","file":"app/src/main/python/pan_shim.py","needle":"分享含文件夹但未发现可下载文件"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "登录取链同修目录下钻（contains）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/python/pan_shim.py","needle":"v0.7.93 与游客链同修：目录型分享"},
+    {"type":"contains","file":"app/src/main/python/pan_shim.py","needle":"def _ls2(pdir_fid):"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "判据：含文件夹但没取到文件归 unknown，不判 dead（contains）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"v0.7.93 目录型分享：能列到文件夹但没钻到文件"},
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"分享是文件夹结构，未取到可下载文件（目录可能为空/过深）"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "批量结果把「需登录」与「失效」分开说 + 给登录入口（contains）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"val needLogin = out.rows.count { it.state == \"unknown\" && it.cause.contains(\"登录\") }"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"链接本身没死；在下方贴 cookie 可整批复验"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"val bNeedLogin = batch?.rows?.firstOrNull { it.state == \"unknown\" && it.cause.contains(\"登录\") }"}
+   ]
+  },
+  {
+   "id": "C5",
+   "desc": "版本三处联动 0.7.93/code145（contains）",
+   "checks": [
+    {"type":"contains","file":"version.properties","needle":"versionName=0.7.93"},
+    {"type":"contains","file":"version.properties","needle":"versionCode=145"},
+    {"type":"contains","file":"RELEASES.md","needle":"知源-v0.7.93-目录分享测活修复版-debug.apk"}
+   ]
+  }
+ ]
+}

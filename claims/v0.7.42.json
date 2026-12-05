@@ -1,0 +1,50 @@
+{
+ "version": "0.7.42",
+ "desc": "操作历史留痕根治：WEB| 降级不再误判为异常；7 操作点失败/降级/无法判定都记带状态+原因；操作卡按四态显示。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "shimResult 补 WEB| 分支：能力表 mode=web 降级明确为 Err(不可重试)，不再落 Unknown 返回格式异常",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/core/PlatformAdapter.kt", "needle": "r.data.startsWith(\"WEB|\") -> OpResult.Err(r.data.removePrefix(\"WEB|\"), false)"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "ActivityLog 增 attempt() 统一入口：Outcome 四态 + 三态归一（含降级/无适配器），成败都记带状态+原因",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/ActivityLog.kt", "needle": "enum class Outcome(val mark: String, val label: String)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/ActivityLog.kt", "needle": "fun attempt("},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/ActivityLog.kt", "needle": "if (result.reason.contains(\"网页端\")) { outcome = Outcome.DEGRADED; reason = result.reason }"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "7 个操作点全改走 attempt（重命名/分享/新建/上传/删除/移动/转存），失败分支不再漏记",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "ActivityLog.attempt(ctx, deviceId, ActivityLog.Act.RENAME, nv, r,"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "ActivityLog.attempt(ctx, deviceId, ActivityLog.Act.CREATE_SHARE, f.name, r,"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "ActivityLog.attempt(ctx, deviceId, ActivityLog.Act.MKDIR, nv, r,"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "ActivityLog.attempt(ctx, deviceId, ActivityLog.Act.UPLOAD, File(localPath).name, r,"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "ActivityLog.attempt(ctx, deviceId, ActivityLog.Act.DELETE, f.name, r,"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "ActivityLog.attempt(ctx, deviceId, ActivityLog.Act.MOVE, f.name, r,"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "ActivityLog.attempt(ctx, deviceId, ActivityLog.Act.TRANSFER, (share?.displayName ?: link).take(80), saved,"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "操作历史卡按四态显示状态标记，失败/降级带原因",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "if (kind == \"operation\" && h.reason.isNotBlank()) {"}
+   ]
+  },
+  {
+   "id": "C5",
+   "desc": "版本三处联动 0.7.42/code95",
+   "checks": [
+    {"type": "contains", "file": "version.properties", "needle": "versionName=0.7.42"},
+    {"type": "contains", "file": "version.properties", "needle": "versionCode=95"}
+   ]
+  }
+ ]
+}

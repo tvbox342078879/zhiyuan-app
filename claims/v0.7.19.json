@@ -1,0 +1,22 @@
+{
+ "version": "0.7.19",
+ "desc": "v0.7.18 真机闪退根治（MO-12 复发）+ 闭环机制堵漏。崩溃栈 Vertically scrollable component measured with infinity maximum height：根因是上轮新加的 LinkDownloadScreen 根 Column 套内层 verticalScroll，嵌在 AppShell 外层 verticalScroll(pageScroll) 内 → 内层拿无限高。check_scroll.py 闸其实早建（v0.2.8 根治 MO-12），但未接构建、靠人记跑，上轮漏跑导致复发。两处修：①删 LinkDownloadScreen 内层 verticalScroll，滚动交外层；②机制级——把 check_scroll.py 接进 Gradle preBuild 前置，以后任何新页套未登记滚动直接编译失败，不再靠人记。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "LinkDownloadScreen 内层 verticalScroll 已删（MO-12 崩溃根因）",
+   "checks": [
+    {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState()),"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "MO-12：滚动交 AppShell 外层 pageScroll，内层禁套 verticalScroll"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "check_scroll.py 闸接进 Gradle 编译前置（机制防复发）",
+   "checks": [
+    {"type": "contains", "file": "app/build.gradle.kts", "needle": "val checkScroll = tasks.register(\"checkScroll\")"},
+    {"type": "contains", "file": "app/build.gradle.kts", "needle": "tasks.named(\"preBuild\") { dependsOn(checkScroll) }"}
+   ]
+  }
+ ]
+}

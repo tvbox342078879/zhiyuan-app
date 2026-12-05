@@ -1,0 +1,54 @@
+{
+ "version": "0.7.91",
+ "desc": "净化面板重排 + 登录并入执行步骤（用户「1.把登录加进执行步骤 1对整个面板重新排版，太凌乱拥挤了」）：①执行步骤 4 步→5 步（解析/测活/引流/登录/转存），2×2 Switch 改单行胶囊 chip，登录作为只读「登录态检查」步骤不阻塞流程（已登录=完成、未登录=标注+内联贴 cookie）；②面板重排：整行「展示」巨高按钮降级到标题行小按钮、分享链接卡去掉重复标题缩为 1 行起、结果卡内距压薄、登录卡只在未登录时出现不常驻；③runPurify 转存索引按 label 动态定位，兼容 5 步（工坊）与 4 步（资源提交卡）两种调用不越界。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "登录并入执行步骤：labels/chips/stepOn 扩为 5 项（contains）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"val labels = listOf(\"解析链接\", \"测活（三态）\", \"引流净化\", \"登录\", \"自动转存\")"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"val chips = listOf(\"解析\", \"测活\", \"引流\", \"登录\", \"转存\")"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"mutableStateListOf(true, true, true, true, true)"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "runPurify 登录态检查步骤 + 转存索引按 label 动态定位（contains）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"val idxLogin = labels.indexOf(\"登录\")"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"add(idxLogin, \"未登录\""},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"val idxTransfer = labels.indexOf(\"自动转存\").let { if (it < 0) 3 else it }"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"add(idxTransfer, \"跳过\", \"开关已关闭\")"},
+    {"type":"absent","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"add(3, \"跳过\", \"开关已关闭\")"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "面板重排：单行胶囊 StepChip 替代 2×2 Switch、展示按钮降级（contains + absent）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"private fun RowScope.StepChip(text: String, on: Boolean, enabled: Boolean, onClick: () -> Unit)"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"StepChip(chips[i], stepOn[i], !busy) { stepOn[i] = !stepOn[i] }"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"TextButton(onClick = { showReport = true },"},
+    {"type":"absent","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"for (row in listOf(0, 2))"},
+    {"type":"absent","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"CrystalButton(\"展示\", { showReport = true }, Modifier.fillMaxWidth())"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "登录卡只在登录步骤=未登录时出现（不常驻占屏）（contains）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"if (results.getOrNull(3)?.state == \"未登录\" && link.isNotBlank())"},
+    {"type":"absent","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"if (results.isNotEmpty() && link.isNotBlank()) {\n            PurifyLoginCard"}
+   ]
+  },
+  {
+   "id": "C5",
+   "desc": "版本三处联动 0.7.91/code143（contains）",
+   "checks": [
+    {"type":"contains","file":"version.properties","needle":"versionName=0.7.91"},
+    {"type":"contains","file":"version.properties","needle":"versionCode=143"},
+    {"type":"contains","file":"RELEASES.md","needle":"知源-v0.7.91-净化面板重排与登录入步骤版-debug.apk"}
+   ]
+  }
+ ]
+}

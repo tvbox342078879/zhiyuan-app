@@ -1,0 +1,39 @@
+{
+ "version": "0.7.37",
+ "desc": "恢复被误删的水晶面板（打开/分享/详情三卡）：已完成下载项点击重新弹「打开方式」面板；详情内「打开所在文件夹」仍直跳本地下载目录。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "水晶面板三卡恢复：打开/分享/详情",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "OpenWithCard(\"📱\", \"打开\", Modifier.weight(1f), onOpenApp)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "OpenWithCard(\"📤\", \"分享\", Modifier.weight(1f), onShare)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "OpenWithCard(\"ℹ️\", \"详情\", Modifier.weight(1f), onDetail)"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "已完成下载项点击重新弹面板，未完成项仍进详情",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "if (h.mediaUri.isNotBlank()) openWith = h else openDl = h"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "openWith?.let { h ->\n        OpenWithSheet("}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "详情内打开所在文件夹直跳本地下载目录",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "Text(\"📁 打开所在文件夹\", color = CRYSTAL_PRIMARY)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "openDownloadDir(ctx, prog.mediaUri, prog.name)"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "版本三处联动 0.7.37/code90",
+   "checks": [
+    {"type": "contains", "file": "version.properties", "needle": "versionName=0.7.37"},
+    {"type": "contains", "file": "version.properties", "needle": "versionCode=90"}
+   ]
+  }
+ ]
+}

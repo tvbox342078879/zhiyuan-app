@@ -1,0 +1,67 @@
+{
+  "version": "v0.4.7",
+  "desc": "UC/Quark 403 从根上（接入官方 OAuth）：浏览器授权换 token → 开放平台取直链 + CDN 专用鉴权 Cookie 下载（x_pan_client_id+x_pan_access_token，缺省即 412），失败自动降级网页 Cookie；Kotlin 登录面板加官方授权入口。沙箱无真账号，端到端授权+下载须真机验证，不宣称根治。",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "A接入：quark_openapi.py 完整授权链路（begin→poll→token→open_dlink）+ CDN专用鉴权Cookie，端点/参数按官方源码坐实",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/quark_openapi.py", "needle": "EP_AUTHORIZE_PAGE = '/agent/v1/get_authorize_page_url'"},
+        {"type": "contains", "file": "app/src/main/python/quark_openapi.py", "needle": "def cmd_quark_oauth_begin(plat='quark'):"},
+        {"type": "contains", "file": "app/src/main/python/quark_openapi.py", "needle": "def cmd_quark_oauth_poll(page_code='', plat='quark'):"},
+        {"type": "contains", "file": "app/src/main/python/quark_openapi.py", "needle": "def cmd_quark_oauth_token(aac='', plat='quark'):"},
+        {"type": "contains", "file": "app/src/main/python/quark_openapi.py", "needle": "def cmd_quark_open_dlink(fid, plat='quark'):"},
+        {"type": "contains", "file": "app/src/main/python/quark_openapi.py", "needle": "x_pan_client_id=%s; x_pan_access_token=%s"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "下载链接入：cmd_pan_fetch 官方token优先取链+CDN专用Cookie下载，失败降级网页Cookie，双缺明确报错",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "import quark_openapi as _qo"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "_open_tok = _qo._valid_token(plat)"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "rr = _qo.cmd_quark_open_dlink(file_id, plat)"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "cdn_ck = _qo.cdn_auth_cookie(_open_tok)"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "if not ck and not _open_tok:"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "Kotlin授权入口：QuarkOAuth门面 + CloudLoginSheet官方授权区（浏览器拉起→轮询→token落库，凭证与Cookie分离）",
+      "checks": [
+        {"type": "exists", "file": "app/src/main/java/com/netdisk/app/control/QuarkOAuth.kt"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/QuarkOAuth.kt", "needle": "fun begin(plat: String): OAuthState"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/QuarkOAuth.kt", "needle": "fun poll(pageCode: String, plat: String): OAuthState"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/CloudLoginSheet.kt", "needle": "fun startOAuth()"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/CloudLoginSheet.kt", "needle": "官方授权（推荐·根治下载403）"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "D文案去重：通道错误只留一处非登录态，诊断头单抽不整段嵌套",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "def _diag_head(r):"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "'ERR|%s 下载通道被拒：%s，重绑 Cookie 无效，'"},
+        {"type": "absent", "file": "app/src/main/python/pan_shim.py", "needle": "非登录态问题，重绑 Cookie 无效"}
+      ]
+    },
+    {
+      "id": "C5",
+      "desc": "测试：A接入四项纯函数自检 + 全套 79 项",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/test_dl_engine.py", "needle": "ok('A接入：官方端点+授权会话参数+aac换token参数（纯函数，真机端到端未验证）')"},
+        {"type": "contains", "file": "app/src/main/python/test_dl_engine.py", "needle": "ok('A接入：CDN专用鉴权Cookie拼装（x_pan_client_id+x_pan_access_token）')"},
+        {"type": "contains", "file": "app/src/main/python/test_dl_engine.py", "needle": "ok('A接入：网页Cookie与官方token双缺时明确报错，不再误判')"},
+        {"type": "contains", "file": "app/src/main/python/test_dl_engine.py", "needle": "ok('D文案去重：通道错误只留一处\"非登录态\"')"}
+      ]
+    },
+    {
+      "id": "C6",
+      "desc": "版本联动：version.properties v0.4.7/code30",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.4.7"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=30"}
+      ]
+    }
+  ]
+}

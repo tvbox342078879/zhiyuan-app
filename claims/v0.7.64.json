@@ -1,0 +1,126 @@
+{
+ "version": "0.7.64",
+ "desc": "三项优化：①工坊上锁标志——无权项图标带🔒角标但保留原色(不标灰)，pipelineRightKey 映射宫格与点击共用；②青铜下载线程锁16——默认16/仅8-16两档，黄金32/体验钻石星耀64，Prefs.optionsFor/defaultOf/capOf 同源，RoleGate.threadCap 读同源，UI 只渲染本档可选值，矩阵青铜列改8/16；③改名显示层——底部首页→知源、首页内资源→分享/知源→教程(教程内容改App功能使用指导)，内部id不动保OrderStore持久化。机检 G20/G20b/G20c+FORBID+变异20/21。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "工坊🔒角标保留原色(不标灰)+映射共用",
+   "checks": [
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": "private fun pipelineRightKey(name: String) = when (name)"
+    },
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": "IconTile(icon, if (locked) \"$name 🔒\" else name, CRYSTAL_PRIMARY, heightDp = 84)"
+    },
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": "val locked = !RightsTable.can(role, rk)"
+    }
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "青铜线程锁16/仅8-16，其余档不变",
+   "checks": [
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/control/Prefs.kt",
+     "needle": "const val BRONZE_DEFAULT = 16"
+    },
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/control/Prefs.kt",
+     "needle": "fun optionsFor(r: Role): List<Int> = if (r == Role.GUEST) listOf(8, 16) else OPTIONS"
+    },
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/control/RoleGate.kt",
+     "needle": "fun threadCap(role: Role) = Prefs.capOf(role)"
+    },
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/control/RightsTable.kt",
+     "needle": "\"下载线程上限|8/16|8–32|8–64|8–64|8–64\""
+    },
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": "val threadOpts = Prefs.optionsFor(role)"
+    }
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "改名显示层+教程内容，内部id不动",
+   "checks": [
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": "private fun navLabel(name: String) = when (name)"
+    },
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": "private fun subLabel(name: String) = when (name)"
+    },
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": "PoolCard(\"教程\", \"App 功能使用指导\")"
+    },
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": "Text(navLabel(t), fontSize = 11.sp"
+    }
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "机检 G20-G20c + 变异20/21",
+   "checks": [
+    {
+     "type": "contains",
+     "file": "verify/account_gate.py",
+     "needle": "G20_工坊锁标志"
+    },
+    {
+     "type": "contains",
+     "file": "verify/account_gate.py",
+     "needle": "G20b_改名显示"
+    },
+    {
+     "type": "contains",
+     "file": "verify/account_gate.py",
+     "needle": "G20c_教程内容"
+    },
+    {
+     "type": "contains",
+     "file": "verify/account_gate.py",
+     "needle": "变异21 应 G20b 红"
+    }
+   ]
+  },
+  {
+   "id": "C5",
+   "desc": "版本三处联动 0.7.64/code117",
+   "checks": [
+    {
+     "type": "contains",
+     "file": "version.properties",
+     "needle": "versionName=0.7.64"
+    },
+    {
+     "type": "contains",
+     "file": "version.properties",
+     "needle": "versionCode=117"
+    }
+   ]
+  }
+ ]
+}

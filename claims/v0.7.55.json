@@ -1,0 +1,73 @@
+{
+ "version": "0.7.55",
+ "desc": "账号系统权限联动：作者五档切换由「只换徽章」升级为「真改功能权限+配额+跨设备」。验签身份 baseRole 只作 baseline（防自锁/防误判），新增 activeRole 作全局生效真源；切档/后门/启动 whoami 三方统一改 activeRole，所有屏幕门禁与发布配额统一读 activeRole。补第五档体验 TRIAL（服务端 TIER_QUOTA + 切档 UI + roleOfTier），后门「恢复作者」绕过 tier 联动还原 baseline 并清服务端 test_tier。普通用户验签升级/回退即时跟随、无切档区、不受联动影响。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "验签身份与生效角色分层：baseRole baseline + activeRole 真源",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "fun AppShell(baseRole: Role,"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "var activeRole by remember { mutableStateOf(baseRole) }"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "var authorBaseline by remember { mutableStateOf(baseRole == Role.AUTHOR) }"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "切档五档含体验档 TRIAL，联动 activeRole",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "\"trial\" to \"体验⏱\""},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "onTierChanged = { activeRole = roleOfTier(it) ?: baseRole }"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "\"TRIAL\" -> Role.TRIAL"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "后门恢复作者：绕过 tier 联动、清服务端 test_tier、还原 baseline",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "onRestoreAuthor = { activeRole = Role.AUTHOR }"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "BoardClient.setTestTier(ctx, \"off\")"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "if (authorBaseline) AuthorTierSwitchCard(ctx, onTierChanged, onRestoreAuthor)"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "跨设备：仅测试态套用服务端档，作者真实档不被误判青铜",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "if (r.testTier.isNotBlank()) (roleOfTier(r.tier) ?: Role.AUTHOR) else Role.AUTHOR"}
+   ]
+  },
+  {
+   "id": "C5",
+   "desc": "功能门禁与配额统一读 activeRole（普通用户隔离）",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "ConsoleScreen(deviceId, activeRole, isAuthor)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "if (!authorBaseline) activeRole = baseRole"},
+    {"type": "contains", "file": "verify/account_gate.py", "needle": "G5_门禁读activeRole"}
+   ]
+  },
+  {
+   "id": "C6",
+   "desc": "服务端 TRIAL 档 + 客户端配额映射",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/Tier.kt", "needle": "Role.DIAMOND, Role.TRIAL -> DIAMOND"},
+    {"type": "contains", "file": "verify/account_gate.py", "needle": "G6_服务端TRIAL"}
+   ]
+  },
+  {
+   "id": "C7",
+   "desc": "机检闸 account_gate 接入 ship.sh 正门 + 正反变异自检",
+   "checks": [
+    {"type": "contains", "file": "ship.sh", "needle": "python3 verify/account_gate.py"},
+    {"type": "contains", "file": "verify/account_gate.py", "needle": "SELFTEST_OK 正反向"}
+   ]
+  },
+  {
+   "id": "C8",
+   "desc": "版本三处联动 0.7.55/code108",
+   "checks": [
+    {"type": "contains", "file": "version.properties", "needle": "versionName=0.7.55"},
+    {"type": "contains", "file": "version.properties", "needle": "versionCode=108"}
+   ]
+  }
+ ]
+}

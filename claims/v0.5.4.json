@@ -1,0 +1,30 @@
+{
+  "version": "v0.5.4",
+  "desc": "安装权限声明版。用户真机『提示说我没有安装权限，点开了没有，应该是代码问题』——根因 AndroidManifest 从未声明 REQUEST_INSTALL_PACKAGES，Android 8+ 系统『安装未知应用』设置不出现本应用开关，用户点开无处可点；全代码无安装调起（保存走 MediaStore、打开走 ACTION_VIEW+mime MainActivity.kt:3961），权限声明是唯一缺口。修：Manifest 加该权限。提速项经云取/alist 实证推翻上一轮方案未施工：alist quark_uc 实测 10MB/片并发3，我方 12MB/3片已在最优区间；16并发会否触发412真机未测=无法判定，拒绝拿未验证改动冒充提速。",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "安装权限声明落地：Manifest 含 REQUEST_INSTALL_PACKAGES",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/AndroidManifest.xml", "needle": "android.permission.REQUEST_INSTALL_PACKAGES"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "提速项如实记账：PROGRESS 记录 alist 实证结论 + 不盲改边界",
+      "checks": [
+        {"type": "contains", "file": "PROGRESS.md", "needle": "alist quark_uc 驱动实测 10MB/片、并发 3"},
+        {"type": "contains", "file": "PROGRESS.md", "needle": "撤回细分片/16并发改动，不拿未验证改动冒充提速"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "版本联动：version.properties v0.5.4/code37 + RELEASES 首行登记",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.5.4"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=37"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "知源-v0.5.4-安装权限声明版-debug.apk | 6d013bad6d734865fab05726b29fa834"}
+      ]
+    }
+  ]
+}

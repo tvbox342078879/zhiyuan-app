@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 安装权限根修：Android 8+ 通过 ACTION_VIEW 安装下载到的 APK，必须声明本权限；
+         缺它则系统「安装未知应用」设置里不出现本应用开关，用户点开无反应。 -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!-- 跳转包可见性：targetSdk 35 下 resolveActivity/startActivity 需声明，否则恒判未安装。
+         反馈卡(QQ/微信) + 网盘直连(点链接直接进网盘App指定分享页，跳过浏览器确认框)。 -->
+    <queries>
+        <package android:name="com.tencent.mobileqq" />
+        <package android:name="com.tencent.mm" />
+        <package android:name="com.baidu.netdisk" />
+        <package android:name="com.quarkcloud.quark" />
+        <package android:name="com.uc.browser" />
+        <package android:name="com.aliyun.pan" />
+        <package android:name="com.chinatelecom.cloud" />
+        <package android:name="com.xunlei.downloadprovider" />
+        <package android:name="com.chinamobile.cloud" />
+        <!-- 123盘/115 包名以数字段开头(com.123pan/com.115.netdisk)，AAPT 不接受 <package>；
+             改用 browsable intent 按 host 声明可见性，等价于让系统解析这两家的直连。 -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" android:host="123pan.com" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" android:host="115.com" />
+        </intent>
+        <!-- 打开本机「下载」目录（targetSdk 35 可见性）：目录 mime + 文件管理器包，
+             否则 startActivity/resolveActivity 恒判无 Activity 接 → 打不开下载目录。 -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="vnd.android.document/directory" />
+        </intent>
+        <package android:name="com.android.documentsui" />
+        <package android:name="com.huawei.hidisk" />
+    </queries>
+
+    <application
+        android:name=".NetDiskApp"
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.NetDiskApp"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:usesCleartextTraffic="true"
+        tools:replace="android:usesCleartextTraffic">
+
+        <activity
+            android:name=".ui.MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:theme="@style/Theme.NetDiskApp">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- P0.74 统一分享通道：网页端/其他 App 复制分享链接后「分享到知源」直接导入资源表单 -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <!-- 原生分享：低版本(API<29)绝对路径转 content:// 给微信/QQ 等三方 app。
+             API29+ 走 MediaStore content:// 不经此 provider。authority 与 shareDownloadedFile 内一致。 -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+        <service
+            android:name=".control.DownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+    </application>
+</manifest>

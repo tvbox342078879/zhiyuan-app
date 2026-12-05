@@ -1,0 +1,38 @@
+{
+ "version": "0.7.46",
+ "desc": "新建文件夹层级修正：原逻辑选中 DIR 时把 f.id 当 parent，新文件夹建进选中项内部；改固定用当前目录 dirStack.lastOrNull()，与选中项平级、与上传口径一致。同版建 ship.sh 出包正门 + gradle 缓存。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "mkdirParent 固定取当前目录，不再用选中项 f.id",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "mkdirParent = dirStack.lastOrNull()?.first ?: \"0\""},
+    {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "mkdirParent = if (f.kind == FileKind.DIR) f.id else"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "出包正门 ship.sh 建立（机检前置→编译→出包→md5回填→交付）",
+   "checks": [
+    {"type": "contains", "file": "ship.sh", "needle": "python3 verify/claim_gate.py"},
+    {"type": "contains", "file": "ship.sh", "needle": "SHIP_OK | ver="}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "gradle 开缓存与并行",
+   "checks": [
+    {"type": "contains", "file": "gradle.properties", "needle": "org.gradle.caching=true"},
+    {"type": "contains", "file": "gradle.properties", "needle": "org.gradle.parallel=true"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "版本三处联动 0.7.46/code99",
+   "checks": [
+    {"type": "contains", "file": "version.properties", "needle": "versionName=0.7.46"},
+    {"type": "contains", "file": "version.properties", "needle": "versionCode=99"}
+   ]
+  }
+ ]
+}

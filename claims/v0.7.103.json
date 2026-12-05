@@ -1,0 +1,36 @@
+{
+  "version": "0.7.103",
+  "code": 155,
+  "date": "2026-12-04",
+  "apk": "知源-v0.7.103-ANR根治清单懒加载版-debug.apk",
+  "summary": "真机 ANR 根治（主线程 4000ms 无响应）：两处全铺列表（六步清单树 + PurifyCleanDialog）改 LazyColumn——几千项文件一次性 measure ≈2 万 Compose 节点卡主线程，改后只组合可见项；cmd_pan_share_ls 62s 根治：_baidu_collect 串行 DFS 改层级 BFS 并发（8 线程池，按层拉取无递归死锁），mock 自测 7 条全量+层级正确",
+  "claims": [
+    {
+      "id": "C1",
+      "scope": "清单树与清单弹窗 ANR 根治",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "v0.7.103 ANR 根治"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "import androidx.compose.foundation.lazy.LazyColumn"}
+      ],
+      "landing": "MainActivity.kt 六步清单树 LazyColumn + PurifyCleanDialog LazyColumn，measure 与可见项数成正比"
+    },
+    {
+      "id": "C2",
+      "scope": "share_ls 62s 根治：_baidu_collect 层级 BFS 并发",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/pan.py", "needle": "ThreadPoolExecutor(max_workers=8)"},
+        {"type": "contains", "file": "app/src/main/python/pan.py", "needle": "层级 BFS：frontier=(dir_path, prefix, depth)"}
+      ],
+      "landing": "pan.py _baidu_collect 重写：每层目录 8 并发拉取，输出契约不变（out 条目+返回 err 空串）"
+    },
+    {
+      "id": "C3",
+      "scope": "自测与登记",
+      "checks": [
+        {"type": "contains", "file": "RELEASES.md", "needle": "知源-v0.7.103-ANR根治清单懒加载版-debug.apk | ⏳待构建"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.7.103 | 155"}
+      ],
+      "landing": "mock 并发自测 PASS（ROOT+/A+/B 同层并发、/A/A1 二层、7 条全量层级正确）；RELEASES 0.7.103/155 登记"
+    }
+  ]
+}

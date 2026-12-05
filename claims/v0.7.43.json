@@ -1,0 +1,56 @@
+{
+ "version": "0.7.43",
+ "desc": "历史可读化根治：条目带动作名+上下文（旧名→新名/浏览路径）；补 BROWSE_DIR 让看目录进浏览历史；同目录 60s 节流。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "HistoryItem 加 act/detail 可空字段 + JSONL 读写，老记录空值兼容",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/HistoryStore.kt", "needle": "val act: String = \"\","},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/HistoryStore.kt", "needle": "val detail: String = \"\","},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/HistoryStore.kt", "needle": "if (act.isNotBlank()) put(\"act\", act)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/HistoryStore.kt", "needle": "act = o.optString(\"act\"), detail = o.optString(\"detail\"),"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "Act 新增 BROWSE_DIR 归 browse 桶，门面内同目录 60s 节流",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/ActivityLog.kt", "needle": "BROWSE_DIR(\"查看目录\", \"browse\"),"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/ActivityLog.kt", "needle": "System.currentTimeMillis() - recent.ts < 60_000L) return"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "record/operation/attempt 三入口统一回填 act/detail，业务点零改全带",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/ActivityLog.kt", "needle": "act = item.act.ifBlank { act.audit },"},
+    {"type": "count", "file": "app/src/main/java/com/netdisk/app/control/ActivityLog.kt", "needle": "act = act.audit, detail = detail", "min": 2}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "enterDir 写入浏览目录事件，带完整路径 trail",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "ActivityLog.Act.BROWSE_DIR, HistoryItem("},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "val trail = dirStack.map { it.second }.joinToString(\"/\")"}
+   ]
+  },
+  {
+   "id": "C5",
+   "desc": "HistoryBody 显示动作名与上下文，老记录空值不显示",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "val actTxt = if (h.act.isBlank()) \"\" else \"${h.act} · \""},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "if (h.detail.isNotBlank()) {"}
+   ]
+  },
+  {
+   "id": "C6",
+   "desc": "版本三处联动 0.7.43/code96",
+   "checks": [
+    {"type": "contains", "file": "version.properties", "needle": "versionName=0.7.43"},
+    {"type": "contains", "file": "version.properties", "needle": "versionCode=96"}
+   ]
+  }
+ ]
+}

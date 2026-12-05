@@ -1,0 +1,6 @@
+{
+  "version": 3,
+  "name": "zhiyuan-source-harvest-rules",
+  "note": "源头采料源清单底座：类目源配置 + 通用解析契约。新增源只加 sources.json 条目，不改 App 代码。",
+  "updated": "2026-11-30"
+}

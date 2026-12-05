@@ -1,0 +1,43 @@
+{
+  "version": "v0.6.0",
+  "desc": "UC视频HLS静默回退根治。用户07:03装v0.5.9后重下仍失败、报错只有探测诊断无HLS诊断——『时间对不上=旧记录』判断被证伪。根因：v0.5.9 HLS分支两处pass全吞失败原因（import hls_engine异常3572 / download_hls返NOT_HLS3569），真机永远只看到通用下载SIZE_MISMATCH、看不到HLS为何没生效。修：①新增_inline_hls_download内联兜底（与hls_engine.download_hls同源、Chaquopy动态import失败自动切、M7薄壳内联例外登记）；②HLS分支禁静默吞——import失败切内联而非pass，HLS明确失败带HLS诊断直接透出不回退，仅确证非m3u8(NOT_HLS)才回退通用、且回退失败附『HLS未生效:原因』。普通文件/夸克/其它平台零影响。",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "新增_inline_hls_download内联兜底：读m3u8/AES-128拒绝/ts分片urljoin补全/按序拼接/诊断写obs，与hls_engine同源",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "def _inline_hls_download(url, dest, headers, state_file=None, timeout=60,"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "_up.urljoin(url, line)"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "return 'ERR|NOT_HLS|'"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "HLS诊断["}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "HLS分支禁静默吞：import失败切内联兜底（不再except pass），HLS明确失败直接透出不回退",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "_hls_fn = _inline_hls_download  # Chaquopy import 失败 → 内联兜底"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "return _hr  # HLS 明确失败，自带 HLS诊断，直接透出不回退"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "if _hr.startswith('ok|'):"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "仅确证非m3u8才回退通用，回退失败附HLS未生效原因（真机可见），通用下载抽成_generic_dl单一入口",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "def _generic_dl():"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "return _r + '｜HLS未生效:' + _hls_why"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "_hls_why = 'HLS读清单非m3u8(头=%s)'"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "版本联动：version.properties v0.6.0/code43 + RELEASES首行登记",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.6.0"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=43"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "知源-v0.6.0-HLS静默回退根治版-debug.apk"}
+      ]
+    }
+  ]
+}

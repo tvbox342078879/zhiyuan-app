@@ -1,0 +1,41 @@
+{
+ "version": "0.7.35",
+ "desc": "「打开方式」三卡极简命名：系统应用/查看详情/分享 改为 打开/详情/分享，去掉副标题。仅文案改动，三卡回调 onOpenApp/onShare/onDetail 与底层能力零改。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "三卡极简标题：打开 / 分享 / 详情，无副标题",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "OpenWithCard(\"📱\", \"打开\", Modifier.weight(1f), onOpenApp)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "OpenWithCard(\"📤\", \"分享\", Modifier.weight(1f), onShare)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "OpenWithCard(\"ℹ️\", \"详情\", Modifier.weight(1f), onDetail)"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "旧文案残留清零：系统应用作卡片标题、查看详情作卡片标题、副标题函数签名均不在",
+   "checks": [
+    {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "OpenWithCard(\"📱\", \"系统应用\""},
+    {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "OpenWithCard(\"ℹ️\", \"查看详情\""},
+    {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "private fun OpenWithCard(emoji: String, title: String, sub: String"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "三卡回调与底层能力零改：onOpenApp/onShare/onDetail 签名仍在",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "onOpenApp: () -> Unit,"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "onShare: () -> Unit,"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "onDetail: () -> Unit,"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "版本三处联动 0.7.35/code88",
+   "checks": [
+    {"type": "contains", "file": "version.properties", "needle": "versionName=0.7.35"},
+    {"type": "contains", "file": "version.properties", "needle": "versionCode=88"}
+   ]
+  }
+ ]
+}

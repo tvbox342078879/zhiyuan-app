@@ -1,0 +1,69 @@
+{
+  "version": "0.7.104",
+  "code": 156,
+  "date": "2026-12-04",
+  "apk": "知源-v0.7.104-流程八项优化版-debug.apk",
+  "summary": "七步流程八项优化：P1 台账分链接门禁（CleanItem.link 来源字段，只锁同链接转存，其它来源只提示）；P2 删 run() 台账过宽拦截（锁只留转存按钮一处）；P3「已处理」三选一处置留痕（purify_disposed.json），「撤销」改「移出台账」；P4 标待净化默认排除出转存 + 仅登记入口；P5 批量单条转存先过黑名单（列清单剔除后按顶层 fid 转存）；P6 批量板叠放（keepBatch 不互清）；P7 黑名单两粒度（文件名/路径，pan.py 两类条目过滤+shim addp）；P8 空链接登录先选平台（PurifyLoginCard platOverride）",
+  "claims": [
+    {
+      "id": "C1",
+      "scope": "P1+P2 台账分链接门禁与删过宽拦截",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "val link: String = \"\""},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "v0.7.104 P1：门禁只锁「当前链接」的台账项"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "其它链接待处置 $otherLedgerN 项 · 不拦本次转存"}
+      ],
+      "landing": "MainActivity.kt CleanItem.link 字段+saveLedger/loadLedger 带 link+curLedger 分区；run() 台账拦截已删（锁只在转存按钮）"
+    },
+    {
+      "id": "C2",
+      "scope": "P3+P4 处置留痕与待净化默认不转存",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "purify_disposed.json"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "确认保留 · 关账（留痕）"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "v0.7.104 P4：标待净化默认排除出本次转存"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "仅登记：把清单标待净化 $pendN 项直接入台账"}
+      ],
+      "landing": "disposeTarget 三选一对话框+处置动作落 purify_disposed.json；pendingClean 勾选翻转 checked=false；台账卡仅登记按钮"
+    },
+    {
+      "id": "C3",
+      "scope": "P5+P6 批量单条转存过黑名单与批量板叠放",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "v0.7.104 P5：批量单条转存先过黑名单"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "整包 $bn 项均被黑名单拦截，取消转存"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "fun runPipeline(keepBatch: Boolean)"}
+      ],
+      "landing": "saveOne 先 cmd_pan_share_ls，blocked_n>0 按顶层 fid 选择转存（quark/uc 传 fids、百度走 cmd_pan_save_sel）；onPurify keepBatch=true"
+    },
+    {
+      "id": "C4",
+      "scope": "P7 黑名单两粒度（Python 真身）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/pan.py", "needle": "路径条目（dict.path）：分享内完整路径归一化匹配，目录条目连子树一起拦"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "addp=按分享内完整路径（目录连子树拦，不误杀同名）"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "加入黑名单·按路径（仅拦此分享路径）"}
+      ],
+      "landing": "pan.py _blacklist_filter 两类条目（自测 7/7 PASS：同名/子树/斜杠容错）；shim _blacklist_key/_blacklist_disp/addp/remove 展示串兼容；Kotlin 菜单两粒度二选一"
+    },
+    {
+      "id": "C5",
+      "scope": "P8 空链接登录入口",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "platOverride: String = \"\""},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "v0.7.104 P8：没贴链接也能登录"}
+      ],
+      "landing": "PurifyLoginCard 加 platOverride；第 4 步空链接时平台选择行→选完贴 cookie"
+    },
+    {
+      "id": "C6",
+      "scope": "版本联动与登记",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.7.104"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=156"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.7.104 | 156"}
+      ],
+      "landing": "version.properties/RELEASES/claim 三处联动 0.7.104/156"
+    }
+  ]
+}

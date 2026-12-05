@@ -1,0 +1,33 @@
+{
+ "version": "0.7.28",
+ "desc": "E4 InvocationTargetException 真因被吞根治（v0.7.27 真机图 E4 FAIL：native 加载失败 InvocationTargetException 空消息）。根因：TurboDlNative.kt:99 只取 e.message，InvocationTargetException.message 常为空、真因在 cause 链被吞。改：①describe() 展开 cause 链(4层)+阶段标记 phase，真因显式显示；②init 开头用主 dex classLoader 预加载 turbodl_engine.so，消除 InMemoryDexClassLoader 找不到 so 这类失败。三态诚实不变，下载仍 Python 兜底。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "describe() 展开异常 cause 链 + 阶段标记，真因不再被吞",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/TurboDlNative.kt", "needle": "private fun describe(e: Throwable): String"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/TurboDlNative.kt", "needle": "cur = cur.cause"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/TurboDlNative.kt", "needle": "detail = \"native@${phase}失败：${describe(e)}；$preloadNote\""}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "init 开头预加载 turbodl_engine.so，消除 InMemoryDexClassLoader 找不到 so 这类失败",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/TurboDlNative.kt", "needle": "System.loadLibrary(\"turbodl_engine\")"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/TurboDlNative.kt", "needle": "preloadNote = \"so预加载OK\""}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "阶段标记覆盖每个反射步骤、云取 so+dex 仍原样入位、下载仍 Python 兜底（未走偏）",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/TurboDlNative.kt", "needle": "phase = \"loadPackaged(System.loadLibrary)\""},
+    {"type": "exists", "file": "app/src/main/jniLibs/arm64-v8a/libturbodl_engine.so"},
+    {"type": "exists", "file": "app/src/main/assets/turbodl/yunget.dex"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "下载仍走 Python 引擎兜底"}
+   ]
+  }
+ ]
+}

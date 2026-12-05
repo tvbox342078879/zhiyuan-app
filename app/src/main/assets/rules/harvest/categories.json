@@ -1,0 +1,15 @@
+{
+  "categories": [
+    { "id": "netdisk", "name": "网盘", "emoji": "📦", "shortcut": "!盘", "weight": 1.0 },
+    { "id": "book", "name": "书籍", "emoji": "📚", "shortcut": "!书", "weight": 1.0 },
+    { "id": "academic", "name": "学术", "emoji": "📄", "shortcut": "!学术", "weight": 1.0 },
+    { "id": "music", "name": "音乐", "emoji": "🎵", "shortcut": "!音乐", "weight": 1.0 },
+    { "id": "anime", "name": "动漫", "emoji": "🎬", "shortcut": "!动漫", "weight": 1.0 },
+    { "id": "software", "name": "软件", "emoji": "💻", "shortcut": "!软件", "weight": 1.0 },
+    { "id": "info", "name": "资讯", "emoji": "📰", "shortcut": "!资讯", "weight": 0.8 }
+  ],
+  "filters": [
+    { "id": "all", "name": "全部" },
+    { "id": "safe", "name": "安全过滤" }
+  ]
+}

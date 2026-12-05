@@ -1,0 +1,15 @@
+{
+ "version": "0.7.20",
+ "desc": "E3 游客取链 401 诊断补全：真机六环页已 work（MO-12 根治生效），但 E3 FAIL(http_401) 只剩状态码、无法分辨风控/失效/需登录。根因 pan_shim.py 失败分支只带 rs，丢了 http_get_cookie_aware(err_body=True) 已回传的服务端正文 (code, body)。改一处：401 分支把正文片段（去换行、截160字）拼进 detail，E3 一眼可辨——落地「搬过来自己会修」。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "游客取链 download 失败分支把服务端响应正文带进 detail（E3 自修能力）",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "游客取链 download 请求失败(%s)%s"},
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "payload[1]"},
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "body_hint"}
+   ]
+  }
+ ]
+}

@@ -1,0 +1,40 @@
+{
+ "version": "0.7.51",
+ "desc": "历史写入全量接全：PanDownload 直写绕过门面根治，新增 ActivityLog.download 统一门面收编三条下载路径，加 history_align_check 机制闸防再漏。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "新增 ActivityLog.download 统一门面（去重+act+审计）",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/ActivityLog.kt", "needle": "fun download(ctx: Context, deviceId: String, item: HistoryItem): String"},
+    {"type": "order", "file": "app/src/main/java/com/netdisk/app/control/ActivityLog.kt", "def": "fun download(ctx: Context, deviceId: String, item: HistoryItem): String", "call": "fun audit(ctx: Context"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "两条下载路径收编到门面，PanDownload 不再直写",
+   "checks": [
+    {"type": "count", "file": "app/src/main/java/com/netdisk/app/control/PanDownload.kt", "needle": "ActivityLog.download(ctx", "min": 1},
+    {"type": "absent", "file": "app/src/main/java/com/netdisk/app/control/PanDownload.kt", "needle": "HistoryStore(ctx, \"download\")"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "ActivityLog.download(ctx, \"local\", newItem)"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "历史门面对齐机制闸接入 ship.sh",
+   "checks": [
+    {"type": "contains", "file": "ship.sh", "needle": "python3 verify/history_align_check.py"},
+    {"type": "contains", "file": "verify/history_align_check.py", "needle": "0 业务点绕过"},
+    {"type": "contains", "file": "verify/history_align_check.py", "needle": "HistoryStore\\([^)]*\\)\\s*\\.add\\("}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "版本三处联动 0.7.51/code104",
+   "checks": [
+    {"type": "contains", "file": "version.properties", "needle": "versionName=0.7.51"},
+    {"type": "contains", "file": "version.properties", "needle": "versionCode=104"}
+   ]
+  }
+ ]
+}

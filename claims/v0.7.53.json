@@ -1,0 +1,40 @@
+{
+ "version": "0.7.53",
+ "desc": "百度新建真机 errno=2 根治：v0.7.52 误用 /api/filemanager?opera=mkdir（非新建契约，真机 errno=2），改走 web 端 /api/create?a=commit，path 传含新名的完整路径；机检 T6/T7 同步改正并加「path=完整路径」「errno=2 不吞码」断言防回归。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "百度新建真身改用 /api/create?a=commit 且 path 为完整目标路径",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "/api/create?a=commit&channel=chunlei&web=1"},
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "base + '/' + name"},
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "'isdir': '1'"},
+    {"type": "order", "file": "app/src/main/python/pan_shim.py", "def": "def _baidu_mkdir(parent_path, name, plat='baidu'):", "call": "def cmd_pan_mkdir(parent_fid, name, platform):"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "errno 释义补 errno=2/(-8) 便于真机定位",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "'2': '参数错误/目标路径的父目录不存在"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "出包机检 T6/T7 契约锚点同步改对并新增防回归断言",
+   "checks": [
+    {"type": "contains", "file": "verify/capability_check.py", "needle": "'/api/create?a=commit'"},
+    {"type": "contains", "file": "verify/capability_check.py", "needle": "T7 百度新建 path=完整路径（防 errno=2 回归）"},
+    {"type": "contains", "file": "verify/capability_check.py", "needle": "T7 百度新建 errno=2 不吞码（真机那次）"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "版本三处联动 0.7.53/code106",
+   "checks": [
+    {"type": "contains", "file": "version.properties", "needle": "versionName=0.7.53"},
+    {"type": "contains", "file": "version.properties", "needle": "versionCode=106"}
+   ]
+  }
+ ]
+}

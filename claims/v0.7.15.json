@@ -1,0 +1,53 @@
+{
+ "version": "0.7.15",
+ "desc": "v0.7.14 交付末尾遗留三项一次做完 + 4 家取链补全。①首页排版：资源 tab 顶部常驻搜索卡（v15 效果稿，搜索资源与群聊+范围切换）——用户认可形态落地；②搜索范围扩资源+群聊：公告搜索页与资源卡共用 query，加范围 chips（全部/资源/群聊），结果分组；群聊命中从 ImHub.loadChatHistory()（云端账本 CHAT 历史，真实数据源）IO 拉取，未连接广场如实提示，不造假；③4 家取链补全（遇问题先去云取取证，全复用现成 HTTP/DL_SPECS 通道，不新造）：蓝奏 acw_sc__v2 反爬 Cookie（云取 LanzouApi.kt:216-237 逐指令 port，40 位 arg1→位置表重排→mask XOR）+ 下载页 downprocess 参数双路解析（data 对象/固定变量名），139 分享接口 AES-CBC body（IV 前置+PKCS7，云取 C139Api.kt:131-155，密钥 PVGDwmcvfs1uV3d1）+ Authorization(pc:账号:authToken) 解账号 + dlFromOutLinkV3→redrUrl，优享 AES-ECB 时间戳（云取 ILanzouApi buildUrl，密钥 lanZouY-disk-app）+ appToken/uuid 取链；光雅设备签名/captcha 盾未入 dump，保留明确 ERR 不假绿。加密走新建 pan_aes.py（纯 Python AES-128/192/256 ECB/CBC，零第三方依赖，Chaquopy 只有 pypdf 装不了 pycryptodome，FIPS-197/NIST 标准向量 self_check 全过）。诚实边界：139 coID、蓝奏文件页结构/提取码、优享 appToken/uuid 强依赖真机凭证，沙箱只落地算法与参数构造，端到端列真机取证；光雅未取证项明确 ERR；下载历史上云（P1-3）涉隐私本轮仍未做，需单独点头；群聊本地无持久化消息，命中范围=云端账本已存历史，实时广场未连接则为空，不造假。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "纯 Python AES 模块（零第三方依赖 + FIPS-197/NIST 标准向量自测）",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/python/pan_aes.py", "needle": "def ecb_encrypt"},
+    {"type": "contains", "file": "app/src/main/python/pan_aes.py", "needle": "def cbc_encrypt"},
+    {"type": "contains", "file": "app/src/main/python/pan_aes.py", "needle": "69c4e0d86a7b0430d8cdb78070b4c55a"},
+    {"type": "contains", "file": "app/src/main/python/pan_aes.py", "needle": "7649abac8119b246cee98e9b12e9197d"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "4 家取链算法落地（蓝奏 acw_sc__v2 / 139 AES-CBC body / 优享 AES-ECB 时间戳 / 光雅明确 ERR）",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "def _lanzou_acw_sc_v2"},
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "def _lanzou_ajax_params"},
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "def _139_encrypt_body"},
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "def _ilanzou_aes_timestamp"},
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "d2c7186598ab1a508a4f6064e4fa746323ab17c6"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "搜索范围扩资源+群聊：范围 chips + 结果分组 + 群聊真实历史来源",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "var searchScope by remember"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "ImHub.loadChatHistory(100)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "群聊 · ${chatHits.size} 条"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "资源 · ${hits.size} 条"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "资源 tab 顶部常驻搜索卡（v15 效果稿形态）",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "搜索资源与群聊"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "v0.7.15 常驻搜索卡"}
+   ]
+  },
+  {
+   "id": "C5",
+   "desc": "import ImHub + matches 尊重群聊范围不混资源",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "import com.netdisk.app.im.ImHub"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "if (searchScope == \"群聊\") return false"}
+   ]
+  }
+ ]
+}

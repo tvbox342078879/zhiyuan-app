@@ -1,0 +1,54 @@
+{
+ "version": "0.7.83",
+ "desc": "引擎文案净化：把参考项目名称痕迹从 App 可见文案、源码注释/docstring、当前有效文档中统一换为中性说法；删除全仓零引用的冗余 dex 资产（10.7MB）。证据链：211 处改动行全部为文案/注释行，无任何纯代码逻辑行变化；常量值/UA/query/JNI 签名/KEY_TABLE 逐字未动；沙箱正反向验证全过（BUILD SUCCESSFUL rc=0、claim 5/5、account 234/234、py_compile 全绿、APK 内 12 dex 痕迹归零、bridge 类仍在 classes8/9）。历史归档（RELEASES/PROGRESS/旧 claim desc）按不篡改历史原则保留；指向被改源码的 7 条 claim needle 同步，指向已废弃代码的 red needle 不动。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "App 可见文案 + 源码注释痕迹归零（absent）",
+   "checks": [
+    {"type":"absent","file":"app/src/main/java/com/netdisk/app/ui/TreasureScreen.kt","needle":"云取"},
+    {"type":"absent","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"云取"},
+    {"type":"absent","file":"app/src/main/java/com/netdisk/app/control/TurboDlNative.kt","needle":"云取"},
+    {"type":"absent","file":"app/src/main/python/pan_shim.py","needle":"云取"},
+    {"type":"absent","file":"README.md","needle":"云取"},
+    {"type":"absent","file":"app/src/main/java/dev/turbodl/nativebridge/NativeBridge.kt","needle":"yunget.dex"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "冗余 dex 资产已删（零引用，删后不影响功能）",
+   "checks": [
+    {"type":"absent_file","file":"app/src/main/assets/turbodl/yunget.dex"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "功能载体完好：bridge 的 5 个 native 方法与 so 加载链未动",
+   "checks": [
+    {"type":"count","file":"app/src/main/java/dev/turbodl/nativebridge/NativeBridge.kt","needle":"external fun","min":5},
+    {"type":"contains","file":"app/src/main/java/dev/turbodl/nativebridge/NativeBridge.kt","needle":"external fun nCapabilities(): String?"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/control/TurboDlNative.kt","needle":"System.loadLibrary"},
+    {"type":"exists","file":"app/src/main/jniLibs/arm64-v8a/libturbodl_engine.so"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "关键逻辑常量逐字未动（value 本身）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/python/dl_engine.py","needle":"FP_PREFIX = 64 * 1024"},
+    {"type":"contains","file":"app/src/main/python/dl_engine.py","needle":"STALL_TIMEOUT = 45"},
+    {"type":"contains","file":"app/src/main/python/dl_engine.py","needle":"_CURL_UA = 'curl/8.4.0'"},
+    {"type":"contains","file":"app/src/main/python/pan115_crypto.py","needle":"KEY_TABLE"}
+   ]
+  },
+  {
+   "id": "C5",
+   "desc": "版本三处联动 0.7.83/code135",
+   "checks": [
+    {"type":"contains","file":"version.properties","needle":"versionName=0.7.83"},
+    {"type":"contains","file":"version.properties","needle":"versionCode=135"},
+    {"type":"contains","file":"RELEASES.md","needle":"知源-v0.7.83-引擎文案净化版-debug.apk"}
+   ]
+  }
+ ]
+}

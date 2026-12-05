@@ -1,0 +1,72 @@
+{
+ "version": "0.7.80",
+ "desc": "源头采料四 tab 重排 + 我的源增删（用户「一起做，施工」）：顶部四抽屉 tab（源清单/详情5步/选网盘/选类目）+ 搜索框常驻；我的源独立 SP 层（不被清单更新覆盖）+ 一键探测（真实 GET 只认 JSON对象数组/含网盘链的HTML，探测失败不落库）；内置源只读可停用、我的源可增删改；我的源合并进 harvest 参与搜索；选网盘默认全选可切换本地过滤；选类目接教材快照2865条做年级→学科→版本三步本地筛选。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "四 tab 抽屉 + 搜索框常驻（源清单/详情/选网盘/选类目）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"var drawer by remember { mutableStateOf(\"\") }   // \"\" / \"src\" / \"detail\" / \"pan\" / \"edu\""},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"\"src\" to \"源清单 ${builtinSrc.size + mySources.size}\","},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"\"pan\" to \"选网盘 ${selPans.size}/${allPans.size}\","},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"// ── 抽屉④ 选类目：教育资源三步（年级→学科→版本），教材快照本地筛 ──"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"// 主角：搜索框，常驻，永远在四个抽屉上方"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "我的源独立 SP 层，清单更新不覆盖 + 内置源可停用",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/control/MySourcesStore.kt","needle":"private const val SP = \"zhiyuan_my_sources\""},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/control/MySourcesStore.kt","needle":"private const val KEY_DISABLED_BUILTIN = \"disabled_builtin\""},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/control/MySourcesStore.kt","needle":"fun toggleBuiltin(ctx: Context, id: String): Set<String>"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "一键探测：真实 GET，只认 JSON对象数组/含网盘链HTML，失败不落库",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/control/MySourcesStore.kt","needle":"suspend fun probe(ctx: Context, urlRaw: String, name: String, category: String): ProbeResult"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/control/MySourcesStore.kt","needle":"没识别到可解析的数据（既非 JSON 对象数组，也无网盘链接），换个网址试试"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"private fun AddSourceDialog("}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "我的源合并进 harvest 参与搜索（同 SourceConfig 结构，天然去重/健康台账）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"val rules = base.copy(sources = builtin + enabledMine)"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"val enabledMine = mySources.filter { it.enabled }"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"val builtin = base.sources.filterNot { it.id in disabledBuiltin }"}
+   ]
+  },
+  {
+   "id": "C5",
+   "desc": "选网盘默认全选可切换 + 结果按链接域名本地过滤",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"var selPans by remember { mutableStateOf<Set<String>>(allPans.map { it.first }.toSet()) }"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"val shown = r.items.filter { panOf(it.link) in selPans }"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"fun panOf(link: String): String {"}
+   ]
+  },
+  {
+   "id": "C6",
+   "desc": "选类目：教材快照2865条本地三步筛选，不联网不伪造",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/control/EduCatalog.kt","needle":"object EduCatalog {"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"stepRow(\"年级\", EduCatalog.options(ctx, \"grade\"), eduGrade) { eduGrade = it }"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"val eduBooks = remember(eduGrade, eduSubject, eduVersion, eduKw) {"},
+    {"type":"absent","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"sharecode=SMBRCYGNCT"}
+   ]
+  },
+  {
+   "id": "C7",
+   "desc": "版本三处联动 0.7.80/code132",
+   "checks": [
+    {"type":"contains","file":"version.properties","needle":"versionName=0.7.80"},
+    {"type":"contains","file":"version.properties","needle":"versionCode=132"},
+    {"type":"contains","file":"RELEASES.md","needle":"知源-v0.7.80-源头采料四tab我的源版-debug.apk"}
+   ]
+  }
+ ]
+}

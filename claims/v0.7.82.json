@@ -1,0 +1,50 @@
+{
+ "version": "0.7.82",
+ "desc": "宝藏改名为 SOP（用户「把宝藏改名为sop」）：内部 id「宝藏」保持不动（OrderStore 持久化/when 渲染/图标 case/右权 key 宝藏页/机检 needle 全依赖它），只改用户可见文案——底栏显示名走 navLabel 映射「宝藏→SOP」、SOP 页首页标题/锁定页标题/方向盘 label、首页功能指导 key、密码箱展示名，共 6 处显示改为 SOP；账户门禁 234/234 未破坏。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "底栏显示名走 navLabel 映射，内部 id 不变：宝藏→SOP",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"\"宝藏\" -> \"SOP\"   // 内部 id 不动，仅显示名改为 SOP（知识库）"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"Text(navLabel(t), fontSize = 11.sp,"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "SOP 页用户可见文案改名：首页标题/锁定页标题/方向盘 label",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/TreasureScreen.kt","needle":"Text(\"SOP · 知识库\", style = MaterialTheme.typography.headlineSmall, color = T_PRIMARY)"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/TreasureScreen.kt","needle":"Text(\"🔒 SOP · 知识库\", style = MaterialTheme.typography.titleMedium, color = T_PRIMARY)"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/TreasureScreen.kt","needle":"label = if (level == 2 && idx >= 0) \"${idx + 1}/${list.size}\" else \"SOP\","}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "首页功能指导 key + 密码箱展示名改为 SOP",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"\"SOP\" to \"钻石+解锁的知识库；当前档位 ${myTier.label}，可到权益页验证升级。\""},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"\"console\" to \"中台\", \"profile\" to \"权益\", \"treasure\" to \"SOP\", \"cloudstate\" to \"五态分类\","}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "内部 id 与右权 key 未动（改名只落显示层）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"\"宝藏\" -> TreasureScreen(activeRole)"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"add(\"宝藏\")   // 知识库：每次修复留痕，可溯源（首版云盘/百度 9 条 SOP）"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/TreasureScreen.kt","needle":"val treasureLocked = !RightsTable.can(role, \"宝藏页\")"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/control/RightsTable.kt","needle":"\"宝藏页|-|-|-|+|+\""}
+   ]
+  },
+  {
+   "id": "C5",
+   "desc": "版本三处联动 0.7.82/code134",
+   "checks": [
+    {"type":"contains","file":"version.properties","needle":"versionName=0.7.82"},
+    {"type":"contains","file":"version.properties","needle":"versionCode=134"},
+    {"type":"contains","file":"RELEASES.md","needle":"知源-v0.7.82-宝藏改名SOP版-debug.apk"}
+   ]
+  }
+ ]
+}

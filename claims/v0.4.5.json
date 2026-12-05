@@ -1,0 +1,64 @@
+{
+  "version": "v0.4.5",
+  "desc": "UC下载403文案根治：通道类判定从仅百度扩成通用（非百度403/412签名类归通道），兜底文案不再误导重绑Cookie，诊断头带出供真机定真因。承诺落点写死可机检，缺一即 rc=1 拦出包。",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "锚点落盘：PROGRESS.md 顶部 v0.4.5 在途",
+      "checks": [
+        {"type": "contains", "file": "PROGRESS.md", "needle": "v0.4.5 UC下载403文案根治"},
+        {"type": "contains", "file": "PROGRESS.md", "needle": "_cdn_errno_hint"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "_cdn_errno_hint 从仅百度扩成通用：非百度 403/412 + 签名/鉴权词归通道类",
+      "checks": [
+        {"type": "absent", "file": "app/src/main/python/pan_shim.py", "needle": "    if plat != 'baidu':\n        return ''"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "_CDN_CHANNEL_HINT = '直链签名/鉴权被 CDN 拒绝（签名时效或风控，非登录态）'"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "if ('403' in s or '412' in s) and any(k in s for k in ('鉴权', '签名', '风控', '直链')):"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "cmd_pan_fetch 通道类兜底文案带平台名、明确重绑无效",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "ERR|%s 下载通道被拒（%s）：非登录态问题，重绑 Cookie 无效；"},
+        {"type": "absent", "file": "app/src/main/python/pan_shim.py", "needle": "ERR|百度下载通道被拒"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "dl_engine 403 文案中性化（不再甩锅 Cookie 过期）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/dl_engine.py", "needle": "HTTP 403：直链 CDN 鉴权被拒（签名时效/风控/请求头，非登录态）"},
+        {"type": "absent", "file": "app/src/main/python/dl_engine.py", "needle": "HTTP 403：直链鉴权失败，Cookie 或签名无效/过期"}
+      ]
+    },
+    {
+      "id": "C5",
+      "desc": "诊断头带出：X-Quark-Error 截断 60→120、_trim_err 80→160",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/dl_engine.py", "needle": "str(qerr)[:120]"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "replace('ERR|', '', 1)[:160]"}
+      ]
+    },
+    {
+      "id": "C6",
+      "desc": "测试：非百度通道类断言 + quark 端到端不再误导重绑 + 全套 71 项",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/test_dl_engine.py", "needle": "assert '非登录态' in pan_shim._cdn_errno_hint('uc', _UC403)"},
+        {"type": "contains", "file": "app/src/main/python/test_dl_engine.py", "needle": "assert '重新绑定 Cookie 后重试' not in _r, _r"},
+        {"type": "contains", "file": "app/src/main/python/test_dl_engine.py", "needle": "assert _r.startswith('ERR|') and '重绑 Cookie 无效' in _r, _r"}
+      ]
+    },
+    {
+      "id": "C7",
+      "desc": "版本联动：version.properties v0.4.5/code28",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.4.5"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=28"}
+      ]
+    }
+  ]
+}

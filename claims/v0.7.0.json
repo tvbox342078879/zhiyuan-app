@@ -1,0 +1,40 @@
+{
+ "version": "0.7.0",
+ "desc": "P0 登录阻塞解除 + P1 一套钥匙（资源读写搬账号云函数，用户零 token、登录即用、全员共享）。账号系统零改动，仍是样板；P1 只让资源向它看齐。原 A 方案的服务端通道 CloudBase PG(d8dzrvzdfh) 实测 Isolated 不可用，等价替代为账号云函数(ft53p2ehtn)新增 action=board，复用服务端 GH_PAT，不碰坏 PG。三态诚实：沙箱无真机，多人同步/登录真机验证待用户确认、确认前不写 SOP。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "资源后端切到账号云函数：新增 PostBackend.BOARD 并设为当前后端，GIT/CLOUD 保留可回退",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/LedgerStore.kt", "needle": "enum class PostBackend { CLOUD, GIT, BOARD }"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/LedgerStore.kt", "needle": "val POST_BACKEND: PostBackend = PostBackend.BOARD"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "BoardClient：走账号云函数 action=board，账号+pwd_hash 自证零 token，fail-closed",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/BoardClient.kt", "needle": "StringBuilder(ENDPOINT).append(\"?action=board\")"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/BoardClient.kt", "needle": "AccountStore.account(ctx)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/BoardClient.kt", "needle": "throw BoardException(code, root.optString(\"msg\"))"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "四个资源方法走 BOARD：loadPosts/submit/markInvalid/delete，发布不再读本地 GitHub token",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/LedgerStore.kt", "needle": "return BoardClient.list()"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/LedgerStore.kt", "needle": "BoardClient.post(ctx, post)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/LedgerStore.kt", "needle": "BoardClient.reportInvalid(ctx, id); true"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/LedgerStore.kt", "needle": "BoardClient.remove(ctx, id); true"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "标失效权限开放：任何登录用户都可标（服务端 report_invalid 不校验 owner），UI 本就对所有等级显示",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/LedgerStore.kt", "needle": "标记资源失效（任何登录用户可标，修掉旧权限不一致）"}
+   ]
+  }
+ ]
+}

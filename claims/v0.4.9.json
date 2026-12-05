@@ -1,0 +1,40 @@
+{
+  "version": "v0.4.9",
+  "desc": "诊断版：v0.4.7 接入的官方 OAuth 通道在 cmd_pan_fetch 里失败（取链 errno / CDN 状态 / 异常）全被 except:pass 吞掉，红字只显示网页 Cookie 降级兜底文案，无法判定失败点。本版把官方通道每步失败留痕并拼进最终红字，真机点一次即可定真因；成功路径零噪音、其它平台零影响。沙箱无真账号，不宣称根治。",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "官方通道失败留痕：取链失败记录 errno、CDN 下载被拒记录状态、异常记录类型消息，不再 except:pass 静默吞",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "_open_diag.append('取链:' + _trim_err(rr)[:60])"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "_open_diag.append('CDN下载:' + _trim_err(r1)[:60])"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "_open_diag.append('官方通道异常:%s:%s' % (type(e).__name__, str(e)[:50]))"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "诊断拼红字：token 态 + 官方通道失败原因写进最终错误文案，只 quark/uc 且诊断非空时拼、限长不堆整段",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "_token_diag = '官方token未生效(过期或缺失)'"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "odiag = ('｜官方通道诊断[%s]' % '；'.join(([_token_diag] if _token_diag else []) + _open_diag))"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "'请换网络或稍后重试%s%s' % (plat, hint, ('（%s）' % diag) if diag else '', odiag)"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "测试：取链失败 errno / CDN 被拒诊断入红字、成功路径零诊断噪音 + 全套 82 项",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/test_dl_engine.py", "needle": "ok('v0.4.9诊断：官方取链失败errno写进红字，不再静默吞')"},
+        {"type": "contains", "file": "app/src/main/python/test_dl_engine.py", "needle": "ok('v0.4.9诊断：CDN被拒带状态、成功路径零诊断噪音')"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "版本联动：version.properties v0.4.9/code32",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.4.9"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=32"}
+      ]
+    }
+  ]
+}

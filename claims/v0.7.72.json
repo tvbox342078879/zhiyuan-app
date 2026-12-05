@@ -1,0 +1,59 @@
+{
+ "version": "0.7.72",
+ "desc": "知源浏览器扶正：浏览器是主体、采集是工具层。①完整浏览器：地址栏任意网址+快捷站点网格(SHORTCUTS)+前进后退刷新主页+底部工具栏；②工具箱抽屉归位四层采集：内核读当前域Cookie(等同Via)+请求头x-*键名(shouldInterceptRequest只观察不拦截return null)+迅雷localStorage.x_token+OAuth/设备走pan_shim现有通道；登录用网站自身页面；凭证只走CredentialStore.save→本机0600；去云盘出口。机检G27c锚点重写+FORBID撤销shouldInterceptRequest禁+变异40(砍浏览器主体)，41/41。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "完整浏览器主体：地址栏+快捷站点网格+前进后退刷新主页+底部工具栏",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/BrowserCapturePanel.kt","needle":"CookieCapture.SHORTCUTS.forEach"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/BrowserCapturePanel.kt","needle":"webViewRef?.goBack()"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/BrowserCapturePanel.kt","needle":"webViewRef?.goForward()"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/BrowserCapturePanel.kt","needle":"webViewRef?.reload()"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/BrowserCapturePanel.kt","needle":"搜索或输入网址"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "工具箱抽屉归位四层采集：Cookie+请求头x-*只观察+迅雷x_token+OAuth走现有通道",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/BrowserCapturePanel.kt","needle":"var toolboxOpen by remember { mutableStateOf(false) }"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/BrowserCapturePanel.kt","needle":"工具箱 · 凭证采集"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/BrowserCapturePanel.kt","needle":"shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse?"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/BrowserCapturePanel.kt","needle":"return null // 只观察，不改请求"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/BrowserCapturePanel.kt","needle":"evaluateJavascript(\"localStorage.getItem('x_token')\")"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/BrowserCapturePanel.kt","needle":"OAuth / 设备令牌：走 pan_shim"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "凭证只走CredentialStore本机0600+去云盘出口+登录态弱判定置灰",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/BrowserCapturePanel.kt","needle":"CredentialStore.save(p, toSave)"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/BrowserCapturePanel.kt","needle":"CookieCapture.isLoggedIn("},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/BrowserCapturePanel.kt","needle":"enabled = !saving && loggedIn"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/BrowserCapturePanel.kt","needle":"Button(onClick = onGoCloud, modifier = Modifier.fillMaxWidth())"},
+    {"type":"absent","file":"app/src/main/java/com/netdisk/app/ui/BrowserCapturePanel.kt","needle":"OAuth 令牌："}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "工坊全员开放入口不变+AppNav.goCloud跳云盘(不动PipelineScreen签名保G16)",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"\"知源浏览器\" -> \"云盘净化\""},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"AppNav.goCloud = { goTab(tabs.indexOf(\"云盘\")) }"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"fun PipelineScreen(deviceId: String, role: Role) {"}
+   ]
+  },
+  {
+   "id": "C5",
+   "desc": "机检G27c完整浏览器锚点+FORBID撤shouldInterceptRequest禁+版本三处联动0.7.72/code125",
+   "checks": [
+    {"type":"contains","file":"verify/account_gate.py","needle":"'webViewRef?.goForward()'"},
+    {"type":"contains","file":"verify/account_gate.py","needle":"'shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse?'"},
+    {"type":"contains","file":"version.properties","needle":"versionName=0.7.72"},
+    {"type":"contains","file":"version.properties","needle":"versionCode=125"}
+   ]
+  }
+ ]
+}

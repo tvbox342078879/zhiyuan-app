@@ -1,0 +1,220 @@
+{
+  "sources": [
+    {
+      "id": "pansou",
+      "name": "元搜索网盘聚合",
+      "category": "netdisk",
+      "enabled": true,
+      "weight": 1.0,
+      "parser": "pansou",
+      "method": "POST",
+      "endpoint": "https://so.252035.xyz/api/search",
+      "bodyTemplate": "{\"kw\":\"{q}\",\"res\":\"merge\"}",
+      "note": "实测 code=0/103 条；14 类网盘；公共站限流约 60r/m"
+    },
+    {
+      "id": "gutendex",
+      "name": "Gutendex 公版书",
+      "category": "book",
+      "enabled": true,
+      "weight": 1.0,
+      "parser": "json",
+      "method": "GET",
+      "endpoint": "https://gutendex.com/books?search={q}",
+      "listPath": "results",
+      "titleKeys": [
+        "title"
+      ],
+      "linkKeys": [
+        "formats.text/plain; charset=utf-8",
+        "formats.application/epub+zip"
+      ],
+      "metaKeys": [
+        "authors[0].name"
+      ],
+      "note": "实测 377 条 JSON；古登堡公版书"
+    },
+    {
+      "id": "openalex",
+      "name": "OpenAlex 学术",
+      "category": "academic",
+      "enabled": true,
+      "weight": 1.0,
+      "parser": "json",
+      "method": "GET",
+      "endpoint": "https://api.openalex.org/works?search={q}&per-page=20",
+      "listPath": "results",
+      "titleKeys": [
+        "display_name",
+        "title"
+      ],
+      "linkKeys": [
+        "doi",
+        "id"
+      ],
+      "metaKeys": [
+        "publication_year"
+      ],
+      "note": "实测 200；学术元数据"
+    },
+    {
+      "id": "arxiv",
+      "name": "arXiv 预印本",
+      "category": "academic",
+      "enabled": true,
+      "weight": 0.9,
+      "parser": "arxiv",
+      "method": "GET",
+      "endpoint": "https://export.arxiv.org/api/query?search_query=all:{q}&start=0&max_results=20",
+      "note": "实测 200；Atom XML，特殊解析器"
+    },
+    {
+      "id": "itunes_music",
+      "name": "iTunes 音乐",
+      "category": "music",
+      "enabled": true,
+      "weight": 1.0,
+      "parser": "json",
+      "method": "GET",
+      "endpoint": "https://itunes.apple.com/search?term={q}&entity=song&limit=20",
+      "listPath": "results",
+      "titleKeys": [
+        "trackName"
+      ],
+      "linkKeys": [
+        "trackViewUrl"
+      ],
+      "metaKeys": [
+        "artistName",
+        "collectionName"
+      ],
+      "note": "实测 200；音乐/播客/软件同构"
+    },
+    {
+      "id": "itunes_software",
+      "name": "iTunes 软件",
+      "category": "software",
+      "enabled": true,
+      "weight": 1.0,
+      "parser": "json",
+      "method": "GET",
+      "endpoint": "https://itunes.apple.com/search?term={q}&entity=software&limit=20",
+      "listPath": "results",
+      "titleKeys": [
+        "trackName"
+      ],
+      "linkKeys": [
+        "trackViewUrl"
+      ],
+      "metaKeys": [
+        "artistName",
+        "primaryGenreName"
+      ],
+      "note": "实测 200；软件/应用"
+    },
+    {
+      "id": "animegarden",
+      "name": "AnimeGarden 动漫",
+      "category": "anime",
+      "enabled": true,
+      "weight": 1.0,
+      "parser": "json",
+      "method": "GET",
+      "endpoint": "https://api.animes.garden/resources?page=1&pageSize=20&keywords={q}",
+      "listPath": "resources",
+      "titleKeys": [
+        "title"
+      ],
+      "linkKeys": [
+        "magnet",
+        "href"
+      ],
+      "metaKeys": [
+        "type",
+        "size",
+        "publisher"
+      ],
+      "note": "实测 status OK；动漫/BT，标准 JSON"
+    },
+    {
+      "id": "hhp_hot",
+      "name": "混合盘热搜榜",
+      "category": "info",
+      "enabled": true,
+      "weight": 0.8,
+      "parser": "json",
+      "method": "GET",
+      "endpoint": "https://api.hunhepan.com/ex/search_hot/rank",
+      "listPath": "data.items",
+      "titleKeys": [
+        "keyword"
+      ],
+      "linkKeys": [],
+      "metaKeys": [
+        "score"
+      ],
+      "queryDependent": false,
+      "note": "实测 code=200/75 条；采的是热词（非资源链），入库前清洗脏词"
+    },
+    {
+      "id": "btlm",
+      "name": "BTLM 磁力",
+      "category": "netdisk",
+      "enabled": true,
+      "weight": 1.0,
+      "parser": "html",
+      "method": "GET",
+      "endpoint": "https://cdn.btlm.top:65533/s?word={q}&page={page}",
+      "referer": "self",
+      "accept": "text/html,application/xhtml+xml",
+      "pages": 2,
+      "pageStep": 1,
+      "itemPattern": "<ul[^>]*class=\"[^\"]*list-unstyled[^\"]*\"[^>]*>[\\s\\S]*?</ul>",
+      "idPattern": "\\bid=\"([a-fA-F0-9]{40})\"",
+      "titlePattern": "<a[^>]*>([\\s\\S]*?)</a>",
+      "metaPattern": "class=\"result-resource-meta-info\"[^>]*>([\\s\\S]*?)<",
+      "linkTemplate": "magnet:?xt=urn:btih:{id}",
+      "note": "实测 TCP 65533 可达、HTTP 沙箱104；真机验。复刻 btlm 插件 ul.list-unstyled[id]"
+    },
+    {
+      "id": "sefan",
+      "name": "搜番磁力",
+      "category": "netdisk",
+      "enabled": true,
+      "weight": 0.95,
+      "parser": "html",
+      "method": "GET",
+      "endpoint": "https://cdn.sofan.one:65533/s?word={q}&page={page}",
+      "referer": "self",
+      "accept": "text/html,application/xhtml+xml",
+      "pages": 2,
+      "pageStep": 1,
+      "itemPattern": "<ul[^>]*class=\"[^\"]*list-unstyled[^\"]*\"[^>]*>[\\s\\S]*?</ul>",
+      "idPattern": "\\bid=\"([a-fA-F0-9]{40})\"",
+      "titlePattern": "class=\"result-resource-title\"[^>]*>([\\s\\S]*?)<",
+      "metaPattern": "class=\"result-resource-meta-info\"[^>]*>([\\s\\S]*?)<",
+      "linkTemplate": "magnet:?xt=urn:btih:{id}",
+      "note": "实测 TCP 65533 可达、HTTP 沙箱104；真机验。复刻 sefan 插件 ul.list-unstyled[id]"
+    },
+    {
+      "id": "cilido",
+      "name": "磁力多搜",
+      "category": "netdisk",
+      "enabled": true,
+      "weight": 0.95,
+      "parser": "html",
+      "method": "GET",
+      "endpoint": "https://doc2.htmcdn.com:39988/search?word={q}&page={page}",
+      "referer": "self",
+      "accept": "text/html,application/xhtml+xml",
+      "pages": 2,
+      "pageStep": 1,
+      "itemPattern": "<div[^>]*class=\"[^\"]*ssbox[^\"]*\"[^>]*>[\\s\\S]*?(?=<div[^>]*class=\"[^\"]*ssbox|<div[^>]*class=\"[^\"]*pager|</body>|$)",
+      "idPattern": "href=\"magnet:\\?xt=urn:btih:([a-fA-F0-9]{40})",
+      "titlePattern": "class=\"title\"[^>]*>[\\s\\S]*?<a[^>]*>([\\s\\S]*?)</a>",
+      "linkPattern": "href=\"(magnet:[^\"]+)\"",
+      "metaPattern": "class=\"sbar\"[^>]*>([\\s\\S]*?)<",
+      "note": "实测 TCP 39988 可达、HTTP 沙箱104；真机验。复刻 cilido 插件 div.ssbox"
+    }
+  ]
+}

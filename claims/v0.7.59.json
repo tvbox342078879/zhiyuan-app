@@ -1,0 +1,35 @@
+{
+ "version": "0.7.59",
+ "desc": "账号卡删两处纯标题序号：①身份baseline、③作者切档区，界面更简洁；账号/邀请/状态条/五档切档/后门/联动配额全部不动。机检 G7 换锁身份行与切档调用、FORBID 禁序号回退、加变异8，防标题冒回来。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "账号卡删除①身份与③作者切档区两行序号标题",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "Text(\"账号：$acct\""},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "Text(\"当前身份：$role（验签身份，切档不改写）\""},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "// ③ 作者切档区（五档 + 恢复作者后门）：仅作者 baseline 可见，普通用户永不见"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "if (authorBaseline) AuthorTierSwitchCard(ctx, onTierChanged, onRestoreAuthor)"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "机检 G7 换锁身份行+切档调用、FORBID 禁序号回退、变异8",
+   "checks": [
+    {"type": "contains", "file": "verify/account_gate.py", "needle": "'Text(\"当前身份：$role（验签身份，切档不改写）\"'"},
+    {"type": "contains", "file": "verify/account_gate.py", "needle": "'if (authorBaseline) AuthorTierSwitchCard(ctx, onTierChanged, onRestoreAuthor)'"},
+    {"type": "contains", "file": "verify/account_gate.py", "needle": "# v0.7.59 序号标题回归"},
+    {"type": "contains", "file": "verify/account_gate.py", "needle": "变异8 应红"},
+    {"type": "contains", "file": "ship.sh", "needle": "python3 verify/account_gate.py"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "版本三处联动 0.7.59/code112",
+   "checks": [
+    {"type": "contains", "file": "version.properties", "needle": "versionName=0.7.59"},
+    {"type": "contains", "file": "version.properties", "needle": "versionCode=112"}
+   ]
+  }
+ ]
+}

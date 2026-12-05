@@ -1,0 +1,77 @@
+{
+  "version": "v0.4.1",
+  "desc": "温馨提示列全功能+等级引导+安全价值，撤公告种子码发布卡。九项承诺，每项写死可机检落点，缺一即 rc=1 拦截出包。",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "锚点落盘：PROGRESS.md 顶部 v0.4.1 在途",
+      "checks": [
+        {"type": "contains", "file": "PROGRESS.md", "needle": "v0.4.1 温馨提示列全"},
+        {"type": "contains", "file": "PROGRESS.md", "needle": "claim_gate"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "徽章由「4 个板块」改「全功能速览」",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "全功能速览"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "功能介绍列全 8 条（搜索/网盘/群聊/网站/官池/知源/账号/权益）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "① 能干啥 · 一眼看全"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "权益 — 等级/签到/授权码/线程/密码箱/诊断/找回"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "新增等级解锁引导段（签到/USER/体验/DIAMOND/AUTHOR）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "② 想解锁更多 · 这样升等级"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "DIAMOND 码；星耀"}
+      ]
+    },
+    {
+      "id": "C5",
+      "desc": "新增安全与价值段（本地加密/绑设备/配额规则/失效标注）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "③ 放心用 · 你的地盘你做主"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "密码本地加密，明文不上云"}
+      ]
+    },
+    {
+      "id": "C6",
+      "desc": "撤公告种子码发布卡：UI 删除且注释标注",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "公告：温馨提示（种子码发布卡已撤，注册走好友邀请码）"},
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "等待作者发布种子码"}
+      ]
+    },
+    {
+      "id": "C7",
+      "desc": "撤 published 拉取：启动 LaunchedEffect 已删，代码中不再拉云端发布码",
+      "checks": [
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "进入即拉云端作者发布码"},
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "PublishedSeedState.publish(r.published"}
+      ]
+    },
+    {
+      "id": "C8",
+      "desc": "过期文案改：注册弹层 + 作者账台生成邀请码不再提公告卡",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "没有邀请码？向好友获取，或到「权益」页自助邀请。"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "邀请码已生成，点码复制发给好友"}
+      ]
+    },
+    {
+      "id": "C9",
+      "desc": "版本三处联动 v0.4.1/code24",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.4.1"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=24"}
+      ]
+    }
+  ]
+}

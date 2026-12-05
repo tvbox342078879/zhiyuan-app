@@ -1,0 +1,39 @@
+{
+  "version": "v0.4.8",
+  "desc": "修复官方 OAuth 授权流程卡点：官方授权页给的是「复制授权码回填」模式（AAC- 码），v0.4.7 只实现了自动轮询、缺回填入口致用户卡死。本版在 CloudLoginSheet 官方授权区加「授权码粘贴框 + 用授权码完成授权」按钮，复用 QuarkOAuth.exchange 换 token 落库；回填与轮询互斥防竞态。沙箱无真账号，端到端授权+下载须真机验证，不宣称根治。",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "授权码回填UI：CloudLoginSheet 官方授权区加 AAC 码粘贴框+完成按钮，调 QuarkOAuth.exchange 换 token",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/CloudLoginSheet.kt", "needle": "var oaacInput by remember { mutableStateOf(\"\") }"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/CloudLoginSheet.kt", "needle": "fun doExchangeAac()"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/CloudLoginSheet.kt", "needle": "QuarkOAuth.exchange(code, plat)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/CloudLoginSheet.kt", "needle": "用授权码完成授权"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/CloudLoginSheet.kt", "needle": "placeholder = { Text(\"粘贴授权码 AAC-…\") }"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "回填与轮询互斥：doExchangeAac 先清 oauthPoll 停自动轮询，避免两协程同写 oauthHint 竞态",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/CloudLoginSheet.kt", "needle": "oauthPoll = \"\"   // 停自动轮询"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "测试：AAC- 格式授权码带横线原样透传换token参数 + 全套 80 项",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/test_dl_engine.py", "needle": "ok('v0.4.8回填：AAC- 格式授权码原样透传换token参数')"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "版本联动：version.properties v0.4.8/code31",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.4.8"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=31"}
+      ]
+    }
+  ]
+}

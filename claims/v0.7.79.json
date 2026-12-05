@@ -1,0 +1,45 @@
+{
+ "version": "0.7.79",
+ "desc": "五步融合回源头采料页（用户「步骤挺好的，只是不需要这样显示，看看如何融合」）：五步从5张卡平铺改成1行状态+点「详情」折叠，采料中=一行进度、完成=一行状态；明细全部取真字段(version/perSource/items/count)不编造；判定脚本加 --ver 按版本名自动匹配凭据，根治手拼文件名找错白跑。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "五步融合：1行状态 + 详情折叠（不再是5张卡平铺）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"var stepsExpanded by remember { mutableStateOf(false) }   // 五步明细默认折叠，点「详情」才展开"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"// 五步融合：采料中=一行进度；完成=一行状态+「详情」折叠。明细全部取真字段，不编造。"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"Text(\"正在拉取 $targets 个公开源…\""},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"Text(\"✓ 采料完成\""},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"Text(if (stepsExpanded) \"收起 ▲\" else \"详情 ▾\", fontSize = 11.sp, color = CRYSTAL_PRIMARY)"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "五步明细全部取真字段，不编造进度",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"Text(\"③ 并发拉取 ${r0.perSource.size} 源响应 · 命中 $okSrc / 无结果 $emptySrc / 无法判定 ${r0.unknownCount}\""},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"Text(\"⑤ 结果分栏 ${r0.items.size} 条 · $catCnt 个类目\""},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"val okSrc = r0.perSource.count { it.state == SourceHarvestEngine.State.OK }"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "判定入口按版本名自动匹配凭据，根治手拼文件名找错",
+   "checks": [
+    {"type":"contains","file":"verify/ship_delivery.py","needle":"def _find_credential(ver, logdir):"},
+    {"type":"contains","file":"verify/ship_delivery.py","needle":"ship_result_v%s.json' % ver.replace('.', '')"},
+    {"type":"contains","file":"verify/ship_delivery.py","needle":"ap.add_argument('--ver', help='给版本名自动在 LOGDIR 下匹配凭据，免手拼文件名')"},
+    {"type":"contains","file":"verify/ship_delivery.py","needle":"print('  [%s] %-14s %s' % ('OK ' if hit == find_ok else 'BAD', '按版本名自动找', err or hit))"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "版本三处联动 0.7.79/code131",
+   "checks": [
+    {"type":"contains","file":"version.properties","needle":"versionName=0.7.79"},
+    {"type":"contains","file":"version.properties","needle":"versionCode=131"},
+    {"type":"contains","file":"RELEASES.md","needle":"知源-v0.7.79-源头采料五步融合版-debug.apk"}
+   ]
+  }
+ ]
+}

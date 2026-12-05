@@ -1,0 +1,53 @@
+{
+ "version": "0.7.90",
+ "desc": "净化流程「登录」步骤 + 测活全网盘：①在引流净化后新增登录卡——贴 cookie 存本机（cred_store 600、不上报）→ 自动重跑测活验真下载，平台从链接自动识别不用选；②judge_deep 扩到全网盘三档：A档 quark/uc 真取链（游客+有 cookie 走登录取链）、B档 baidu/xunlei 验分享有效性（列文件/验提取码）、C档其余平台诚实标注「暂不支持自动验下载」。沙箱自测 20/20。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "judge_deep 全平台分享识别 + 三档（contains）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"pan.baidu.com/s/"},
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"pan.xunlei.com/s/"},
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"base[\"deepTier\"] = \"A\""},
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"base[\"deepTier\"] = \"B\""},
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"base[\"deepTier\"] = \"C\""}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "有 cookie 时游客失败自动走登录取链（contains）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"def _deep_quark_uc(plat, sid, code, pref):"},
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"r2 = pan_shim._login_share_dlink(sid, plat, ck, code)"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "B 档验分享有效性（contains）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"def _deep_baidu(sid, code, pref):"},
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"def _deep_xunlei(sid, code, pref):"},
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"分享有效：可列出 %d 个文件（未验下载）"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "UI 登录卡（全网盘平台识别 + 贴 cookie + 复验）（contains）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"private fun platformOfLink(link: String): String"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"private fun PurifyLoginCard(link: String, onLoggedIn: () -> Unit)"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"CredentialStore.save(plat, ck.trim())"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"PurifyLoginCard(link = link) { run() }"}
+   ]
+  },
+  {
+   "id": "C5",
+   "desc": "版本三处联动 0.7.90/code142（contains）",
+   "checks": [
+    {"type":"contains","file":"version.properties","needle":"versionName=0.7.90"},
+    {"type":"contains","file":"version.properties","needle":"versionCode=142"},
+    {"type":"contains","file":"RELEASES.md","needle":"知源-v0.7.90-全平台测活与登录步骤版-debug.apk"}
+   ]
+  }
+ ]
+}

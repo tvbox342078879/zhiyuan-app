@@ -1,0 +1,41 @@
+{
+  "version": "v0.6.5",
+  "desc": "UC视频HLS成功帧鉴权误判根治。用户反馈『刚开始可以下，下了一点以后跳』，红字『登录态已失效或直链鉴权失败…(ok|44035804)』。根因：_is_auth_err 用裸子串 '403' in r 判鉴权，而 HLS 下载成功返回 ok|44035804（44MB）里的字节数含 403 子串（第4位起），成功帧被误判成鉴权失败→触发重取链重试→再次成功又被误判→拼成自相矛盾文案（括号内明明是 ok| 成功值）。这是模式级 bug：任何下载字节数含 403/412 子串的文件（如 41200000、14035804）在所有平台都会中招。修：①_is_auth_err 开头排除 ok|/PAUSE|/WEB|/QR| 成功/非下载帧（成功帧绝不可能是鉴权错误）②403/412 改为单词边界正则，独立 HTTP 码/errno=403 仍识别、纯数字字节流不再命中③cmd_pan_fetch 双保险：成功帧直接返回不进鉴权重试。新增自检 7 条断言（含成功帧不误判、真鉴权仍识别、429 不判）。三态不折叠：无法判定仍不臆断。普通文件/其它平台零影响。",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "_is_auth_err 成功/非下载帧排除 + 403/412 单词边界（源头修复）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "if r.startswith(('ok|', 'PAUSE|', 'WEB|', 'QR|')):  # 成功/非下载帧绝不可能是鉴权错误"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "if any(k in r for k in ('鉴权', '登录态', 'Cookie', 'cookie')):"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "return bool(_re.search(r'\\b(?:403|412)\\b', r))"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "cmd_pan_fetch 双保险：成功帧直接返回不进鉴权重试",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "v0.6.5 双保险：成功/非下载帧直接返回，绝不进鉴权重试（与 _is_auth_err 源头修复互为兜底）"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "if not isinstance(r, str) or r.startswith(('ok|', 'PAUSE|', 'WEB|', 'QR|')):"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "新增 7 条成功帧误判回归断言 + 真鉴权仍识别",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/test_dl_engine.py", "needle": "assert not pan_shim._is_auth_err('ok|44035804'), '成功字节数含403子串不得误判鉴权'"},
+        {"type": "contains", "file": "app/src/main/python/test_dl_engine.py", "needle": "assert pan_shim._is_auth_err('ERR|HTTP 403：直链鉴权失败'), '真鉴权HTTP 403仍须识别'"},
+        {"type": "contains", "file": "app/src/main/python/test_dl_engine.py", "needle": "v0.6.5 成功帧鉴权误判根治：ok|字节数含403/412不误判+真鉴权仍识别"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "版本联动 0.6.5(48) + RELEASES 登记",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.6.5"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=48"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "知源-v0.6.5-鉴权误判根治版-debug.apk"}
+      ]
+    }
+  ]
+}

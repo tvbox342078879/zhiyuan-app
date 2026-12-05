@@ -1,0 +1,52 @@
+{
+ "version": "0.7.84",
+ "desc": "借鉴来源抹痕：按云取先例步骤把其他家指名说法（潇洒/摸鱼儿/云析/TurboDL/quark-drive-mcp/TVBox/pansou/textbook-hub/fuse_mcloud/BaiduPCS/探源司/云取残留）从 App 可见文案、源码注释/docstring、当前有效文档统一换为中性说法。范围 P0-P3 全做：A20/B142/C37/D1 共 200 行；sources.json 仅 name 描述字段换，id/parser 解析字段保留。历史归档（PROGRESS/RELEASES/旧 claim desc/LEDGER）不篡改。功能耦合 23 项常量（UA/端点/包名/client_id/KEY_TABLE/解析字段）逐字未动；so 内 turbodl 1012 处 JNI 符号名保留。验证：沙箱正反向 grep=0、0 代码逻辑行变化、编译 rc=0；claim 5/5+selftest、account 234/234、capability 36/36、history 15、panel 13、py_compile 全绿；test_dl_engine 与基线 0 差异（lanzou 页既有网络波动）。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "App 可见 + 当前文档指名字样归零（absent）",
+   "checks": [
+    {"type":"absent","file":"app/src/main/java/com/netdisk/app/ui/TreasureScreen.kt","needle":"潇洒"},
+    {"type":"absent","file":"app/src/main/java/com/netdisk/app/ui/TreasureScreen.kt","needle":"云析"},
+    {"type":"absent","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"TurboDL"},
+    {"type":"absent","file":"app/src/main/python/pan_shim.py","needle":"摸鱼儿"},
+    {"type":"absent","file":"app/src/main/assets/rules/harvest/sources.json","needle":"PanSou"},
+    {"type":"absent","file":"README.md","needle":"云析"},
+    {"type":"absent","file":"scripts/apply_sop.py","needle":"云取"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "功能耦合常量与解析字段逐字保留（contains）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/control/SourceHarvestEngine.kt","needle":"\"pansou\" -> parsePanSou(text, src)"},
+    {"type":"contains","file":"app/src/main/assets/rules/harvest/sources.json","needle":"\"id\": \"pansou\""},
+    {"type":"contains","file":"app/src/main/assets/rules/harvest/sources.json","needle":"\"parser\": \"pansou\""},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"h.engine == \"turbodl\""},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/control/TurboDlNative.kt","needle":"System.loadLibrary"},
+    {"type":"contains","file":"app/src/main/python/pan.py","needle":"'Mozilla/5.0 (TVBox-core)'"},
+    {"type":"contains","file":"app/src/main/python/pan115_crypto.py","needle":"KEY_TABLE"},
+    {"type":"contains","file":"app/src/main/python/pan_shim.py","needle":"ZUBzD9J_XPXfn7f7"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/control/SourceHarvestEngine.kt","needle":"https://textbook-hub-74909.app.workbuddy.host/resources.json?sharecode=SMBRCYGNCT"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "bridge 功能载体完好（native 方法 / so 资产）",
+   "checks": [
+    {"type":"count","file":"app/src/main/java/dev/turbodl/nativebridge/NativeBridge.kt","needle":"external fun","min":5},
+    {"type":"contains","file":"app/src/main/java/dev/turbodl/nativebridge/NativeBridge.kt","needle":"external fun nCapabilities(): String?"},
+    {"type":"exists","file":"app/src/main/jniLibs/arm64-v8a/libturbodl_engine.so"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "版本三处联动 0.7.84/code136",
+   "checks": [
+    {"type":"contains","file":"version.properties","needle":"versionName=0.7.84"},
+    {"type":"contains","file":"version.properties","needle":"versionCode=136"},
+    {"type":"contains","file":"RELEASES.md","needle":"知源-v0.7.84-借鉴抹痕版-debug.apk"}
+   ]
+  }
+ ]
+}

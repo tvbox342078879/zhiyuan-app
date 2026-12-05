@@ -1,0 +1,40 @@
+{
+ "version": "0.7.17",
+ "desc": "测活统计与列表不同步根治 + 资源 tab 分区去重。①同源：取消独立测活统计文案（原「共N条/存活N/失效踢出N/无法判定N」改为「测活完成，列表已更新」），胶囊/列表统一从 posts+probeRecords 派生；关键修复——所有 loadPosts 失败不再 getOrDefault(emptyList()) 清 0，改为失败保留上次数据（fail-closed 三态诚实），消除「测活说8条、列表全0」根因；②分区：发布表单收进可折叠卡（publishOpen 默认收起），数据区（状态胶囊+异常置顶+已上架/待处理/已归档）置顶，统一下载保持折叠；③空态：posts 空且无 query 且无错误时明确显示「云端暂无资源·请先登录」。纯 UI/状态改动，无网络/schema/权限变动，不碰卡片视觉。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "取消独立测活统计文案，改为列表已更新提示",
+   "checks": [
+    {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "测活完成：共 ${s.total} 条"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "测活完成，列表已更新"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "loadPosts 失败保留上次数据，不清 0（5 处全改）",
+   "checks": [
+    {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "posts = r.getOrDefault(emptyList())"},
+    {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "posts = result.getOrDefault(emptyList())"},
+    {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "posts = fresh.getOrDefault(emptyList())"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "if (fresh.isSuccess) posts = fresh.getOrThrow()"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "发布表单折叠默认收起，数据区置顶",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "var publishOpen by remember { mutableStateOf(false) }"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "发布表单收进折叠卡（默认收起），数据区置顶"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "＋ 发布资源（网盘 / 书签 / 官池）"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "空态明确提示，不留过期测活文案",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "云端暂无资源 · 请先登录并发布，或检查网络/账号状态"}
+   ]
+  }
+ ]
+}

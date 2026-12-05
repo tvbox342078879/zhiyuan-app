@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""交付闸（v0.7.85 交付前置机制）：判定「本轮是否必须立刻交付 APK」。
+
+解决的根因（本会话实证）：APK 已产出却把 present_files 压到回合末尾的「下一步」，
+被推迟到不会自己启动的下一轮，用户被迫反复催「到哪了 / 为何交付放最后」。
+
+机制：交付闸 = ship_delivery 三态判定（复用现成正门，不重造）+ 交付状态.json 可交付信号，
+两者一致且 COMPLETE → 输出 DELIVER_NOW，要求「同一轮立刻交付，禁止压后」。
+
+用法:
+  python3 verify/deliver_gate.py --ver 0.7.84 [--logdir DIR] [--root DIR]
+  python3 verify/deliver_gate.py --selftest
+
+三态/退出码（与 ship_delivery 对齐，fail-closed）:
+  0 DELIVER_NOW  凭据 COMPLETE + 交付状态可交付 + APK/版本三处一致 → 当轮必须交付
+  1 FAILED       凭据 FAILED → 不交付，明确失败
+  2 UNKNOWN      无凭据 / 交付状态矛盾 / 实物对不上 → 禁止交付，不替后台宣布结果
+"""
+import sys, os, json, argparse, tempfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ship_delivery  # 复用现成三态判定正门
+
+
+def find_credential(ver, logdir):
+    """两处命名：去点 ship_result_v0784.json / 带点 ship_result_v0.7.84.json。"""
+    for name in ('ship_result_v%s.json' % ver.replace('.', ''),
+                 'ship_result_v%s.json' % ver):
+        p = os.path.join(logdir, name)
+        if os.path.isfile(p):
+            return p
+    return None
+
+
+def read_deliver_state(root):
+    p = os.path.join(root, '交付状态.json')
+    if not os.path.isfile(p):
+        return None
+    try:
+        return json.load(open(p, encoding='utf-8'))
+    except Exception:
+        return None
+
+
+def judge_deliver(ver, logdir, root):
+    """返回 (code, line)。code 0/1/2，line 是人话结论。"""
+    cred = find_credential(ver, logdir)
+    if not cred:
+        return 2, ('UNKNOWN | 无 v%s 机器凭据（任务可能仍在跑）→ 禁止交付，不替后台宣布结果' % ver)
+    state, detail = ship_delivery.judge(cred, root)
+    if state == 'FAILED':
+        return 1, 'FAILED | 机器凭据 rc!=0 → 不交付：%s' % detail.get('why', '')
+    if state == 'UNKNOWN':
+        return 2, 'UNKNOWN | 凭据与实物不符 → 禁止交付：%s' % detail.get('why', '')
+
+    # 凭据 COMPLETE：核对交付状态镜像信号（不是第二真源，缺/矛盾都 fail-closed）
+    ds = read_deliver_state(root)
+    if ds is None:
+        return 2, 'UNKNOWN | 缺交付状态.json，无法确认可交付信号 → 禁止交付'
+    if str(ds.get('ver')) != str(ver) or str(ds.get('code')) != str(detail.get('code')):
+        return 2, 'UNKNOWN | 交付状态版本与凭据不一致 → 禁止交付'
+    if ds.get('可交付') is not True:
+        return 2, 'UNKNOWN | 交付状态可交付!=true → 禁止交付（trap 未收口或脚本失败）'
+    if str(ds.get('ship_state')) != 'COMPLETE':
+        return 2, 'UNKNOWN | 交付状态 ship_state=%s 非 COMPLETE → 禁止交付' % ds.get('ship_state')
+    if str(ds.get('md5')) != str(detail.get('md5')):
+        return 2, 'UNKNOWN | 交付状态 md5 与凭据不符 → 禁止交付'
+
+    return 0, ('DELIVER_NOW | ver=%s code=%s | md5=%s | size=%s | apk=%s | '
+               '同轮立刻 present_files，禁止压到下一轮' % (
+                   detail['ver'], detail['code'], detail['md5'], detail['size'], detail['apk']))
+
+
+def _selftest():
+    import shutil
+    root = tempfile.mkdtemp(prefix='deliver_gate_st_')
+    logdir = os.path.join(root, 'logs')
+    os.makedirs(logdir, exist_ok=True)
+    ver, code = '9.9.9', 999
+    apk = os.path.join(root, 'fake.apk')
+    content = b'fake-apk-content'
+    with open(apk, 'wb') as f:
+        f.write(content)
+    md5 = ship_delivery._md5(apk)
+    with open(os.path.join(root, 'version.properties'), 'w', encoding='utf-8') as f:
+        f.write('versionName=%s\nversionCode=%s\n' % (ver, code))
+    with open(os.path.join(root, 'RELEASES.md'), 'w', encoding='utf-8') as f:
+        f.write('| 版本 | versionCode | 日期 | 做了啥 | APK | md5 | 真机确认 |\n')
+        f.write('| %s | %s | 2026-01-01 | 测试 | fake.apk | %s | ⏳ |\n' % (ver, code, md5))
+    cred = os.path.join(logdir, 'ship_result_v999.json')
+    ds_path = os.path.join(root, '交付状态.json')
+
+    def write_cred(status='COMPLETE', rc=0, m=md5):
+        json.dump({'status': status, 'rc': rc, 'ver': ver, 'code': code,
+                   'md5': m, 'size': len(content), 'apk': apk},
+                  open(cred, 'w', encoding='utf-8'))
+
+    def write_ds(can=True, state='COMPLETE', m=md5):
+        json.dump({'ver': ver, 'code': code, 'md5': m,
+                   'ship_state': state, '可交付': can},
+                  open(ds_path, 'w', encoding='utf-8'))
+
+    results = []
+    def case(name, got, want):
+        results.append((name, got, want, got == want))
+
+    # 真凭据 + 真状态 → DELIVER_NOW
+    write_cred(); write_ds()
+    case('真凭据DELIVER_NOW', judge_deliver(ver, logdir, root)[0], 0)
+    # 篡改凭据 md5 → UNKNOWN
+    write_cred(m='0' * 32); write_ds()
+    case('篡改md5→UNKNOWN', judge_deliver(ver, logdir, root)[0], 2)
+    # 缺凭据 → UNKNOWN
+    os.remove(cred)
+    case('缺凭据→UNKNOWN', judge_deliver(ver, logdir, root)[0], 2)
+    # 凭据FAILED → FAILED
+    write_cred(status='FAILED', rc=1); write_ds()
+    case('凭据FAILED→FAILED', judge_deliver(ver, logdir, root)[0], 1)
+    # 凭据COMPLETE但交付状态矛盾(可交付=false) → UNKNOWN
+    write_cred(); write_ds(can=False)
+    case('状态矛盾→UNKNOWN', judge_deliver(ver, logdir, root)[0], 2)
+    # 缺交付状态.json → UNKNOWN
+    os.remove(ds_path)
+    case('缺状态文件→UNKNOWN', judge_deliver(ver, logdir, root)[0], 2)
+
+    npass = 0
+    for name, got, want, ok in results:
+        print(('  ✓ ' if ok else '  ✗ ') + '%s (got=%s want=%s)' % (name, got, want))
+        npass += ok
+    shutil.rmtree(root, ignore_errors=True)
+    print('selftest: %d/%d' % (npass, len(results)))
+    sys.exit(0 if npass == len(results) else 1)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--ver')
+    ap.add_argument('--logdir', default=os.environ.get('LOGDIR', '/tmp'))
+    ap.add_argument('--root', default='.')
+    ap.add_argument('--selftest', action='store_true')
+    args = ap.parse_args()
+    if args.selftest:
+        _selftest()
+        return
+    if not args.ver:
+        ap.error('缺 --ver（或用 --selftest）')
+    code, line = judge_deliver(args.ver, args.logdir, args.root)
+    print('[deliver-gate] ' + line)
+    sys.exit(code)
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except Exception as e:
+        print('[deliver-gate] UNKNOWN | 闸异常 fail-closed: %s' % e)
+        sys.exit(2)

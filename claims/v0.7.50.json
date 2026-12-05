@@ -1,0 +1,32 @@
+{
+ "version": "0.7.50",
+ "desc": "出包正门提速：占位行前置校验根治回填返工、claim_gate order 断言根治局部函数前向引用编译返工。两类返工前移到 [1/4] 机检期，出包一次过。App 功能与 0.7.49 一致。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "ship.sh 占位行前置校验（编译前查 RELEASES 待构建行）",
+   "checks": [
+    {"type": "contains", "file": "ship.sh", "needle": "RELEASES 缺待构建占位行"},
+    {"type": "contains", "file": "ship.sh", "needle": "needle = sys.argv[1] + ' | ⏳待构建 |'"},
+    {"type": "order", "file": "ship.sh", "def": "python3 - \"$APKNAME\" <<'PY'", "call": "if [ \"$DRY\" = \"1\" ]; then"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "claim_gate 新增 order 断言类型（前向引用闸）",
+   "checks": [
+    {"type": "contains", "file": "verify/claim_gate.py", "needle": "if typ == \"order\":"},
+    {"type": "contains", "file": "verify/claim_gate.py", "needle": "前向引用闸：def 必须出现在 call 之前"},
+    {"type": "contains", "file": "claims/v0.7.49.json", "needle": "\"type\": \"order\""}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "版本三处联动 0.7.50/code103",
+   "checks": [
+    {"type": "contains", "file": "version.properties", "needle": "versionName=0.7.50"},
+    {"type": "contains", "file": "version.properties", "needle": "versionCode=103"}
+   ]
+  }
+ ]
+}

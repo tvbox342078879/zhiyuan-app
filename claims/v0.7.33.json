@@ -1,0 +1,31 @@
+{
+ "version": "0.7.33",
+ "desc": "工坊下载文件名根治。v0.7.32 真机已下载成功（TLS 修复生效），但落盘文件名是 f659ad1aae68（shareId hash）、格式 */*，云盘真实名是「九年级（上）英语Unit 1 Section A（1a-2d）分层练习（人教版）.pdf」。根因：_guest/_login_share_dlink 的 detail 步已拿到 items[].file_name，但只返回 (url,headers,size) 三元组，文件名被丢；UI 只能拿 shareId 当 name。修：两取链函数返回带 name 四元组、cmd_pan_resolve payload 加 name、DirectLink 加 name 字段、decodeLink 解析、UI submit 用 dl.data.name 回退 shareId；mimeOf 按 .pdf 扩展名自动出 application/pdf。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "Python 取链带真实文件名（detail items[].file_name → payload name）",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "fname = it.get('file_name') or it.get('name') or ''"},
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "'size': size, 'name': name,"},
+    {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "return (durl, headers, dsize, fname)"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "Kotlin DirectLink 带 name + UI 用真实名回退 shareId",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/PanDownload.kt", "needle": "name = o.optString(\"name\", \"\"),"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "val saveName = dl.data.name.ifBlank { parsed.data.shareId }"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "版本三处联动 0.7.33/code86",
+   "checks": [
+    {"type": "contains", "file": "version.properties", "needle": "versionName=0.7.33"},
+    {"type": "contains", "file": "version.properties", "needle": "versionCode=86"}
+   ]
+  }
+ ]
+}

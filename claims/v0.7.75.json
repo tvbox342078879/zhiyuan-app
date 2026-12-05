@@ -1,0 +1,45 @@
+{
+ "version": "0.7.75",
+ "desc": "中台新增第8张卡「云盘监测」看板（本地闭环）：Python probe_alive.py 加 probe_features() 采七类特征、judge() 原样保留；新增 CloudMonitor.kt（基准池6条公开端点+SP快照+diff+连续2次告警）；MainActivity 中台加卡+CloudMonitorBoard 看板；数据不出设备、不碰云端、不改判活。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "Python 探针扩展：probe_features 七类特征 + judge 原判活保留",
+   "checks": [
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"def probe_features(url, with_range=False):"},
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"def judge(url):"},
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"\"downloadState\": \"unknown\""}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "数据层 CloudMonitor.kt：基准池6条 + SP快照 + 连续2次告警 + 读失败保留空",
+   "checks": [
+    {"type":"exists","file":"app/src/main/java/com/netdisk/app/control/CloudMonitor.kt"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/control/CloudMonitor.kt","needle":"object CloudMonitor"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/control/CloudMonitor.kt","needle":"if (streak >= 2) alerts[t.id]"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/control/CloudMonitor.kt","needle":"Snapshot(emptyMap(), emptyMap(), 0L)"},
+    {"type":"count","file":"app/src/main/java/com/netdisk/app/control/CloudMonitor.kt","needle":"Target(","min":7}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "接入层：中台第8卡 cloudmon + 看板组件 + 展开分支",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"ConsoleTile(\"cloudmon\", \"📡\", \"云盘监测\""},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"private fun CloudMonitorBoard(ctx: Context)"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"\"cloudmon\" -> CloudMonitorBoard(ctx)"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"import com.netdisk.app.control.CloudMonitor"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "版本三处联动 0.7.75/code127",
+   "checks": [
+    {"type":"contains","file":"version.properties","needle":"versionName=0.7.75"},
+    {"type":"contains","file":"version.properties","needle":"versionCode=127"},
+    {"type":"contains","file":"RELEASES.md","needle":"知源-v0.7.75-中台云盘监测看板版-debug.apk"}
+   ]
+  }
+ ]
+}

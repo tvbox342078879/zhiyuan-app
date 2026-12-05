@@ -1,0 +1,52 @@
+{
+ "version": "0.7.40",
+ "desc": "下载历史新增自定义下载目录：SAF 选择/新建目录 + 持久授权 + 落盘分流 + 路径解析。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "Prefs 存 SAF tree uri + 可读标签 + 恢复默认",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/Prefs.kt", "needle": "fun downloadTreeUri(ctx: Context): String"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/Prefs.kt", "needle": "fun setDownloadDir(ctx: Context, treeUri: String, label: String)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/Prefs.kt", "needle": "fun resetDownloadDir(ctx: Context)"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "DownloadSupport 加 SAF tree 写入与 document uri 路径解析",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/DownloadSupport.kt", "needle": "fun saveToTree(ctx: Context, treeUriStr: String"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/DownloadSupport.kt", "needle": "DocumentsContract.createDocument("},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/DownloadSupport.kt", "needle": "fun safPathOf(ctx: Context, uriStr: String): String"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/DownloadSupport.kt", "needle": "uriStr.contains(\"/document/\")"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "DownloadService 落盘分流：有自定义 tree 走 SAF，否则原 MediaStore",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/DownloadService.kt", "needle": "val tree = Prefs.downloadTreeUri(applicationContext)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/DownloadService.kt", "needle": "DownloadSupport.saveToTree(applicationContext, tree, dest, name, kind)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/DownloadService.kt", "needle": "DownloadSupport.saveToDownloads(applicationContext, dest, name, kind)"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "下载历史页目录卡：SAF 选择器 + 持久授权 + 恢复默认",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "ActivityResultContracts.OpenDocumentTree()"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "takePersistableUriPermission(uri, flags)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "选择/新建目录"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "Prefs.resetDownloadDir(ctx)"}
+   ]
+  },
+  {
+   "id": "C5",
+   "desc": "版本三处联动 0.7.40/code93",
+   "checks": [
+    {"type": "contains", "file": "version.properties", "needle": "versionName=0.7.40"},
+    {"type": "contains", "file": "version.properties", "needle": "versionCode=93"}
+   ]
+  }
+ ]
+}

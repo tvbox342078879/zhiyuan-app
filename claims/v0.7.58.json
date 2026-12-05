@@ -1,0 +1,44 @@
+{
+ "version": "0.7.58",
+ "desc": "账号系统与我的等级去重重排：账号卡删「②功能等级·当前生效」整块（徽章+配额+5项权限清单与等级卡重复），压成一行状态条+查看权益跳转；我的等级五档长文改四列表格（档位/核心权益/配额/授权，当前档位高亮），权益唯一真源收敛到等级卡。机检 G7 重写+G9 新增 FORBID 防②块回退。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "账号卡删②块压成一行状态条+查看权益跳转",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "// v0.7.58 去重：原「② 功能等级·当前生效」（徽章+配额+5项权限清单）删除——与「我的等级」重复。"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "Text(\"查看权益 →\""},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "modifier = Modifier.clickable { onNavigate(\"我的等级\") })"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "onNavigate: (String) -> Unit = {}) {"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "我的等级五档长文改四列表格，当前档位高亮，复制保留",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "// v0.7.58 我的等级：五档长文改四列表格（档位/核心权益/配额/授权），当前档位高亮；复制功能保留"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "Text(\"核心权益\""},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "listOf(\"青铜(游客)\", \"浏览/下载/预览/详情/排序、标失效、群聊/转存/同步\", \"5 条/天\", \"默认\")"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "if (authorBaseline) Text(\"作者切档请到「账号系统」→\""}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "机检 G7 重写+G9 新增 + 正反变异自检",
+   "checks": [
+    {"type": "contains", "file": "verify/account_gate.py", "needle": "G9_去重重排"},
+    {"type": "contains", "file": "verify/account_gate.py", "needle": "G7_账号卡两区UI"},
+    {"type": "contains", "file": "verify/account_gate.py", "needle": "变异7 应 G9 红"},
+    {"type": "contains", "file": "ship.sh", "needle": "python3 verify/account_gate.py"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "版本三处联动 0.7.58/code111",
+   "checks": [
+    {"type": "contains", "file": "version.properties", "needle": "versionName=0.7.58"},
+    {"type": "contains", "file": "version.properties", "needle": "versionCode=111"}
+   ]
+  }
+ ]
+}

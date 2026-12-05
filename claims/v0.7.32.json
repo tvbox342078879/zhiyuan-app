@@ -1,0 +1,32 @@
+{
+ "version": "0.7.32",
+ "desc": "E4 native 真下载 TLS 证书校验失败根治。真机 v0.7.31 读到真实 msg=Server identity verification failed http=0 code=11，即 TLS 握手阶段证书校验失败、请求未发出。取证 /workspace/交付/云取TLS证书校验失败取证.md（18 条有出处）：SO 反汇编实证 code=11 与该错误串同址赋值；云取 Network.encoded() 8 项实证第4项=caBundle=AndroidCAStore 系统根导出 PEM 文件路径、第13参 httpVersion|(insecureTls?0x100:0) 且生产 trustAllCerts=false（强制校验），靠 caBundle 通过 TLS；云取走 nSubmitHttp 24 参但第12/13参 ABI 与 nSubmit 一致。我方 v0.7.31 network 8 项全 null + httpVersion=0 → 无信任锚 → 校验失败。修：①加 systemCaBundle() 照云取 smali 导出系统根 PEM 到 filesDir/native-system-ca.pem；②network 8 项改空串字节（云取默认非 null），index3 塞 CA 文件路径；③第13参保持0（保留证书校验，不开 insecureTls 避免中间人）。native 是否把 index3 当路径还是内容未取证（云取传路径为实证，照做）。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "系统根证书导出 PEM 文件（照云取 Ls2/b9.a() case9）",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/TurboDlNative.kt", "needle": "KeyStore.getInstance(\"AndroidCAStore\")"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/TurboDlNative.kt", "needle": "native-system-ca.pem"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/TurboDlNative.kt", "needle": "alias.startsWith(\"system:\")"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "network index3 塞 CA 路径 + 8 项空串字节（非 null）",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/TurboDlNative.kt", "needle": "caPath?.toByteArray(Charsets.UTF_8)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/TurboDlNative.kt", "needle": "val emptyBytes = ByteArray(0)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/TurboDlNative.kt", "needle": "net, 0, 3, 512"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "版本三处联动 0.7.32/code85",
+   "checks": [
+    {"type": "contains", "file": "version.properties", "needle": "versionName=0.7.32"},
+    {"type": "contains", "file": "version.properties", "needle": "versionCode=85"}
+   ]
+  }
+ ]
+}

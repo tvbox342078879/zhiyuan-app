@@ -1,0 +1,53 @@
+{
+ "version": "0.7.49",
+ "desc": "浏览量/下载/操作三张历史卡从「历史记录」二级页平铺进权益宫格，与密码箱/诊断中心/数据找回同级；点某卡直接进对应桶。入口 label/icon/色全从 ActivityLog.BUCKETS 真源生成（M2 不复制）；HistoryBoard 加 initialKind 直接展开目标桶、移除内部重复三卡宫格。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "三卡从 BUCKETS 真源平铺进权益宫格",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "val historyEntries = ActivityLog.BUCKETS.associate { it.label to it }"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "historyEntries.keys.toList() + listOf(\"密码箱\", \"诊断中心\", \"数据找回\")"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "historyEntries.mapValues { it.value.icon }"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "historyEntries.mapValues { Color(it.value.colorArgb) }"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "点宫格三卡直接进对应桶，删除「历史记录」二级入口",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "if (rightsOpen in ActivityLog.BUCKETS.map { it.label })"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "HistoryBoard(deviceId, role, ActivityLog.BUCKETS.first { it.label == rightsOpen }.key)"},
+    {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "if (rightsOpen == \"历史记录\") HistoryBoard(deviceId, role)"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "HistoryBoard 初始展开目标桶、移除内部重复三卡宫格",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "private fun HistoryBoard(deviceId: String, role: Role, initialKind: String)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "var open by remember { mutableStateOf<String?>(initialKind) }"},
+    {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "Text(\"我的历史\", style = MaterialTheme.typography.headlineSmall)"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "路径记录根治：统一 dirTrail + 六操作点补路径进 detail",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "fun dirTrail(): String {"},
+    {"type": "count", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "detail = dirTrail())", "min": 5},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "detail = \"${f.name}→$nv · ${dirTrail()}\""},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "val trail = dirTrail()"},
+    {"type": "order", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "def": "fun dirTrail(): String {", "call": "detail = \"${f.name}→$nv · ${dirTrail()}\""}
+   ]
+  },
+  {
+   "id": "C5",
+   "desc": "版本三处联动 0.7.49/code102",
+   "checks": [
+    {"type": "contains", "file": "version.properties", "needle": "versionName=0.7.49"},
+    {"type": "contains", "file": "version.properties", "needle": "versionCode=102"}
+   ]
+  }
+ ]
+}

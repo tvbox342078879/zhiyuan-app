@@ -1,0 +1,45 @@
+{
+ "version": "0.7.70",
+ "desc": "工坊新增知源浏览器：通用WebView任意网址+内核读cookie(等同Via查看Cookie,HttpOnly可读)+shouldInterceptRequest只收x-*键名+迅雷localStorage.x_token；凭证四层如实标注(OAuth/captcha/device走pan_shim现有通道不伪造)；原文只走CredentialStore.save→cred_store.py本机0600,不写日志不上传不进版本库；工坊全员开放无门禁(映射云盘净化键)。机检G27a/b/c+FORBID+变异36/37。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "凭证解析层纯函数：域映射/脱敏/键数/x-*键名筛选，无副作用不落盘",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/control/CookieCapture.kt","needle":"object CookieCapture"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/control/CookieCapture.kt","needle":"fun platformOf(url: String): String?"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/control/CookieCapture.kt","needle":"fun mask(cookie: String): String"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/control/CookieCapture.kt","needle":"fun authHeaderKeys(headers: Map<String, String>?): List<String>"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "浏览器面板：内核读cookie + 请求拦截 + 迅雷token + 复用CredentialStore落本机0600",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/BrowserCapturePanel.kt","needle":"cm.getCookie(currentUrl)"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/BrowserCapturePanel.kt","needle":"shouldInterceptRequest"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/BrowserCapturePanel.kt","needle":"CredentialStore.save(plat"},
+    {"type":"absent","file":"app/src/main/java/com/netdisk/app/ui/BrowserCapturePanel.kt","needle":"Log.d("}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "工坊全员开放入口：映射云盘净化键不设🔒不标灰 + 二级面板路由",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"\"知源浏览器\" -> \"云盘净化\""},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"\"知源浏览器\" -> browserOpen = true"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"BrowserCapturePanel { browserOpen = false }"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "机检G27 + 版本三处联动0.7.70/code123",
+   "checks": [
+    {"type":"contains","file":"verify/account_gate.py","needle":"\"G27a_工坊浏览器入口\""},
+    {"type":"contains","file":"verify/account_gate.py","needle":"\"G27c_浏览器采集\""},
+    {"type":"contains","file":"version.properties","needle":"versionName=0.7.70"},
+    {"type":"contains","file":"version.properties","needle":"versionCode=123"}
+   ]
+  }
+ ]
+}

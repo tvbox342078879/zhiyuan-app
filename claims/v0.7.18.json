@@ -1,0 +1,41 @@
+{
+ "version": "0.7.18",
+ "desc": "P0 地基：链接下载技能统一入口（云取同源六环）。用户「好，继续施工」=同意 G0 取证后 E4 调整走法。G0 判 TurboDL native .so 与 Maven 依赖沙箱均无、不可搬；P0 按调整：E1/E2/E3/E5/E6 复用既有 PanDownload.parse/resolve + DownloadService + HistoryStore（本就照云取搬的），E4 用现有 Python 引擎顶上、TurboDL 标未接入不假绿。改动两处：①PanDownload 加公共编排 submit(ctx,link,name,linkText)——去重/写中台历史/起 ACTION_START_DIRECT 与首页 downloadDirect 同构，首页改委托、与工坊共用一份真源；②工坊加「链接下载」卡 + 顶层 LinkDownloadScreen 六环工序卡（E1–E6 四态 PASS/FAIL/UNKNOWN/READY + 云取源码锚点，锚点即 P2 探针位）。双轨落盘：文件落私有 cache→完成由 DownloadService 落公共 Download/，记录落 history_download.jsonl，中台 HistoryBody 零改自动可见。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "PanDownload 公共编排 submit 存在且首页 downloadDirect 委托它",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/PanDownload.kt", "needle": "fun submit(ctx: Context, link: DirectLink, name: String, linkText: String): OpResult<String>"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/PanDownload.kt", "needle": "putExtra(DownloadService.EXTRA_DIRECT_URL, link.url)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "when (val r = PanDownload.submit(ctx, link, name, linkText))"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "工坊新增链接下载统一入口卡",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "val items = listOf(\"云盘净化\", \"链接下载\", \"违禁词检测\", \"源头采料\")"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "\"链接下载\" -> linkDownloadOpen = true"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "六环工序卡含 E1–E6 四态与云取锚点，E4 诚实标未接入",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "private data class DlStage"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "\"E4\" to \"下载引擎\""},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "TurboDL native 沙箱无，未接入；走现有 Python 引擎"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "ShareLinkParser.kt:41/87"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "落盘对齐中台：submit 写 download 历史、E6 读回",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/PanDownload.kt", "needle": "val store = HistoryStore(ctx, \"download\")"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/PanDownload.kt", "needle": "engine = Engine.PYTHON.name.lowercase()"}
+   ]
+  }
+ ]
+}

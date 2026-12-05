@@ -1,0 +1,39 @@
+{
+ "version": "0.7.16",
+ "desc": "搜索入口去重：资源 tab 已有常驻搜索卡（v0.7.15），公告 tab 内重复的搜索页删除，公告三胶囊（公告/搜索/反馈）收为两胶囊（公告/反馈）。群聊搜索能力不丢：原挂在公告搜索页的群聊命中展示搬到资源 tab 搜索卡下方，searchScope 切到群聊时资源列表本就隐藏（matches 恒 false），此处独占展示云端账本 CHAT 真实历史命中；未连接广场如实提示，不造假。纯 UI/结构改动，无网络/schema/权限变动。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "公告 tab 三胶囊收为两胶囊（公告/反馈），搜索胶囊删除",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "val noticeCaps = listOf(\"公告\", \"反馈\")"},
+    {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "val noticeCaps = listOf(\"公告\", \"搜索\", \"反馈\")"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "公告搜索页整块删除，反馈索引 2→1",
+   "checks": [
+    {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "搜索：v0.7.15 范围扩"},
+    {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "搜索资源与群聊 · 一处直达"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "1 -> FeedbackCard()"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "群聊搜索接入资源 tab：搜索卡下方展示云端账本真实命中，未连接如实提示",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "群聊搜索接入资源 tab"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "无匹配群聊消息（需先进群聊广场连接）"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "公告 tab 默认落到公告页（noticeTab 默认 0），非残留的搜索页",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "noticeTab by remember { mutableIntStateOf(0) }"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "if (i == 0) noticeTab = 0"}
+   ]
+  }
+ ]
+}

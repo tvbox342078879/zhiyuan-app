@@ -1,0 +1,91 @@
+{
+ "version": "0.7.65",
+ "desc": "分享页精简三项：①删「统一下载（粘贴即下）」按钮及面板+4状态变量+coverage加载，工坊链接下载为唯一下载入口；②「＋发布资源」按钮从底部移到搜索框下方（紧跟搜索/群聊结果，测活之前）；③删已上架资源卡片「打开」后的下载按钮；清理死函数 downloadDirect。机检 G21/G21b+FORBID+变异22/23/24。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "删统一下载按钮及面板与状态，工坊为唯一下载入口",
+   "checks": [
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": "// v0.7.65 分享页统一下载/卡片下载入口已移除"
+    },
+    {
+     "type": "absent",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": "统一下载（粘贴即下）"
+    },
+    {
+     "type": "absent",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": "downloadPanelOpen"
+    }
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "发布资源按钮移到搜索框下方、测活之前",
+   "checks": [
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": "＋ 发布资源（网盘 / 书签 / 官池）"
+    },
+    {
+     "type": "contains",
+     "file": "verify/account_gate.py",
+     "needle": "G21b 发布块不在搜索框之后/测活之前，位置回退"
+    }
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "删已上架卡片下载按钮+清理downloadDirect死函数",
+   "checks": [
+    {
+     "type": "absent",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": "PanDownload.parse(p.link)"
+    },
+    {
+     "type": "absent",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": "fun downloadDirect("
+    }
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "机检 G21_分享页精简 + G21b 位置 + 变异22/23/24",
+   "checks": [
+    {
+     "type": "contains",
+     "file": "verify/account_gate.py",
+     "needle": "G21_分享页精简"
+    },
+    {
+     "type": "contains",
+     "file": "verify/account_gate.py",
+     "needle": "变异24 应 G21b 红"
+    }
+   ]
+  },
+  {
+   "id": "C5",
+   "desc": "版本三处联动 0.7.65/code118",
+   "checks": [
+    {
+     "type": "contains",
+     "file": "version.properties",
+     "needle": "versionName=0.7.65"
+    },
+    {
+     "type": "contains",
+     "file": "version.properties",
+     "needle": "versionCode=118"
+    }
+   ]
+  }
+ ]
+}

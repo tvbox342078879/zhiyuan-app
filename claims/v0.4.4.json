@@ -1,0 +1,62 @@
+{
+  "version": "v0.4.4",
+  "desc": "打包失败根治：fetch 结果统一经 parseFetchFrame 判帧，杜绝 ERR 被 PythonBridge 包 Ok 吞成成功→误入压缩。承诺落点写死可机检，缺一即 rc=1 拦出包。",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "锚点落盘：PROGRESS.md 顶部 v0.4.4 在途",
+      "checks": [
+        {"type": "contains", "file": "PROGRESS.md", "needle": "v0.4.4 打包失败根治"},
+        {"type": "contains", "file": "PROGRESS.md", "needle": "parseFetchFrame"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "新增 parseFetchFrame 单点判帧函数：ERR|/PAUSE|/ok| 三态 + 校验文件真实落地",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "fun parseFetchFrame(r: OpResult<String>?, destPath: String): OpResult<String>"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "r.data.startsWith(\"ERR|\") -> OpResult.Err(r.data.removePrefix(\"ERR|\"), true)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "r.data.startsWith(\"PAUSE|\") -> OpResult.Err(\"已暂停，请在「历史」里继续\", false)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "下载报完成但文件未落地"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "打包处 fetch 经 parseFetchFrame，失败如实透传真因（不再误报源文件不存在）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "parseFetchFrame(Registry.get(plat)?.fetch(f, local, 16), local)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "打包失败：${when (fetched)"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "解压处 fetch 经 parseFetchFrame，失败如实透传真因",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "解压失败：${when (fetched)"}
+      ]
+    },
+    {
+      "id": "C5",
+      "desc": "下载/预览 fetchLocal 也走 parseFetchFrame（三处统一，无遗漏）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "parseFetchFrame(Registry.get(current ?: \"quark\")?.fetch(f, dest.absolutePath, chunks), dest.absolutePath)"}
+      ]
+    },
+    {
+      "id": "C6",
+      "desc": "对齐闸 T8：fetch 结果未套 parseFetchFrame 即报红（防再散落）",
+      "checks": [
+        {"type": "contains", "file": "verify/panel_align_check.py", "needle": "T8 fetch 结果"},
+        {"type": "contains", "file": "verify/panel_align_check.py", "needle": "T8 fetchLocal 下载/预览未走 parseFetchFrame"}
+      ]
+    },
+    {
+      "id": "C7",
+      "desc": "版本真源递增 0.4.4/code27",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.4.4"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=27"}
+      ]
+    }
+  ]
+}

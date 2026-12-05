@@ -1,0 +1,46 @@
+{
+ "version": "0.7.69",
+ "desc": "一键测活仅星耀/作者号可用：权益矩阵真源改仅星耀，RoleGate.canProbe读真源，canProbeNow单一门禁(星耀||作者号whoami豁免)，UI按钮全员可见无权灰显🔒+升级引导，runProbeAll逻辑双闸防绕过。机检G26+FORBID+变异34/35。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "权益矩阵真源：一键测活仅星耀（五档 -|-|-|-|+）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/control/RightsTable.kt","needle":"\"一键测活|-|-|-|-|+\""}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "RoleGate.canProbe 读真源",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/control/RoleGate.kt","needle":"fun canProbe(role: Role) = RightsTable.can(role, \"一键测活\")"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "单一门禁含作者号豁免（whoami 真值）+ 逻辑双闸防绕过",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"fun canProbeNow(): Boolean = RoleGate.canProbe(activeRole ?: Role.GUEST) || accountAuthor"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"if (!canProbeNow()) {"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "UI按钮全员可见，无权灰显🔒+升级引导（星耀/作者）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"val probeLocked = !canProbeNow()"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"\"🔒 一键测活（星耀/作者）\" else \"一键测活（全部资源）\""},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"\"🔒「一键测活」仅星耀或作者号可用，到「权益」页授权码升级\""}
+   ]
+  },
+  {
+   "id": "C5",
+   "desc": "机检G26+FORBID禁回退 + 版本三处联动0.7.69/code122",
+   "checks": [
+    {"type":"contains","file":"verify/account_gate.py","needle":"\"G26_一键测活门禁\""},
+    {"type":"contains","file":"version.properties","needle":"versionName=0.7.69"},
+    {"type":"contains","file":"version.properties","needle":"versionCode=122"}
+   ]
+  }
+ ]
+}

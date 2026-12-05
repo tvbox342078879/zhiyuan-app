@@ -1,0 +1,55 @@
+{
+ "version": "0.7.30",
+ "desc": "E4 从探针切云取 native 真下载（真机六环全绿图后用户确认）。取证（yunget.dex method_id 实证，报告 /workspace/交付/云取native下载JNI取证报告.md）：so 导出 18 个 JNI 符号，最小下载路径 nCreate([BIIJI)J / nSubmit(16参) / nQuery(JJ)NativeSnapshot / nDestroy(J)V；NativeSnapshot counters[2]=state(6完成/7失败/8取消)、[4]/[5]=total/down；落盘=Java 只传目标绝对路径、native 直接写文件。改：①NativeBridge 改 object+@JvmStatic 补 4 个 external 声明 + NativeSnapshot 类(@JvmField counters/message/sha256)；②TurboDlNative 加 download()：create→submit→query 循环写 state 文件(DL|done|total)→destroy，超时/异常三态诚实带 cause；③DownloadService 加 EXTRA_ENGINE，turbodl 走 native、python 保持现成 dl_engine，落公共 Download/+历史回填零改；④PanDownload.submit 加 engine 参数(默认 PYTHON 保首页兼容)，工坊链接下载传 TURBODL。首页下载不动。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "主 dex bridge 对象化 + 4 个真下载 external 方法 + NativeSnapshot 字段契约",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/dev/turbodl/nativebridge/NativeBridge.kt", "needle": "object NativeBridge"},
+    {"type": "contains", "file": "app/src/main/java/dev/turbodl/nativebridge/NativeBridge.kt", "needle": "external fun nCreate("},
+    {"type": "contains", "file": "app/src/main/java/dev/turbodl/nativebridge/NativeBridge.kt", "needle": "external fun nSubmit("},
+    {"type": "contains", "file": "app/src/main/java/dev/turbodl/nativebridge/NativeBridge.kt", "needle": "external fun nQuery(handle: Long, taskId: Long): NativeSnapshot?"},
+    {"type": "contains", "file": "app/src/main/java/dev/turbodl/nativebridge/NativeBridge.kt", "needle": "external fun nDestroy(handle: Long)"},
+    {"type": "contains", "file": "app/src/main/java/dev/turbodl/nativebridge/NativeBridge.kt", "needle": "@JvmField val counters: LongArray"},
+    {"type": "contains", "file": "app/src/main/java/dev/turbodl/nativebridge/NativeBridge.kt", "needle": "class NativeSnapshot("}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "TurboDlNative 真下载执行器：create→submit→query→destroy + 三态 + 进度写 state",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/TurboDlNative.kt", "needle": "suspend fun download("},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/TurboDlNative.kt", "needle": "NativeBridge.nCreate("},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/TurboDlNative.kt", "needle": "NativeBridge.nSubmit("},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/TurboDlNative.kt", "needle": "NativeBridge.nQuery(handle, taskId)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/TurboDlNative.kt", "needle": "NativeBridge.nDestroy(handle)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/TurboDlNative.kt", "needle": "File(statePath).writeText(\"DL|$lastDone|$total\")"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/TurboDlNative.kt", "needle": "OpResult.Err(\"native 下载失败 code="},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/TurboDlNative.kt", "needle": "val capsVal = NativeBridge.nCapabilities()"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "DownloadService 按 engine 分流：turbodl 走 native、python 保持 dl_engine",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/DownloadService.kt", "needle": "const val EXTRA_ENGINE = \"engine\""},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/DownloadService.kt", "needle": "val engine = i.getStringExtra(EXTRA_ENGINE) ?: \"python\""},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/DownloadService.kt", "needle": "if (engine == \"turbodl\")"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/DownloadService.kt", "needle": "TurboDlNative.download(applicationContext, directUrl, headers,"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/DownloadService.kt", "needle": "\"cmd_pan_fetch_direct\","}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "PanDownload.submit 加 engine 参数(默认 PYTHON)，工坊传 TURBODL，首页不动",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/PanDownload.kt", "needle": "engine: Engine = Engine.PYTHON,"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/PanDownload.kt", "needle": "engine = engine.name.lowercase(),"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/PanDownload.kt", "needle": "putExtra(DownloadService.EXTRA_ENGINE, engine.name.lowercase())"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "PanDownload.submit(ctx, dl.data, parsed.data.shareId, text, PanDownload.Engine.TURBODL)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "PanDownload.submit(ctx, link, name, linkText))"}
+   ]
+  }
+ ]
+}

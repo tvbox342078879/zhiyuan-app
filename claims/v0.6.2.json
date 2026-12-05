@@ -1,0 +1,43 @@
+{
+  "version": "v0.6.2",
+  "desc": "UC视频HLS分片IncompleteRead根治。v0.6.1真机07:24首次透出『连接失败:IncompleteRead｜HLS诊断[清单字节15079,分片26,累计121秒]』——坐实HLS分支已真正跑通（清单读取/解析/分片枚举全成功），失败发生在下载某个ts分片时：CDN提前关闭连接、声明Content-Length未读满，urllib一次性read()抛IncompleteRead，两处读取函数均无续传→单片抖动整单失败。修：hls_engine._read_text与pan_shim内联_read同源加按字节断点续传（对齐云取206 Range续传）：IncompleteRead时取e.partial已读字节、下次发Range:bytes=N-续传、最多3次；server忽略Range返200则整体重来防重复拼接；分块读(64KB)降内存；诊断加HLS当前片X/Y定位失败片。新增自检3项。普通文件/夸克/其它平台零影响。",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "hls_engine._read_text 加 IncompleteRead 断点续传（Range续传+忽略Range整体重来+3次上限+分块读）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/hls_engine.py", "needle": "except _hc.IncompleteRead as ie:"},
+        {"type": "contains", "file": "app/src/main/python/hls_engine.py", "needle": "req_headers['Range'] = 'bytes=%d-' % start"},
+        {"type": "contains", "file": "app/src/main/python/hls_engine.py", "needle": "if status == 200 and start > 0:"},
+        {"type": "contains", "file": "app/src/main/python/hls_engine.py", "needle": "分片续传3次仍不完整"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "pan_shim 内联兜底 _read 同源修复（Chaquopy import失败切内联时也有续传能力）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "_hdr['Range'] = 'bytes=%d-' % _start"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "except _hc.IncompleteRead as _ie:"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "if _status == 200 and _start > 0:"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "诊断加当前片序号 HLS当前片X/Y（两处），定位失败分片；新增3项续传自检",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/hls_engine.py", "needle": "_rec('HLS当前片', '%d/%d' % (i + 1, len(segs)))"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "_rec('HLS当前片', '%d/%d' % (_i + 1, len(segs)))"},
+        {"type": "contains", "file": "app/src/main/python/test_dl_engine.py", "needle": "v0.6.2① IncompleteRead按断点续传"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "版本联动：version.properties v0.6.2/code45 + RELEASES首行登记",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.6.2"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=45"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "知源-v0.6.2-HLS续传根治版-debug.apk"}
+      ]
+    }
+  ]
+}

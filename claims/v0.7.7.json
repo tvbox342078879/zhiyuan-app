@@ -1,0 +1,34 @@
+{
+ "version": "0.7.7",
+ "desc": "账号作者号免口令收尾：把用户账台(op=list-users/seed)从 ADMIN_TOKEN 口令闸改为 require_author（账号+hash+账本 role=AUTHOR，与签发/切档同真源），seed 的 owner 用自证账号不信客户端 caller（防挂名）。_account 账本改走 _author_ledger() 钩子（生产 GithubLedger、自测 MemLedger，不写真实仓）。客户端 AccountClient 加 post()（hash 进 body 不进 URL）、board/seed 改账号+hash 自证；MainActivity AccountBoardBody 删口令输入框/空口令拦截，作者号免口令。台账 action=list 保留口令（全局审计无 owner 字段，不能按本人过滤）；注册页作者口令(豁免设备绑定)不动。selftest 11-15 覆盖账台非作者403/错hash401/作者放行/seed owner 自证。诚实边界：作者真源=账本 role（管理员脚本 set_author.py 维护）；sandbox 无真机，真机验证待用户确认不写 SOP。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "服务端账台改账号作者号：require_author 闸 + seed owner 自证不信 caller + 账本钩子",
+   "checks": [
+    {"type": "contains", "file": "/workspace/交付/signer_fn/index.py", "needle": "def _account(p, author=None):"},
+    {"type": "contains", "file": "/workspace/交付/signer_fn/index.py", "needle": "svc = AccountService(_author_ledger())"},
+    {"type": "contains", "file": "/workspace/交付/signer_fn/index.py", "needle": "author, _ = require_author(_author_ledger(), p.get(\"account\", \"\"), p.get(\"hash\", \"\"))"},
+    {"type": "contains", "file": "/workspace/交付/signer_fn/index.py", "needle": "code = svc.seed(owner=author, max_n=int(p.get(\"max\", 50)))"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "台账 list 仍口令（全局审计保留），签发/切档作者号口径不变",
+   "checks": [
+    {"type": "contains", "file": "/workspace/交付/signer_fn/index.py", "needle": "if action == \"list\":"},
+    {"type": "contains", "file": "/workspace/交付/signer_fn/index.py", "needle": "if not author_signed and (not ADMIN_TOKEN or str(p.get(\"token\", \"\")) != ADMIN_TOKEN):"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "客户端账台免口令：AccountClient post(hash 进 body)+board/seed 账号自证，UI 删口令框",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/AccountClient.kt", "needle": "private fun post(vararg kv: String): JSONObject"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/AccountClient.kt", "needle": "fun board(account: String, pwdHash: String): Result"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/AccountClient.kt", "needle": "fun seed(account: String, pwdHash: String, max: Int = 50): Result"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "AccountClient.board(AccountStore.account(ctx), AccountStore.hash(ctx))"}
+   ]
+  }
+ ]
+}

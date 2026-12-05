@@ -1,0 +1,49 @@
+{
+ "version": "0.7.71",
+ "desc": "知源浏览器改纯CK提取器：删误导四层凭证状态(OAuth令牌/请求头鉴权/本地生成，那是«接通网盘»的误解来源)；登录用网站自身页面(Via同理,App不另做)；四步引导(输入→登录→提取→云盘)+登录态弱判定置灰提取+提取后「去云盘」出口经AppNav.goCloud直跳云盘tab复用凭证库；凭证仍只走CredentialStore.save→本机0600不写日志不上传。机检G27a/b/c锚点重写+FORBID禁四层状态回退+变异38/39，40/40。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "解析层加登录态弱判定：确证平台用标志键(baidu=BDUSS/uc=ctoken)，其余键数>=2启发式，未知站点不拦",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/control/CookieCapture.kt","needle":"fun isLoggedIn(plat: String?, cookie: String): Boolean"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/control/CookieCapture.kt","needle":"\"baidu\" to listOf(\"BDUSS\")"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/control/CookieCapture.kt","needle":"keyCount(cookie) >= 2"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/control/CookieCapture.kt","needle":"object CookieCapture"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "浏览器面板纯CK提取：四步引导+登录态置灰+内核读cookie+复用CredentialStore落库+去云盘出口，无四层状态",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/BrowserCapturePanel.kt","needle":"fun BrowserCapturePanel(onBack: () -> Unit, onGoCloud: () -> Unit)"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/BrowserCapturePanel.kt","needle":"① 输入网址 → ② 网页登录 → ③ 提取 CK → ④ 到云盘用"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/BrowserCapturePanel.kt","needle":"cm.getCookie(currentUrl)"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/BrowserCapturePanel.kt","needle":"CredentialStore.save(plat"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/BrowserCapturePanel.kt","needle":"Button(onClick = onGoCloud, modifier = Modifier.fillMaxWidth())"},
+    {"type":"absent","file":"app/src/main/java/com/netdisk/app/ui/BrowserCapturePanel.kt","needle":"OAuth 令牌："},
+    {"type":"absent","file":"app/src/main/java/com/netdisk/app/ui/BrowserCapturePanel.kt","needle":"shouldInterceptRequest"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "工坊全员开放入口不变 + AppNav.goCloud全局回调跳云盘(不动PipelineScreen签名保G16)",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"\"知源浏览器\" -> \"云盘净化\""},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"AppNav.goCloud = { goTab(tabs.indexOf(\"云盘\")) }"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"AppNav.goCloud?.invoke()"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"fun PipelineScreen(deviceId: String, role: Role) {"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "机检G27重写+FORBID禁四层回退+版本三处联动0.7.71/code124",
+   "checks": [
+    {"type":"contains","file":"verify/account_gate.py","needle":"\"G27c_浏览器采集\""},
+    {"type":"contains","file":"verify/account_gate.py","needle":"'凭证采集状态'"},
+    {"type":"contains","file":"version.properties","needle":"versionName=0.7.71"},
+    {"type":"contains","file":"version.properties","needle":"versionCode=124"}
+   ]
+  }
+ ]
+}

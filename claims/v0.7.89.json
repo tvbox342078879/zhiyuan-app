@@ -1,0 +1,50 @@
+{
+ "version": "0.7.89",
+ "desc": "测活真下载校验：分享页永远是 HTML 壳，HTTP 200 只证明页面能打开、证明不了能下载（真机 23018/31001 实证）。新增 judge_deep——夸克/UC 分享页在 HTTP 三态后走一次游客真取链（stoken→detail→download），拿到直链才算真能用（confidence 0.95）；需登录(31001)/超50MB(23018)/无文件分别说清并给对应三态。UI 测活步骤改用 judge_deep。沙箱自测 17/17。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "judge_deep 真取链校验（contains）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"def judge_deep(url):"},
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"def _extract_share(clean_url):"},
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"r = pan_shim._guest_share_dlink(sid, plat, code)"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "需登录/超限/无文件分别归因（contains）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"下载需登录（游客无权限，页面能打开）"},
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"文件超游客上限（约 50MB），需登录下载"},
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"分享里没有可下载文件（可能已删除/为空）"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "真取链成功才报 alive 0.95（contains）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"已验证可下载"},
+    {"type":"contains","file":"app/src/main/python/probe_alive.py","needle":"base[\"deathCause\"], base[\"confidence\"] = \"\", 0.95"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "UI 测活改 judge_deep 且三态以 deep 为准（contains）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"PythonBridge.call(\"probe_alive\", \"judge_deep\", link.trim())"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"val deepState = runCatching"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"if (deepState == \"alive\") { alive = TriState.PASS"}
+   ]
+  },
+  {
+   "id": "C5",
+   "desc": "版本三处联动 0.7.89/code141（contains）",
+   "checks": [
+    {"type":"contains","file":"version.properties","needle":"versionName=0.7.89"},
+    {"type":"contains","file":"version.properties","needle":"versionCode=141"},
+    {"type":"contains","file":"RELEASES.md","needle":"知源-v0.7.89-测活真下载校验版-debug.apk"}
+   ]
+  }
+ ]
+}

@@ -1,0 +1,65 @@
+{
+ "version": "0.7.95",
+ "desc": "净化→转存闭环（用户「净化只是看有没有引流广告，转存是不是没剔除垃圾就直接转存了，做闭环」「全做」）：查实原链路断在中间——净化只扫分享标题字符串（MainActivity 旧 3857），转存只传 url/提取码/目标目录，没有任何文件子集参数，shim 把 fid/match 写死为空等于整包搬，adHit 从未被转存分支读取。本版建成四段闭环：①列清单——抽 _walk_share 公共 BFS，info/share-ls/save 三处同口径，新增 cmd_pan_share_ls 输出逐项清单；②文件级三档判据——新模块 share_clean.py，exclude（引流词/导航后缀/0字节）默认剔除、doubt（docx/pdf/图片/压缩包，正文不可见）保留标黄、keep 正常；③选择性转存——pan.py save 新增 --fids 白名单与 --no-clean 开关，默认按判据剔除，勾选也绕不过判据（取交集）；④执行与展示——Kotlin 转存前先列清单按判定提交，结果写明「跳过 N 个引流/垃圾」，另加文件清单对话框逐项勾选、可手动勾回。能力表补「转存」动作（quark/uc/baidu/xunlei native，其余走 __default__=web），shim 加转存门禁，未登记平台不再拿夸克接口硬转。诚实边界：只看文件名与大小，docx 正文与图片二维码看不到，对外只说按文件名清洗。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "文件级三档判据模块：exclude/doubt/keep + 文件名清洗 + 统计（contains）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/python/share_clean.py","needle":"def judge_name(name, size=0, parent=\"\"):"},
+    {"type":"contains","file":"app/src/main/python/share_clean.py","needle":"KEYWORDS = [\"微信\", \"vx\", \"加我\""},
+    {"type":"contains","file":"app/src/main/python/share_clean.py","needle":"JUNK_EXT = (\".url\", \".lnk\""},
+    {"type":"contains","file":"app/src/main/python/share_clean.py","needle":"def clean_name(name):"},
+    {"type":"contains","file":"app/src/main/python/share_clean.py","needle":"def judge_items(rows):"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "清单与转存共用 BFS，新增 share-ls JSON 命令（contains）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/python/pan.py","needle":"def _walk_share(plat, pwd_id, st, limit=500):"},
+    {"type":"contains","file":"app/src/main/python/pan.py","needle":"def cmd_pan_share_ls(a):"},
+    {"type":"contains","file":"app/src/main/python/pan.py","needle":"'share-ls': cmd_pan_share_ls,"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "转存默认按判据剔除并支持 --fids 白名单/--no-clean（contains）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/python/pan.py","needle":"v0.7.95 文件级净化：默认剔除确定垃圾"},
+    {"type":"contains","file":"app/src/main/python/pan.py","needle":"p3.add_argument('--fids', default=''"},
+    {"type":"contains","file":"app/src/main/python/pan.py","needle":"p3.add_argument('--no-clean', action='store_true'"},
+    {"type":"contains","file":"app/src/main/python/pan.py","needle":"已跳过 {len(skipped)} 个疑似引流/垃圾文件"}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "shim 新入口 + 转存能力门禁（未登记平台不硬转）（contains）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/python/pan_shim.py","needle":"def cmd_pan_share_ls(url, code='', platform=''):"},
+    {"type":"contains","file":"app/src/main/python/pan_shim.py","needle":"def cmd_pan_save_sel(url, code, target_dir, platform, fids_csv):"},
+    {"type":"contains","file":"app/src/main/python/pan_shim.py","needle":"暂不支持应用内转存（能力表 mode=%s）"},
+    {"type":"contains","file":"app/src/main/assets/rules/harvest/capabilities.json","needle":"转存"}
+   ]
+  },
+  {
+   "id": "C5",
+   "desc": "Kotlin 转存走清单判定 + 勾选对话框（contains）",
+   "checks": [
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"v0.7.95 净化→转存闭环：转存前先列清单判定"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"cmd_pan_save_sel"},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"private fun PurifyCleanDialog("},
+    {"type":"contains","file":"app/src/main/java/com/netdisk/app/ui/MainActivity.kt","needle":"转存选中的 ${picked.size} 个"}
+   ]
+  },
+  {
+   "id": "C6",
+   "desc": "版本三处联动 0.7.95/code147（contains）",
+   "checks": [
+    {"type":"contains","file":"version.properties","needle":"versionName=0.7.95"},
+    {"type":"contains","file":"version.properties","needle":"versionCode=147"},
+    {"type":"contains","file":"RELEASES.md","needle":"知源-v0.7.95-净化转存闭环版-debug.apk"}
+   ]
+  }
+ ]
+}

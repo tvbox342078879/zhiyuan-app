@@ -1,0 +1,116 @@
+{
+ "version": "0.7.62",
+ "desc": "签到三修根治按序施工：①补签根治 makeUp 一次补齐全缺口(need张卡)+lastDay推进到补签日+连续/积分按need计，UI传target=today-1且仅缺口>0显示，修掉补签不涨连续/补完仍判断签/断签>1补不回三bug；②归零补完 loadCheckIn 本地分支解析失败抛CheckInLoadFailed(原runCatching折叠真0)；③半分显示 pointsText 处理奇数半分.5，积分/台账/密码箱全走它；问题6跨设备实测云函数实例Isolated(code500)属环境硬约束无法修，已在签到卡如实告知并挂账。机检 G12/G12b/G13/G14+FORBID5+变异11/12/13。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "补签根治：makeUp 一次补齐多缺口+lastDay推进+UI传today-1",
+   "checks": [
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/control/CheckInEngine.kt",
+     "needle": "val need = (targetDay - s.lastDay).toInt()"
+    },
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/control/CheckInEngine.kt",
+     "needle": "lastDay = targetDay,                        // 关键：推进到补签日，今天签到不再断签"
+    },
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/control/CheckInEngine.kt",
+     "needle": "val bridgedStreak = s.streak + need"
+    },
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": "val target = today - 1  // v0.7.62 一次补齐到昨天，补完今天签到即连续"
+    },
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": "if (cur.cards > 0 && cur.lastDay < today - 1) {"
+    }
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "归零补完：本地分支解析失败抛错不折叠真0",
+   "checks": [
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/control/LedgerStore.kt",
+     "needle": "throw CheckInLoadFailed(e.message ?: e.javaClass.simpleName)"
+    },
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/control/LedgerStore.kt",
+     "needle": "// v0.7.62 归零补完：本地分支解析失败同样抛错，禁止 runCatching 折叠成真 0 再写回覆盖"
+    }
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "半分显示：pointsText 走奇数.5 且积分显示/密码箱全替换",
+   "checks": [
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/control/CheckInEngine.kt",
+     "needle": "fun pointsText(half: Int): String = if (half % 2 == 0) \"${half / 2}\" else \"${half / 2}.5\""
+    },
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": "Text(\"积分 ${CheckInEngine.pointsText(cur.totalHalfPoints)}\", style = MaterialTheme.typography.bodyMedium)"
+    },
+    {
+     "type": "contains",
+     "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt",
+     "needle": "var pts by remember { mutableStateOf<String?>(null) }"
+    }
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "机检 G12/G13/G14+FORBID+变异11/12/13",
+   "checks": [
+    {
+     "type": "contains",
+     "file": "verify/account_gate.py",
+     "needle": "G12_补签根治"
+    },
+    {
+     "type": "contains",
+     "file": "verify/account_gate.py",
+     "needle": "G13_归零补完"
+    },
+    {
+     "type": "contains",
+     "file": "verify/account_gate.py",
+     "needle": "G14_半分显示"
+    },
+    {
+     "type": "contains",
+     "file": "verify/account_gate.py",
+     "needle": "变异13 应红"
+    }
+   ]
+  },
+  {
+   "id": "C5",
+   "desc": "版本三处联动 0.7.62/code115",
+   "checks": [
+    {
+     "type": "contains",
+     "file": "version.properties",
+     "needle": "versionName=0.7.62"
+    },
+    {
+     "type": "contains",
+     "file": "version.properties",
+     "needle": "versionCode=115"
+    }
+   ]
+  }
+ ]
+}

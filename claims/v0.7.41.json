@@ -1,0 +1,58 @@
+{
+ "version": "0.7.41",
+ "desc": "历史统一入口（机制级）：ActivityLog 门面集中事件→归档映射，写入点全收敛，UI/备份从注册表生成。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "ActivityLog 门面：事件枚举 + bucket 注册表 + 统一写入/迁移",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/ActivityLog.kt", "needle": "enum class Act(val audit: String, val bucket: String)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/ActivityLog.kt", "needle": "val BUCKETS = listOf("},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/ActivityLog.kt", "needle": "fun record("},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/ActivityLog.kt", "needle": "fun operation("},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/ActivityLog.kt", "needle": "fun migrate(ctx: Context)"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "写入点全收敛到门面：预览/播放成/败、下载、转存、测活、打开、分享",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "ActivityLog.Act.PREVIEW_OK"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "ActivityLog.Act.PREVIEW_FAIL"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "ActivityLog.Act.PLAY_OK"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "ActivityLog.Act.PLAY_FAIL"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "ActivityLog.Act.DOWNLOAD"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "ActivityLog.audit(ctx, deviceId, eventTag, alive.name)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "ActivityLog.Act.OPEN_LOCAL"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "ActivityLog.Act.SHARE_FILE"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "UI 三卡从 BUCKETS 注册表自动生成 + 旧预览历史迁移 + 浏览/操作卡",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "ActivityLog.BUCKETS.forEach { b ->"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "ActivityLog.migrate(ctx)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "\"browse\" -> HistoryBody("},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "\"operation\" -> HistoryBody("}
+   ]
+  },
+  {
+   "id": "C4",
+   "desc": "LedgerBackup 备份/恢复遍历所有 bucket（兼容老 downloadHistory）",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/LedgerBackup.kt", "needle": "root.put(\"histories\", histories)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/LedgerBackup.kt", "needle": "data.optJSONObject(\"histories\")"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/LedgerBackup.kt", "needle": "val legacy = data.optJSONArray(\"downloadHistory\")"}
+   ]
+  },
+  {
+   "id": "C5",
+   "desc": "版本三处联动 0.7.41/code94",
+   "checks": [
+    {"type": "contains", "file": "version.properties", "needle": "versionName=0.7.41"},
+    {"type": "contains", "file": "version.properties", "needle": "versionCode=94"}
+   ]
+  }
+ ]
+}

@@ -1,0 +1,49 @@
+{
+  "version": "v0.6.6",
+  "desc": "UC视频HLS清单特征诊断。用户反馈标注1.32GB/进度total465.5MB/成品42MB三档严重不符。跨源取证（云取源码UCApi.kt/UCResolveRepository.kt:135硬编码isHls=false + 历史诊断 + 我方取链实现）定性：42MB是低清转码流（121s×2.78Mbps=480p/720p），标注1.32GB≈87Mbps是4K原画，差约30倍；根因是云取把video_preview.url当原画OSS直链，但该视频返回m3u8转码流，我方取链参数逐项对齐拿到同样的东西。三种互斥修法（master多码率选最高/BYTERANGE字节范围下载/单码低清单换取链）无清单原文佐证不能盲改，故先加诊断取证：新增manifest_features纯函数提取变体数/BYTERANGE数/分片URI去重数/逐片秒min~max，feature_str压缩串，_write_hls_diag写.diag side-car供Kotlin进度行持续显示，成功与失败都透出，清单头80→200字节。内联兜底同源内置（不import hls_engine）。三态诚实：无特征不臆造。普通文件/其它平台零影响。",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "hls_engine 清单特征纯函数 + feature_str + diag 写入（成功失败都透出）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/hls_engine.py", "needle": "def manifest_features(text):"},
+        {"type": "contains", "file": "app/src/main/python/hls_engine.py", "needle": "def feature_str(feats):"},
+        {"type": "contains", "file": "app/src/main/python/hls_engine.py", "needle": "def _write_hls_diag(state_file, feats, workers):"},
+        {"type": "contains", "file": "app/src/main/python/hls_engine.py", "needle": "line = 'DIAG|HLS|%d|%d|0|%s' % ("},
+        {"type": "contains", "file": "app/src/main/python/hls_engine.py", "needle": "_rec('HLS清单特征', _fstr)"},
+        {"type": "contains", "file": "app/src/main/python/hls_engine.py", "needle": "_write_hls_diag(state_file, _feats, _workers)"},
+        {"type": "contains", "file": "app/src/main/python/hls_engine.py", "needle": "_rec('HLS清单头', text[:200].replace('\\n', ' '))"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "pan_shim 内联兜底同源内置特征采集（不import hls_engine）+ diag 写入",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "def _feats_of(_text):"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "def _diag_of(_f):"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "_line = 'DIAG|HLS|%d|%d|0|%s' % ("},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "_rec('HLS清单特征', _diag_of(_f))"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "_rec('HLS清单头', text[:200].replace('\\n', ' '))"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "自检 4 项：master变体/BYTERANGE去重/逐片秒/.diag格式/空清单不臆造",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/test_dl_engine.py", "needle": "ok('v0.6.6① master清单变体数识别（区分多码率修法）')"},
+        {"type": "contains", "file": "app/src/main/python/test_dl_engine.py", "needle": "ok('v0.6.6② BYTERANGE/重复URI去重/逐片秒识别（区分字节范围修法）')"},
+        {"type": "contains", "file": "app/src/main/python/test_dl_engine.py", "needle": "ok('v0.6.6③ .diag写入格式对齐Kotlin进度行（成功/失败都可见）')"},
+        {"type": "contains", "file": "app/src/main/python/test_dl_engine.py", "needle": "ok('v0.6.6④ 空清单不臆造特征（三态诚实）')"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "版本联动 0.6.6(49) + RELEASES 登记",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.6.6"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=49"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "知源-v0.6.6-HLS清单特征诊断版-debug.apk"}
+      ]
+    }
+  ]
+}

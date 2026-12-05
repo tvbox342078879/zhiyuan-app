@@ -1,0 +1,34 @@
+{
+ "version": "0.7.9",
+ "desc": "作者测试档位显示同步：v0.7.8 切档真生效（服务端实测切青铜 BRONZE/5条、切回 STAR 成功），但顶部徽章与权益页「当前等级」读本机授权码 role，不跟服务端测试档走——用户点档位后按钮灰→紫、底部状态行也变，唯独这两处显示不动，看着像「切不了」。根治：AppShell whoami 追加读服务端有效档位 effectiveTier（仅作者号 r.role==AUTHOR 套用，普通账号回退本机码，fail-closed=null）；新增 roleOfTier() 把 BRONZE/GOLD/DIAMOND/STAR 映射为显示 Role（未知值回 null 回退，非功能门禁）；displayRole=roleOfTier(effectiveTier) ?: role 驱动顶部 LevelBadge 与权益页「当前等级」；切档卡 exec 成功后 onTierChanged(it.tier) 回调上抛实时刷新。功能门禁仍用本机码 OR accountAuthor，不受测试档影响。服务端零改动。sandbox 无真机，真机确认前不写 SOP。",
+ "claims": [
+  {
+   "id": "C1",
+   "desc": "whoami 追加读服务端有效档位 effectiveTier，仅作者号套用、fail-closed 回退本机码",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "var effectiveTier by remember { mutableStateOf<String?>(null) }"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "if (r.role == \"AUTHOR\") effectiveTier = r.tier"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "val displayRole = roleOfTier(effectiveTier) ?: role"}
+   ]
+  },
+  {
+   "id": "C2",
+   "desc": "roleOfTier 四值映射显示 Role，未知回 null；顶部徽章与当前等级文字走 displayRole",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "private fun roleOfTier(tier: String?): Role? = when (tier?.uppercase())"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "\"STAR\" -> Role.AUTHOR"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "LevelBadge(displayRole, large = true)"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "Text(\"当前等级：${Tier.baseOf(displayRole).label}\", style = MaterialTheme.typography.titleMedium)"}
+   ]
+  },
+  {
+   "id": "C3",
+   "desc": "切档成功后回调上抛实时刷新显示；功能门禁不受测试档影响",
+   "checks": [
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "onSuccess { info = it; msg = \"已生效：${it.action.ifBlank { it.tier }} · 有效等级 ${it.tier}\"; onTierChanged(it.tier) }"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "private fun AuthorTierSwitchCard(ctx: Context, onTierChanged: (String) -> Unit = {}) {"},
+    {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "displayRole) { effectiveTier = it }"}
+   ]
+  }
+ ]
+}

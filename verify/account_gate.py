@@ -77,7 +77,8 @@ ANCHORS = {
     "G7_账号卡两区UI": (APP, [
         'fun AccountCard(deviceId: String, onRefresh: () -> Unit = {}, accountRole: String = "",',
         'displayRole: Role = Role.GUEST, authorBaseline: Boolean = false,',
-        'Text("当前身份：$role（验签身份，切档不改写）"',
+        'Text("当前身份：", fontSize = 11.sp, color = Color.Gray)',
+        'LevelBadge(displayRole)',
         'Text("查看权益 →"',
         'val curTier = Tier.baseOf(displayRole)',
         'if (authorBaseline) AuthorTierSwitchCard(ctx, onTierChanged, onRestoreAuthor)',
@@ -452,8 +453,8 @@ def selftest():
     ok7, f7 = run({str(RIGHTS): g})
     assert not ok7 and any("G15" in x for x in f7), "变异7 应 G15 红"
     # 变异8：把删除的①序号标题加回 → 回归红（专锁"序号又冒出来"）
-    h = txt(APP).replace('Text("当前身份：$role（验签身份，切档不改写）"',
-                         'Text("① 身份 · 验签 baseline（本机独立 · 只读）"\n                Text("当前身份：$role（验签身份，切档不改写）"')
+    h = txt(APP).replace('Text("当前身份：", fontSize = 11.sp, color = Color.Gray)',
+                         'Text("① 身份 · 验签 baseline（本机独立 · 只读）"\n                Text("当前身份：", fontSize = 11.sp, color = Color.Gray)')
     ok8, f8 = run({str(APP): h})
     assert not ok8 and any("回归旧写法" in x for x in f8), "变异8 应红"
     # 变异9：把旧四列表格说明标题加回 → 回归红（专锁"旧乱表回退"）

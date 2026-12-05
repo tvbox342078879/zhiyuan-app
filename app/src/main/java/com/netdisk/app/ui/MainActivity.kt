@@ -584,11 +584,7 @@ fun AppShell(baseRole: Role, license: LicenseInfo = LicenseInfo(), deviceId: Str
     Scaffold(
         containerColor = Color.Transparent,
         topBar = { TopAppBar(title = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("i安", fontWeight = FontWeight.Bold)
-                Spacer(Modifier.width(10.dp))
-                LevelBadge(displayRole, large = true)
-            }
+            Text("i安", fontWeight = FontWeight.Bold)
         }, colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)) },
         bottomBar = {
             // 悬浮水晶胶囊底栏：圆形图标 + 小字，选中紫蓝渐变高亮（照视频样式）
@@ -7436,7 +7432,11 @@ fun AccountCard(deviceId: String, onRefresh: () -> Unit = {}, accountRole: Strin
                 }
             } else {
                 Text("账号：$acct", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2F2B3A))
-                Text("当前身份：$role（验签身份，切档不改写）", fontSize = 11.sp, color = Color.Gray)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("当前身份：", fontSize = 11.sp, color = Color.Gray)
+                    LevelBadge(displayRole)
+                    Text("（验签身份，切档不改写）", fontSize = 11.sp, color = Color.Gray)
+                }
                 Spacer(Modifier.height(6.dp))
                 Text("我的邀请码：$invite", fontSize = 12.sp, color = CRYSTAL_PRIMARY,
                     modifier = Modifier.clickable {

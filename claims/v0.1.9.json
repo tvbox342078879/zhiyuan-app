@@ -1,0 +1,44 @@
+{
+  "version": "v0.1.9",
+  "desc": "app图标粉框盾牌缩1/3且按粉框几何中心重新对中 + 取消顶部星耀大徽章移入账号卡当前身份行",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动：version.properties / RELEASES.md / build.gradle.kts 一致",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.1.9"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=10"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.1.9 | 10 |"},
+        {"type": "contains", "file": "app/build.gradle.kts", "needle": "version.properties"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "顶部取消星耀大徽章，账号卡当前身份行新增小号徽章",
+      "checks": [
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "LevelBadge(displayRole, large = true)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "Text(\"i安\", fontWeight = FontWeight.Bold)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "LevelBadge(displayRole)"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "app图标五密度四层 PNG 全量存在（缩1/3居中方案）",
+      "checks": [
+        {"type": "exists", "file": "app/src/main/res/mipmap-mdpi/ic_launcher.png"},
+        {"type": "exists", "file": "app/src/main/res/mipmap-hdpi/ic_launcher_round.png"},
+        {"type": "exists", "file": "app/src/main/res/mipmap-xhdpi/ic_launcher_foreground.png"},
+        {"type": "exists", "file": "app/src/main/res/mipmap-xxhdpi/ic_launcher_background.png"},
+        {"type": "exists", "file": "app/src/main/res/mipmap-xxxhdpi/ic_launcher.png"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "启动页与分享 SEND 入口未受影响",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/AndroidManifest.xml", "needle": "android:name=\".ui.SplashActivity\""},
+        {"type": "contains", "file": "app/src/main/AndroidManifest.xml", "needle": "android:name=\"android.intent.action.SEND\""}
+      ]
+    }
+  ]
+}

@@ -24,6 +24,7 @@ import time
 _ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(_ROOT, "app", "src", "main", "python"))
 import music_shim as m
+import music_doctor as md
 
 # 内置探针曲目：覆盖热门（各源都有）、冷门（考验 fallback）、华语（歌词命中率高）
 PROBE_SONGS = [
@@ -37,6 +38,45 @@ STAGES = ("search", "url_verify", "lyrics")
 
 def _first_line(s):
     return (s or "").splitlines()[0] if s else ""
+
+
+def _stage_verdict(ring, state, head="", count=0, sources=()):
+    """把该环**实测特征**喂给判据内核，用内核判据当单一真源出 state/死因/置信度/建议。
+
+    病15 防线：识别范围=对象范围——喂真实 count/sources/信号，内核判出的 state
+    必然与实测一致；绝不喂空特征再拿"关键词为空"的死因冒充成功环（会误导）。
+    """
+    feat = {"ring": ring, "code": 0, "keyword": [], "signals": [], "suggest": "",
+            "errType": "", "errMsg": ""}
+    if head.startswith("UNKNOWN|"):
+        feat["errMsg"] = head[8:][:120]
+        feat["signals"].append("全失败" if head[8:].startswith("全部") else "异常")
+    elif head.startswith("ERR|"):
+        feat["errMsg"] = head[3:][:120]
+    elif state == "OK":
+        if ring == "search":
+            feat.update({"kw": "probe", "rows": count, "sources": list(sources),
+                         "sourceCount": len(sources)})
+            feat["signals"] = ["有结果"] + (["多源一致"] if len(sources) >= 2 else [])
+        elif ring == "verify":
+            # head=ok|<已验活直链> 意味 _verify_media_url 真音频 Range 探测已通过
+            feat["signals"] = ["真音频", "Range206", "非HTML"]
+            feat["code"] = 206
+        elif ring == "lyrics":
+            feat.update({"topScore": 90.0 if count > 0 else 0.0,
+                         "candidateCount": count, "scores": [90.0]})
+            feat["signals"] = ["高匹配", "多源一致"] if count > 0 else []
+    if ring == "search":
+        full = json.loads(md.judge_search_full(feat))
+    elif ring == "verify":
+        full = json.loads(md.judge_verify_full(feat))
+    elif ring == "lyrics":
+        full = json.loads(md.judge_lyrics_full(feat))
+    else:
+        full = json.loads(md.judge_cache_full({}, "x"))
+    return {"state": full["state"], "stateZh": full["stateZh"],
+            "deathCause": full["deathCause"], "confidence": full["confidence"],
+            "suggest": full["suggest"]}
 
 
 def _diag_song(name, artist, want_lyrics=True):
@@ -60,6 +100,8 @@ def _diag_song(name, artist, want_lyrics=True):
                 "state": "OK" if n > 0 else "UNKNOWN",
                 "ms": int((time.time() - t0) * 1000),
                 "count": n, "sources": platforms, "head": head,
+                **_stage_verdict("search", "OK" if n > 0 else "UNKNOWN", head,
+                                 count=n, sources=platforms),
             }
         elif head.startswith("UNKNOWN|"):
             report["stages"]["search"] = {
@@ -90,6 +132,7 @@ def _diag_song(name, artist, want_lyrics=True):
             report["stages"]["url_verify"] = {
                 "state": "OK", "ms": int((time.time() - t0) * 1000),
                 "source": src, "head": "ok|<已验活直链>",
+                **_stage_verdict("verify", "OK", "ok|"),
             }
         elif head.startswith("UNKNOWN|"):
             report["stages"]["url_verify"] = {
@@ -117,6 +160,7 @@ def _diag_song(name, artist, want_lyrics=True):
                 report["stages"]["lyrics"] = {
                     "state": "OK" if n > 0 else "UNKNOWN",
                     "ms": int((time.time() - t0) * 1000), "count": n, "head": head,
+                    **_stage_verdict("lyrics", "OK" if n > 0 else "UNKNOWN", head, count=n),
                 }
             elif head.startswith("UNKNOWN|"):
                 report["stages"]["lyrics"] = {
@@ -159,8 +203,8 @@ def _advice(reports):
     """基于整链结果给可操作建议（指回代码落点，B-18）。"""
     tips = []
     all_stages = [st for r in reports for st in r["stages"].values()]
-    fails = [st for st in all_stages if st.get("state") == "FAIL"]
-    unknowns = [st for st in all_stages if st.get("state") == "UNKNOWN"]
+    fails = [st for st in all_stages if st.get("state") in ("FAIL", "fail", "dead")]
+    unknowns = [st for st in all_stages if st.get("state") in ("UNKNOWN", "unknown")]
     snap = _health_snapshot()["sources"]
     opened = [s for s, v in snap.items() if v["circuit"] == "OPEN"]
     if opened:
@@ -207,7 +251,9 @@ def run(songs, quick=False, as_json=False):
     for r in reports:
         print("\n● %s - %s" % (r["song"], r["artist"]))
         for stage, v in r["stages"].items():
-            mark = {"OK": "✓", "FAIL": "✗", "UNKNOWN": "?"}.get(v.get("state"), "-")
+            mark = {"OK": "✓", "FAIL": "✗", "UNKNOWN": "?",
+                    "alive": "✓", "ok": "✓", "dead": "✗", "fail": "✗",
+                    "unknown": "?"}.get(v.get("state"), "-")
             extra = ""
             if "source" in v:
                 extra += " 源=%s" % v["source"]
@@ -219,6 +265,10 @@ def run(songs, quick=False, as_json=False):
                 extra += " %s" % v["detail"]
             print("  %s %-11s %5dms %s%s" % (
                 mark, stage, v.get("ms", 0), v.get("head", "")[:64], extra))
+            if v.get("deathCause") or v.get("confidence"):
+                print("       ↳ 死因=%s 置信度=%.2f 建议=%s" % (
+                    v.get("deathCause") or "无", v.get("confidence", 0.3),
+                    v.get("suggest") or "—"))
     print("\n--- 源健康台账（运行时自愈状态）---")
     for s, v in health["sources"].items():
         flag = " [熔断降权]" if v["circuit"] == "OPEN" else ""

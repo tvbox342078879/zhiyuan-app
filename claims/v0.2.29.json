@@ -1,0 +1,74 @@
+{
+  "version": "v0.2.29",
+  "desc": "逐环自愈：播放链每一环自带判定+兜底+自修（对标云盘净化 probe_alive/share_clean/transfer_clean 三件套，业内出处逐环标注）",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.29/code22",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.29"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=22"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.29 | 22 |"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "判据内核 music_doctor.py：judge_full 三态/死因/置信度/人话/异常分类 + 瘦接口 + selftest",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/music_doctor.py", "needle": "def classify_exc"},
+        {"type": "contains", "file": "app/src/main/python/music_doctor.py", "needle": "def judge_verify_full"},
+        {"type": "contains", "file": "app/src/main/python/music_doctor.py", "needle": "def judge_search_full"},
+        {"type": "contains", "file": "app/src/main/python/music_doctor.py", "needle": "def judge_lyrics_full"},
+        {"type": "contains", "file": "app/src/main/python/music_doctor.py", "needle": "def judge_cache_full"},
+        {"type": "contains", "file": "app/src/main/python/music_doctor.py", "needle": "def selftest"},
+        {"type": "contains", "file": "app/src/main/python/music_doctor.py", "needle": "music_doctor selftest: %d/%d"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "验活环自修：Range 被拒降普通 GET + 内核死因分型，输出契约不变",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "import music_doctor as md"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "ok, reason = md.judge_verify(feat)"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "普通 GET 再探一次"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "r[\"state\"], r[\"deathCause\"]"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "歌词环自修：多关键词变体 + 多候选评分选优（错版拒收）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "def _lyric_query_variants"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "best, score = md.judge_lyrics(all_cands, name, artist)"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "疑似错版/翻唱，已拒收"}
+      ]
+    },
+    {
+      "id": "C5",
+      "desc": "缓存环自修：坏链判据拒绝写入 + 精确撤销门面",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "verdict = json.loads(md.judge_cache_full(_URL_CACHE, key, result))"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "def undo_url_cache"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "return md.undo_cache(_URL_CACHE, key)"}
+      ]
+    },
+    {
+      "id": "C6",
+      "desc": "self_check 接入逐环内核自检（内核 26 项 + 接线 + 输出契约）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "assert md.selftest()"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "单源+多源+逐环自愈"}
+      ]
+    },
+    {
+      "id": "C7",
+      "desc": "诊断门每环用内核判据当单一真源（实测特征喂内核，病15 修正）",
+      "checks": [
+        {"type": "contains", "file": "source_doctor.py", "needle": "import music_doctor as md"},
+        {"type": "contains", "file": "source_doctor.py", "needle": "def _stage_verdict"},
+        {"type": "contains", "file": "source_doctor.py", "needle": "识别范围=对象范围"},
+        {"type": "contains", "file": "source_doctor.py", "needle": "deathCause"}
+      ]
+    }
+  ]
+}

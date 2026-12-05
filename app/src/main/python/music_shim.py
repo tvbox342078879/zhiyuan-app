@@ -846,6 +846,11 @@ def _cache_get(key):
 
 
 def _cache_put(key, result, src=""):
+    """缓存环自愈：只写经判据确认的 ok| 成功结果，坏链/失败一律不进（内核 judge_cache 兜底）。"""
+    import music_doctor as md
+    verdict = json.loads(md.judge_cache_full(_URL_CACHE, key, result))
+    if verdict["state"] == "fail":                # 坏链候选：内核判定拒绝写入
+        return
     if not result.startswith("ok|"):
         return
     _URL_CACHE[key] = (result, _time.time(), src)
@@ -854,56 +859,99 @@ def _cache_put(key, result, src=""):
         _URL_CACHE.pop(oldest, None)
 
 
-def _verify_media_url(url, depth=0):
-    """验活：GET Range 0-8191 轻量探测，确认命中 URL 真能播，才允许进缓存/播放链路。
+def undo_url_cache(key):
+    """坏链撤销门面（对标 transfer_clean.undo_batch）：只删指定 key，精确不误伤。
+    返回 True=已撤销 / False=无此键。供诊断/上层在发现坏链时主动清缓存。"""
+    import music_doctor as md
+    return md.undo_cache(_URL_CACHE, key)
 
-    借鉴 Alger Music Player resolver.ts verifyMediaUrl（99 份真实语料实测：
-    LX 源近半返回端点/外链/失效链，不验活会让坏链进缓存、播放时才炸、源被误判成功）。
-    三态判定（B-02：不把"无法判定"折叠成"坏"）：
-      - 2xx/206 + audio|octet-stream|video|mpeg → True（直链可用）
-      - 2xx + JSON → 提取内层 url 再验一层（限深 2 防循环）
-      - 403/404/5xx / HTML 错误页 / 超时 / 异常 → False（该源判失败，自动降级）
-    返回 (True, final_url) 或 (False, reason)。final_url 可能是 JSON 端点解出的内层直链。
+
+def _verify_media_url(url, depth=0):
+    """验活环（逐环自愈 v0.2.29）：Range 探测 + 方法降级 + 内核死因分型。
+
+    借鉴 Alger verifyMediaUrl / UnblockNeteaseMusic match.js check()（Range bytes=0-8191）
+    + 本仓 probe_alive 的 HEAD→GET 降级模式。本环自带三件套：
+      判定   music_doctor.judge_verify(feat) 三态（alive/dead/unknown），死因分型、置信度、建议
+      兜底   Range GET 被拒/拿不到音频 → 自动降普通 GET 再探一次（浏览器同款，救"能播却拒 Range"）
+      自证   music_doctor.selftest 覆盖真音频/HTML假活/404/超时/方法降级 5 类正反
+    三态：2xx/206+audio=可用；404/HTML假活=失效；403/5xx/超时=无法判定（降级后仍失败才判死）。
+    返回 (True, final_url) 或 (False, reason)，契约不变。
     """
     if not _URL_VERIFY_ENABLE:
         return (True, url)
     if depth > 2:
         return (True, url)                       # 限深：超出不再递归，乐观放行
-    try:
-        req = urllib.request.Request(url, headers={
-            "User-Agent": UA_WEB, "Range": _URL_VERIFY_RANGE}, method="GET")
-        resp = urllib.request.urlopen(req, timeout=_URL_VERIFY_TIMEOUT_S)
-        status = getattr(resp, "status", 0) or 0
-        ctype = str((resp.headers.get("Content-Type") or "") if resp.headers else "")
-        raw = resp.read()                        # Range 只回 8KB，不占带宽
-        if status < 200 or status >= 400:
-            return (False, "HTTP%s" % status)
-        if any(t in ctype.lower() for t in ("audio/", "octet-stream", "video/", "mpeg")):
-            return (True, url)
-        # JSON 端点：提取内层真实 URL 再验一层
-        if "json" in ctype.lower() or raw.lstrip()[:1] in ("{", "["):
-            try:
-                obj = json.loads(raw.decode("utf-8", "replace"))
-                inner = None
-                if isinstance(obj, dict):
-                    for k in ("url", "audio_url", "link", "src", "play_url"):
-                        if isinstance(obj.get(k), str):
-                            inner = obj[k]
+    import music_doctor as md
+
+    attempts = []
+
+    def _probe(method, headers, tag):
+        """一次探测，记录特征供内核判定；异常不吞、分类入特征。"""
+        try:
+            req = urllib.request.Request(url, headers=headers, method=method)
+            resp = urllib.request.urlopen(req, timeout=_URL_VERIFY_TIMEOUT_S)
+            status = getattr(resp, "status", 0) or 0
+            ctype = str((resp.headers.get("Content-Type") or "") if resp.headers else "")
+            raw = resp.read()                    # Range 只回 8KB，不占带宽
+            a = {"method": tag, "code": status, "ctype": ctype, "bytes": len(raw),
+                 "is_html": "<html" in raw[:512].decode("utf-8", "ignore").lower()
+                 or "<!doctype" in raw[:512].decode("utf-8", "ignore").lower(),
+                 "errType": "", "errMsg": "", "body_head": raw[:512].decode("utf-8", "ignore")}
+            attempts.append(a)
+            return a, raw
+        except urllib.error.HTTPError as he:     # 拿到响应只是状态码错误——不是网络异常
+            attempts.append({"method": tag, "code": he.code, "ctype": "", "bytes": 0,
+                             "is_html": False, "errType": "", "errMsg": "",
+                             "body_head": ""})
+            return None, b""
+        except Exception as e:                   # noqa: BLE001
+            et, msg = md.classify_exc(e)
+            attempts.append({"method": tag, "code": 0, "ctype": "", "bytes": 0,
+                             "is_html": False, "errType": et, "errMsg": msg,
+                             "body_head": ""})
+            return None, b""
+
+    # 尝试1：Range GET（省带宽）；尝试2：普通 GET（Range 被拒时的兜底降级）
+    a1, raw = _probe("GET", {"User-Agent": UA_WEB, "Range": _URL_VERIFY_RANGE}, "GET-Range")
+    audio_types = ("audio/", "octet-stream", "video/", "mpeg")
+    if a1 and a1["code"] in (200, 206) and any(t in a1["ctype"].lower() for t in audio_types):
+        # 真音频证据充分（Range 命中 audio/*），内核判 alive 直接放行，不再多余探测
+        return (True, url)
+
+    # JSON 端点：提取内层真实 URL 再验一层（限深 2）
+    if a1 and a1["code"] in (200, 206) and (
+            "json" in a1["ctype"].lower() or raw.lstrip()[:1] in ("{", "[")):
+        try:
+            obj = json.loads(raw.decode("utf-8", "replace"))
+            inner = None
+            if isinstance(obj, dict):
+                for k in ("url", "audio_url", "link", "src", "play_url"):
+                    if isinstance(obj.get(k), str):
+                        inner = obj[k]
+                        break
+                if not inner and isinstance(obj.get("data"), dict):
+                    d = obj["data"]
+                    for k in ("url", "audio_url", "link", "src"):
+                        if isinstance(d.get(k), str):
+                            inner = d[k]
                             break
-                    if not inner and isinstance(obj.get("data"), dict):
-                        d = obj["data"]
-                        for k in ("url", "audio_url", "link", "src"):
-                            if isinstance(d.get(k), str):
-                                inner = d[k]
-                                break
-                if inner and str(inner).lower().startswith(("http://", "https://")) and inner != url:
-                    return _verify_media_url(inner, depth + 1)
-            except Exception:                     # noqa: BLE001 - JSON 解析失败按坏链处理
-                return (False, "JSON解析失败")
-            return (False, "端点无内层URL")       # 2xx 但既非音频也提不到 URL（HTML 跳转页/错误页）
-        return (False, "非音频类型:%s" % ctype[:24])
-    except Exception as e:                       # noqa: BLE001 - 超时/网络异常：该源判失败降级
-        return (False, "探测异常:%s" % str(e)[:24])
+            if inner and str(inner).lower().startswith(("http://", "https://")) and inner != url:
+                return _verify_media_url(inner, depth + 1)
+        except Exception:                         # noqa: BLE001 - JSON 解析失败按坏链处理
+            return (False, "JSON解析失败")
+        return (False, "端点无内层URL")
+
+    # 兜底降级：Range 被拒/异常/非音频 → 普通 GET 再探一次（浏览器同款路径）
+    if not a1 or a1["code"] != 200 or not any(t in a1["ctype"].lower() for t in audio_types):
+        a2, raw2 = _probe("GET", {"User-Agent": UA_WEB}, "GET")
+
+    feat = md.verify_features(url, attempts)
+    ok, reason = md.judge_verify(feat)
+    if ok:
+        return (True, url)
+    # 死链 HTML 假活 / 404 才判死，其余（超时/403/5xx）保留原因交上层降级下一源
+    r = json.loads(md.judge_verify_full(feat))
+    return (False, "%s:%s" % (r["state"], r["deathCause"] or reason))
 
 
 def url_best(kw, artist="", tone="PQ", want="flac"):
@@ -1099,36 +1147,86 @@ def _parse_lrc(raw):
     return out
 
 
+def _lyric_query_variants(name, artist):
+    """多关键词变体（业内 fly-island issue#117：原样→去版本后缀→去feat→仅歌名）。
+    返回 [(track_name, artist_name), ...]，去重保序，最多 4 组，省请求。"""
+    import music_doctor as md
+    out, seen = [], set()
+
+    def add(n, a):
+        key = (n.strip(), a.strip())
+        if key[0] and key not in seen:
+            seen.add(key)
+            out.append(key)
+
+    add(name, artist)
+    base = md.norm_title(name)                     # 去 feat/版本括号/全角归一
+    add(base, artist)
+    # 仅歌名（歌手匹配失败时的兜底，业内"只取第一位歌手/去掉版本注"同源）
+    first_artist = (artist or "").split("&")[0].split("/")[0].strip()
+    add(base, first_artist)
+    add(base, "")
+    return out[:4]
+
+
 def lyrics(name, artist=""):
-    """按歌名+歌手取同步歌词（lrclib 公共歌词库，无需令牌）。
-    返回行协议（供 Kotlin 解析）：
-      OK|<歌词条数>
-      LINE|<毫秒>|<文本>   （逐行，时间升序）
-      ERR|... / UNKNOWN|...
-    lrclib 实测：/api/search?track_name=&artist_name= 返回 JSON，syncedLyrics 为 LRC 文本。"""
+    """歌词环（逐环自愈 v0.2.29）：多关键词变体 + 多候选评分选优 + 内核死因分型。
+
+    本环自带三件套：
+      判定   music_doctor.judge_lyrics(cands, name, artist) 评分阈值80，错版/翻唱不误收
+      兜底   关键词变体（原样→去版本→去feat→仅歌名）依次重试；lrclib 无果不直接判死
+      自证   music_doctor.selftest 覆盖高分选优/错版拒收/规范化/Jaro 评分
+    输出契约不变：OK|<条数>\nLINE|... / ERR|... / UNKNOWN|...
+    """
+    import music_doctor as md
     name = clean(name).strip()
     if not name:
         return "ERR|歌名为空"
-    params = {"track_name": name}
-    if clean(artist).strip():
-        params["artist_name"] = clean(artist).strip()
-    url_q = "https://lrclib.net/api/search?" + urllib.parse.urlencode(params)
-    try:
-        arr = _get_json(url_q, {"User-Agent": "netdisk-music/1.0"}, timeout=20)
-    except Exception as e:                                   # noqa: BLE001
-        return "ERR|歌词请求失败: %s" % str(e)[:60]
-    if not isinstance(arr, list) or not arr:
-        return "UNKNOWN|歌词库无匹配"
-    # 优先选带 syncedLyrics 的条目（第一条通常就是精确匹配）
-    synced = ""
-    for it in arr:
-        s = it.get("syncedLyrics") or ""
-        if s.strip():
-            synced = s
-            break
-    if not synced:
-        return "UNKNOWN|无同步歌词"
-    rows = _parse_lrc(synced)
+    artist = clean(artist).strip()
+    all_cands = []
+    last_err = ""
+    for tn, ta in _lyric_query_variants(name, artist):
+        params = {"track_name": tn}
+        if ta:
+            params["artist_name"] = ta
+        url_q = "https://lrclib.net/api/search?" + urllib.parse.urlencode(params)
+        try:
+            arr = _get_json(url_q, {"User-Agent": "netdisk-music/1.0"}, timeout=20)
+        except Exception as e:                               # noqa: BLE001
+            last_err = str(e)[:60]
+            continue                                         # 换下一组关键词，不直接判死
+        if not isinstance(arr, list):
+            continue
+        for it in arr:
+            if not isinstance(it, dict):
+                continue
+            all_cands.append({
+                "name": it.get("trackName") or tn,
+                "artist": it.get("artistName") or ta,
+                "syncedLyrics": it.get("syncedLyrics") or "",
+                "plainLyrics": it.get("plainLyrics") or "",
+                "source": "lrclib",
+            })
+        # 已有高分候选即停，省请求（业内"≥90 分不再试后面词"）
+        if all_cands:
+            best, sc = md.judge_lyrics(all_cands, name, artist)
+            if best is not None and sc >= 90:
+                break
+    if not all_cands:
+        return "UNKNOWN|歌词库无匹配%s" % (("(%s)" % last_err) if last_err else "")
+
+    feat = md.lyrics_features(all_cands, name, artist)
+    best, score = md.judge_lyrics(all_cands, name, artist)
+    if best is None:
+        r = json.loads(md.judge_lyrics_full(feat, all_cands))
+        return "UNKNOWN|%s（最高分%.0f<80，疑似错版/翻唱，已拒收）" % (r["deathCause"] or "匹配度不足", feat["topScore"])
+    synced = best.get("syncedLyrics") or ""
+    plain = best.get("plainLyrics") or ""
+    if not synced.strip() and not plain.strip():
+        return "UNKNOWN|选中条目无歌词正文"
+    rows = _parse_lrc(synced) if synced.strip() else _parse_lrc(plain)
+    if not rows and synced.strip():                  # 同步歌词解析失败→尝试纯文本兜底
+        rows = _parse_lrc(plain)
     if not rows:
         return "UNKNOWN|歌词解析为空"
     lines = ["OK|%d" % len(rows)]
@@ -1184,7 +1282,20 @@ def self_check():
     assert search_all("").startswith("ERR|")
     assert url_auto("", "").startswith("ERR|")
     assert clean("a|b\nc") == "a b c"
-    return "OK|music_shim 自检通过（单源+多源）"
+    # 逐环自愈内核接入自检（v0.2.29）：判据内核在位、四环接线、输出契约不变
+    import music_doctor as md
+    assert md.selftest()                         # 内核 26 项逐环正反全绿
+    assert callable(undo_url_cache) and callable(_lyric_query_variants)
+    variants = _lyric_query_variants("告白气球 (Live)", "周杰伦")
+    assert variants and variants[0][0] == "告白气球 (Live)" and len(variants) <= 4
+    _ck = ("__selftest__", "x", "ok|http://x", "__none__")
+    _cache_put(_ck[0], _ck[2], "migu")
+    assert _cache_get(_ck[0]) == _ck[2]          # 好链正常进缓存
+    assert undo_url_cache(_ck[0]) is True         # 坏链撤销门面可清
+    assert undo_url_cache(_ck[0]) is False        # 幂等
+    _cache_put("__bad__", "ERR|bad")             # 坏链不进缓存
+    assert _cache_get("__bad__") is None
+    return "OK|music_shim 自检通过（单源+多源+逐环自愈）"
 
 
 if __name__ == "__main__":

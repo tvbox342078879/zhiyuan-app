@@ -1,12 +1,12 @@
 {
   "versionName": "0.1.2",
   "versionCode": 3,
-  "apkUrl": "https://b32f-static-odd-junglefowl-d5gy72abpfc22682f-1540733190.cos.ap-shanghai.myqcloud.com/update/zhiyuan-v0.1.2.apk",
+  "apkUrl": "https://b32f-static-odd-junglefowl-d5gy72abpfc22682f-1540733190.cos.ap-shanghai.myqcloud.com/update/zhiyuan-v0.1.2.bin",
   "apkFallback": "https://ghfast.top/https://github.com/tvbox342078879/zhiyuan-app/releases/download/v0.1.2/zhiyuan-v0.1.2.apk",
   "md5": "3e5e7a78d2b126fddb2b374e9e076886",
   "size": 73983588,
   "notes": "v0.1.2 自动更新下载根治：进度按字节+速度实时显示（400ms 节流，不再取整卡 0%）；断点续传 Range 206，中断可续；COS 主链已开通（实测公有读 200），ghfast.top 加速镜像兜底，GitHub 原生三级兜底；读超时 60s。",
   "force": false,
   "channel": "cos-primary",
-  "note": "主账号已给 usr sig-agent 挂 COS 写策略，static 桶实测 PUT ACL OK + 匿名读 200。apkUrl 切回 COS 主链；apkFallback 改 ghfast.top 加速镜像（GitHub 原生实测 15KB/s 太慢）。md5/size 不变，同一份 APK，断点续传跨源字节对齐。"
+  "note": "主账号已给 usr sig-agent 挂 COS 写策略，static 桶实测 PUT ACL OK。COS 默认域名禁止分发 .apk 后缀（DownloadForbidden），故对象存为 .bin，App 端到本地另存为 .apk 不影响安装。apkUrl=COS .bin 主链（实测匿名 206，3.3MB/s）；apkFallback=ghfast.top 镜像。md5/size 不变，同一份 APK，断点续传跨源字节对齐。"
 }

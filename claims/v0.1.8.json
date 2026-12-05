@@ -1,0 +1,44 @@
+{
+  "version": "v0.1.8",
+  "desc": "作者控制台迁入中台小图标格 + app图标回归材料原图整图 + 网盘转存卡去标题后缀",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动：version.properties / RELEASES.md / build.gradle.kts 一致",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.1.8"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=9"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.1.8 | 9 |"},
+        {"type": "contains", "file": "app/build.gradle.kts", "needle": "version.properties"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "作者控制台迁入中台：tile+label+when 分支齐全，更新页已移除",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "ConsoleTile(\"updatepolicy\""},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "\"updatepolicy\" -> AuthorPolicyConsole()"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/UpdatePanel.kt", "needle": "fun AuthorPolicyConsole()"},
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/UpdatePanel.kt", "needle": "网盘转存下载 · 支持作者"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "图标回归材料原图整图：5档四层 PNG 存在（两工程同步）",
+      "checks": [
+        {"type": "exists", "file": "app/src/main/res/mipmap-mdpi/ic_launcher.png"},
+        {"type": "exists", "file": "app/src/main/res/mipmap-xxxhdpi/ic_launcher_background.png"},
+        {"type": "exists", "file": "app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png"},
+        {"type": "exists", "file": "app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "启动页与分享 SEND 入口未受影响",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/AndroidManifest.xml", "needle": "android:name=\".ui.SplashActivity\""},
+        {"type": "contains", "file": "app/src/main/AndroidManifest.xml", "needle": "android:name=\"android.intent.action.SEND\""}
+      ]
+    }
+  ]
+}

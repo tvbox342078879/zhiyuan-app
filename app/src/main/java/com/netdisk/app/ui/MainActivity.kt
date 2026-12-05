@@ -6339,6 +6339,7 @@ fun ConsoleScreen(deviceId: String, role: Role = Role.AUTHOR, accountAuthor: Boo
             ConsoleTile("demands", "💡", "需求汇总", Color(0xFF4A9D8E), rightKey = "需求汇总"),
             ConsoleTile("ledger", "📒", "签发台账", Color(0xFF7A7F9A), rightKey = "审计导出 / 签发台账"),
             ConsoleTile("users", "📇", "用户账台", Color(0xFF2E7D6B), rightKey = "用户账台"),
+            ConsoleTile("updatepolicy", "⚙️", "更新策略", Color(0xFF9B6BC7), rightKey = "发授权码 / 规则设置"),
         )
         // 中台图标显示顺序：order 存 tile.key；业务展开 open/labelOf/detailOf 仍按 key 索引，重排不错位
         val consoleOrder = remember(VaultState.hiddenVersion) { OrderStore.read(ctx, "console", tiles.map { it.key }) }
@@ -6348,7 +6349,7 @@ fun ConsoleScreen(deviceId: String, role: Role = Role.AUTHOR, accountAuthor: Boo
             "board" to items[3].second, "demands" to items[4].second)
         val labelOf = mapOf(
             "issue" to "发授权码", "rules" to "规则设置", "audit" to "审计导出",
-            "board" to "监测看板", "cloudmon" to "云盘监测", "demands" to "需求汇总", "ledger" to "签发台账", "users" to "用户账台")
+            "board" to "监测看板", "cloudmon" to "云盘监测", "demands" to "需求汇总", "ledger" to "签发台账", "users" to "用户账台", "updatepolicy" to "更新策略")
 
         tileList.chunked(4).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -6400,6 +6401,7 @@ fun ConsoleScreen(deviceId: String, role: Role = Role.AUTHOR, accountAuthor: Boo
                         "ledger" -> SignLedgerBody()
                         "users" -> AccountBoardBody()
                         "cloudmon" -> CloudMonitorBoard(ctx)
+                        "updatepolicy" -> AuthorPolicyConsole()
                         else -> Text(detailOf[cur] ?: "", style = MaterialTheme.typography.bodySmall)
                     }
                 }

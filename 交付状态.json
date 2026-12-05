@@ -1,11 +1,11 @@
 {
-  "ver": "0.1.7",
-  "code": 8,
-  "apk_path": "/workspace/交付/i安-v0.1.7-图标居中+面板修复版-debug.apk",
-  "md5": "11377a51e88a26431c7c47f80e025e55",
-  "size": 75561496,
+  "ver": "0.1.8",
+  "code": 9,
+  "apk_path": "/workspace/交付/i安-v0.1.8-策略入中台+图标回归版-debug.apk",
+  "md5": "e7c73eba7595e15cf9e6d769de709540",
+  "size": 75572068,
   "ship_state": "COMPLETE",
   "可交付": true,
   "note": "机检通过，机器凭据 COMPLETE，可交付已验证",
-  "updated_at": 1796463825
+  "updated_at": 1796465178
 }

@@ -44,16 +44,9 @@ fun UpdatePanel(role: Role = Role.GUEST) {
     var totalB by remember { mutableStateOf(0L) }
     var speedB by remember { mutableStateOf(0L) }
     var dl by remember { mutableStateOf<UpdateClient.DlResult?>(null) }
-    // 作者开关本地回显（云端为真源，操作成功后回读覆盖）
-    var swForce by remember { mutableStateOf(false) }
-    var swAuto by remember { mutableStateOf(true) }
-    var swEnabled by remember { mutableStateOf(true) }
-    var policyBusy by remember { mutableStateOf(false) }
-    var policyMsg by remember { mutableStateOf("") }
 
     fun applyInfo(i: UpdateClient.Info) {
         info = i
-        swForce = i.force; swAuto = i.autoDownload; swEnabled = i.updateEnabled
         val hasNew = i.versionCode > BuildConfig.VERSION_CODE
         phase = if (!i.updateEnabled || !hasNew) 3 else 2
     }
@@ -65,19 +58,6 @@ fun UpdatePanel(role: Role = Role.GUEST) {
             when (val r = withContext(Dispatchers.IO) { UpdateClient.check() }) {
                 is UpdateClient.Result.Ok -> applyInfo(r.info)
                 is UpdateClient.Result.Err -> { err = r.msg; phase = 4 }
-            }
-        }
-    }
-
-    fun doPolicy(force: Boolean, auto: Boolean, enabled: Boolean) {
-        if (policyBusy) return
-        policyBusy = true; policyMsg = "写入云端…"
-        scope.launch {
-            val r = withContext(Dispatchers.IO) { UpdateClient.setPolicy(ctx, force, auto, enabled) }
-            policyBusy = false
-            when (r) {
-                is UpdateClient.PolicyResult.Ok -> { applyInfo(r.info); policyMsg = "已生效，所有用户下次检查更新按新策略" }
-                is UpdateClient.PolicyResult.Err -> { policyMsg = r.msg; Toast.makeText(ctx, r.msg, Toast.LENGTH_SHORT).show() }
             }
         }
     }
@@ -194,11 +174,10 @@ fun UpdatePanel(role: Role = Role.GUEST) {
                     }.padding(vertical = 6.dp))
             }
         }
-        // 网盘转存 + 作者控制台：所有阶段常驻可见（含"已是最新"），作者收益入口不再被版本态隐藏
+        // 网盘转存：所有阶段常驻可见（含"已是最新"），作者收益入口不再被版本态隐藏
         info?.let { i ->
             if (phase != 5 && phase != 6) {
                 Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("网盘转存下载 · 支持作者", fontSize = 11.sp, color = orange, fontWeight = FontWeight.Medium)
                     i.panLinks.forEach { link ->
                         Column(Modifier.fillMaxWidth()
                             .background(orangeSoft, RoundedCornerShape(8.dp))
@@ -212,25 +191,57 @@ fun UpdatePanel(role: Role = Role.GUEST) {
                         }
                     }
                 }
-                // 作者控制台：仅作者可见，写云端策略
-                if (isAuthor) {
-                    Column(card, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("作者控制台", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        PolicySwitch("强制更新开关", swForce) { v ->
-                            swForce = v; doPolicy(v, swAuto, swEnabled)
-                        }
-                        PolicySwitch("自动下载开关", swAuto) { v ->
-                            swAuto = v; doPolicy(swForce, v, swEnabled)
-                        }
-                        PolicySwitch("更新总开关", swEnabled) { v ->
-                            swEnabled = v; doPolicy(swForce, swAuto, v)
-                        }
-                        if (policyMsg.isNotBlank()) Text(policyMsg, fontSize = 11.sp, color = Color.Gray)
-                        Text("开关写入云端，对所有用户生效", fontSize = 10.sp, color = Color.Gray)
-                    }
-                }
             }
         }
+    }
+}
+
+/** 作者控制台：更新策略三开关，从检查更新页迁入中台，以中台小图标格形式对齐其他功能。
+ *  云端为真源：进入时读取、切换写回 action=setpolicy、成功后回读覆盖。仅作者号可见。 */
+@Composable
+fun AuthorPolicyConsole() {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var info by remember { mutableStateOf<UpdateClient.Info?>(null) }
+    var msg by remember { mutableStateOf("读取云端策略…") }
+    var busy by remember { mutableStateOf(false) }
+
+    fun load() {
+        scope.launch {
+            when (val r = withContext(Dispatchers.IO) { UpdateClient.check() }) {
+                is UpdateClient.Result.Ok -> { info = r.info; msg = "" }
+                is UpdateClient.Result.Err -> msg = "读取失败：${r.msg}"
+            }
+        }
+    }
+    LaunchedEffect(Unit) { load() }
+
+    fun apply(force: Boolean, auto: Boolean, enabled: Boolean) {
+        if (busy) return
+        busy = true; msg = "写入云端…"
+        scope.launch {
+            val r = withContext(Dispatchers.IO) { UpdateClient.setPolicy(ctx, force, auto, enabled) }
+            busy = false
+            when (r) {
+                is UpdateClient.PolicyResult.Ok -> { info = r.info; msg = "已生效，所有用户下次检查更新按新策略" }
+                is UpdateClient.PolicyResult.Err -> { msg = r.msg; Toast.makeText(ctx, r.msg, Toast.LENGTH_SHORT).show() }
+            }
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        val i = info
+        if (i == null) {
+            Text(msg, fontSize = 12.sp, color = Color.Gray)
+        } else {
+            PolicySwitch("强制更新开关", i.force) { v -> apply(v, i.autoDownload, i.updateEnabled) }
+            PolicySwitch("自动下载开关", i.autoDownload) { v -> apply(i.force, v, i.updateEnabled) }
+            PolicySwitch("更新总开关", i.updateEnabled) { v -> apply(i.force, i.autoDownload, v) }
+            if (msg.isNotBlank()) Text(msg, fontSize = 11.sp, color = Color.Gray)
+            Text("开关写入云端，对所有用户生效", fontSize = 10.sp, color = Color.Gray)
+        }
+        Text("重新读取", fontSize = 11.sp, color = Color(0xFFDC5A2B),
+            modifier = Modifier.clickable { load() }.padding(top = 4.dp))
     }
 }
 

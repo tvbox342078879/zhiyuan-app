@@ -124,7 +124,7 @@ def _params(event):
         for k in ("token", "device", "role", "plan", "days", "caller", "action",
                   "op", "account", "pwd", "salt", "invite", "hash", "id", "kind",
                   "text", "link", "status", "devicehash", "fingerprint", "ts", "ids", "tier",
-                  "items", "force", "autoDownload", "updateEnabled"):
+                  "items", "force", "autoDownload", "updateEnabled", "target", "ttype"):
             if event.get(k) and k not in p:
                 p[k] = event[k]
     return p
@@ -352,6 +352,41 @@ def main_handler(event, context):
                 return _resp(e.code, e.msg)
             except Exception as ex:
                 return _resp(500, "probe_error:" + type(ex).__name__)
+
+        # ── 体验档状态（用户态免鉴权，只按设备号查；云端为计时/封禁真源）──
+        if action == "device":
+            try:
+                from account_store import AccountService, AccountError
+                svc = AccountService(_author_ledger())
+                op = str(p.get("op", "")).strip().lower()
+                if op == "state":
+                    return _resp(200, "ok", svc.trial_state(p.get("device", "")))
+                return _resp(400, "device op 无效")
+            except AccountError as e:
+                return _resp(e.code, e.msg)
+            except Exception as ex:
+                return _resp(500, "device_error:" + type(ex).__name__)
+
+        # ── 作者封禁/解封（账号锁 + 设备锁）：账号+hash 自证 + 账本 role=AUTHOR ──
+        if action == "moderate":
+            try:
+                from account_store import AccountService, AccountError, require_author
+                require_author(_author_ledger(), p.get("account", ""), p.get("hash", ""))
+                svc = AccountService(_author_ledger())
+                op = str(p.get("op", "")).strip().lower()
+                if op == "ban":
+                    r = svc.ban(p.get("account", ""), p.get("hash", ""),
+                                p.get("target", ""), p.get("ttype", ""))
+                    return _resp(200, "ok", r)
+                if op == "unban":
+                    r = svc.unban(p.get("account", ""), p.get("hash", ""),
+                                  p.get("target", ""), p.get("ttype", ""))
+                    return _resp(200, "ok", r)
+                return _resp(400, "moderate op 无效")
+            except AccountError as e:
+                return _resp(e.code, e.msg)
+            except Exception as ex:
+                return _resp(500, "moderate_error:" + type(ex).__name__)
 
         # ── 签发（action=sign/空）：作者号免口令 ────────────────
         # 旧版靠 ADMIN_TOKEN；现改为账本 role==AUTHOR 账号 + hash 自证。

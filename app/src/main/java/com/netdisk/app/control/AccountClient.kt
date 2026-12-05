@@ -21,7 +21,14 @@ object AccountClient {
                   val inviter: String = "", val inviteCode: String = "", val created: Long = 0)
     data class Result(val ok: Boolean, val code: Int = 0, val msg: String = "", val me: Me? = null,
                       val inviteCode: String = "", val salt: String = "", val board: Board? = null,
-                      val invites: Invites? = null, val published: Published? = null)
+                      val invites: Invites? = null, val published: Published? = null,
+                      val deviceState: DeviceState? = null)
+
+    /** 设备门禁状态（云端计时/封禁真源；新用户体验档 24h、到期未注册锁设备）。 */
+    data class DeviceState(val registered: Boolean = false, val account: String = "",
+                           val banned: Boolean = false, val deviceBanned: Boolean = false,
+                           val accountBanned: Boolean = false,
+                           val trialStart: Long = 0L, val serverNow: Long = 0L)
 
     data class UserStat(val account: String, val invited: Int)
     data class Board(val total: Int = 0, val today: Int = 0, val active7d: Int = 0,
@@ -218,5 +225,30 @@ object AccountClient {
     } catch (e: Exception) {
         Result(false, msg = "网络错误：${e.message ?: "无法连接"}")
       }
+    }
+
+    /** 设备门禁状态：只按设备号查，用户态免鉴权。失败返回 ok=false（三态诚实：无法判定）。 */
+    fun deviceState(device: String): Result = try {
+        val root = get("action", "device", "op", "state", "device", device)
+        if (root.optInt("code") != 200) err(root)
+        else {
+            val d = root.optJSONObject("data")
+            Result(true, 200, "ok", deviceState = d?.let {
+                DeviceState(it.optBoolean("registered"), it.optString("account"),
+                    it.optBoolean("banned"), it.optBoolean("deviceBanned"),
+                    it.optBoolean("accountBanned"), it.optLong("trialStart"), it.optLong("serverNow"))
+            })
+        }
+    } catch (e: Exception) {
+        Result(false, msg = "网络错误：${e.message ?: "无法连接"}")
+    }
+
+    /** 作者封禁/解封：账号锁 + 设备锁，账号+hash 自证（服务端查 role=AUTHOR）。 */
+    fun moderate(account: String, pwdHash: String, target: String, ttype: String, op: String): Result = try {
+        val root = post("action", "moderate", "op", op, "account", account, "hash", pwdHash,
+            "target", target, "ttype", ttype)
+        if (root.optInt("code") != 200) err(root) else Result(true, 200, "ok")
+    } catch (e: Exception) {
+        Result(false, msg = "网络错误：${e.message ?: "无法连接"}")
     }
 }

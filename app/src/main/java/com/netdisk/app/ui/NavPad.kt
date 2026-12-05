@@ -51,6 +51,8 @@ object AppNav {
     var scrollScope: kotlinx.coroutines.CoroutineScope? = null
     // v0.7.86 作者身份重新识别：AppShell 注册回调，账号卡失败时点击重试（无参全局回调，不改函数签名）。
     var retryIdentity: (() -> Unit)? = null
+    // v0.2.0 设备门禁：注册/登录解锁后请求重查设备状态（AppShell 注入）。
+    var reloadAccess: (() -> Unit)? = null
     var whoamiErr: String = ""
     var whoamiBusy: Boolean = false
     // v0.1.3 强制更新锁：普通用户强制态时吞掉系统返回与底座 ◀（作者豁免不受锁）。

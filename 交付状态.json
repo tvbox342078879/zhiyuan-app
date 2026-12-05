@@ -1,11 +1,11 @@
 {
-  "ver": "0.1.9",
-  "code": 10,
-  "apk_path": "/workspace/交付/i安-v0.1.9-图标缩三分之一+星耀入账号卡版-debug.apk",
-  "md5": "e59736ae36ac9a48d227a5e24d9020a7",
-  "size": 75208652,
+  "ver": "0.2.0",
+  "code": 11,
+  "apk_path": "/workspace/交付/i安-v0.2.0-账号门禁+体验档+两种锁版-debug.apk",
+  "md5": "0fc4bd4772e0c1f359388d5e00022549",
+  "size": 75241420,
   "ship_state": "COMPLETE",
   "可交付": true,
   "note": "机检通过，机器凭据 COMPLETE，可交付已验证",
-  "updated_at": 1796467019
+  "updated_at": 1796470454
 }

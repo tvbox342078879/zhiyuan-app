@@ -1,0 +1,57 @@
+{
+  "version": "v0.2.0",
+  "desc": "账号门禁：两种锁 + 体验档 + 存量豁免 + 贴码强制联网",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.0/code11",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.0"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=11"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.0 | 11 |"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "云端两种锁 + 体验档状态 + 账号封禁拦截",
+      "checks": [
+        {"type": "contains", "file": "signer_fn/account_store.py", "needle": "def trial_state"},
+        {"type": "contains", "file": "signer_fn/account_store.py", "needle": "def ban"},
+        {"type": "contains", "file": "signer_fn/account_store.py", "needle": "def unban"},
+        {"type": "contains", "file": "signer_fn/account_store.py", "needle": "账号已被封禁"},
+        {"type": "contains", "file": "signer_fn/index.py", "needle": "action == \"device\""},
+        {"type": "contains", "file": "signer_fn/index.py", "needle": "action == \"moderate\""}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "客户端门禁状态机",
+      "checks": [
+        {"type": "exists", "file": "app/src/main/java/com/netdisk/app/control/AccessGate.kt"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/AccessGate.kt", "needle": "enum class Verdict { EXEMPT, TRIAL, BRONZE, LOCKED }"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/AccessGate.kt", "needle": "if (hasCode || loggedIn) return Decision(Verdict.EXEMPT"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/AccessGate.kt", "needle": "if (ds == null) return Decision(Verdict.TRIAL"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "锁页吞返回 + 注册解锁",
+      "checks": [
+        {"type": "exists", "file": "app/src/main/java/com/netdisk/app/ui/AccessLockScreen.kt"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/AccessLockScreen.kt", "needle": "BackHandler(enabled = true)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/AccessLockScreen.kt", "needle": "AccountDialog(deviceId"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "AccessLockScreen(deviceId"}
+      ]
+    },
+    {
+      "id": "C5",
+      "desc": "贴码强制联网 + 中台两种锁入口",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "st.deviceState?.registered != true"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "无法连接云端，联网后才能验证授权码"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "封禁管理（账号锁 / 设备锁）"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/AccountClient.kt", "needle": "fun moderate"}
+      ]
+    }
+  ]
+}

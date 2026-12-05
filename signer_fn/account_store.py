@@ -240,7 +240,10 @@ class AccountService:
         if self.db.get("accounts/" + a + ".json"):
             raise AccountError(409, "账号已存在")
         bound = self.db.get("devices/" + device + ".json")
-        if not admin_bypass and bound and bound.get("account") != a:
+        # 体验档首次查状态会建设备记录但 account 为空，必须放行让用户体验档到期后能注册。
+        # 仅当设备真正绑定到别的账号时才拒（存量设备/多账号防刷口径不变）。
+        _bound_account = str(bound.get("account", "") or "") if bound else ""
+        if not admin_bypass and _bound_account and _bound_account != a:
             raise AccountError(409, "该设备已绑定其他账号，不可再注册")
         code = self.db.get("invite-codes/" + invite + ".json")
         if not code:
@@ -252,9 +255,13 @@ class AccountService:
         rec = {"account": a, "salt": salt_hex, "hash": pwd_hash_hex,
                "inviter": code.get("owner", ""), "device": device,
                "role": "GUEST", "tier": "BRONZE", "inviteCode": own,
-               "created": now, "lastLogin": now}
+               "created": now, "lastLogin": now, "status": "active"}
         self.db.put("accounts/" + a + ".json", rec)
-        self.db.put("devices/" + device + ".json", {"account": a, "created": now})
+        # 设备记录保留体验档首次启动时间 trialStart，绑定账号并置 active
+        dev = self.db.get("devices/" + device + ".json") or {}
+        dev.update({"account": a, "created": dev.get("created", now),
+                    "trialStart": dev.get("trialStart", now), "status": "active"})
+        self.db.put("devices/" + device + ".json", dev)
         code["used"] = code.get("used", 0) + 1
         self.db.put("invite-codes/" + invite + ".json", code)
         # 新账号自动获得自己的邀请码
@@ -269,6 +276,8 @@ class AccountService:
             raise AccountError(404, "账号不存在")
         if rec.get("hash") != str(pwd_hash_hex):
             raise AccountError(401, "密码错误")
+        if rec.get("status", "active") != "active":
+            raise AccountError(403, "账号已被封禁")
         rec["lastLogin"] = int(time.time())
         self.db.put("accounts/" + a + ".json", rec)
         return {"account": a, "role": rec.get("role", "GUEST"),
@@ -280,9 +289,92 @@ class AccountService:
         rec = self.db.get("accounts/" + a + ".json")
         if not rec:
             raise AccountError(404, "账号不存在")
+        if rec.get("status", "active") != "active":
+            raise AccountError(403, "账号已被封禁")
         return {"account": a, "role": rec.get("role", "GUEST"),
+                "status": rec.get("status", "active"),
                 "tier": rec.get("tier", "BRONZE"), "inviter": rec.get("inviter", ""),
                 "inviteCode": rec.get("inviteCode", ""), "created": rec.get("created", 0)}
+
+    # ── 体验档 / 两种锁（账号锁 + 设备锁）──────────────────────
+    def trial_state(self, device):
+        """用户态免鉴权、只按设备号查：云端为体验计时与封禁真源。
+        返回 {registered, account, banned, deviceBanned, accountBanned,
+        trialStart, serverNow}。首次出现的设备建 trial 记录（trialStart=serverNow），
+        用于新用户 24h 体验倒计时；serverNow 供端侧校时防改系统时间。"""
+        device = str(device or "").strip()
+        if not device:
+            raise AccountError(400, "device 不能为空")
+        now = int(time.time())
+        dev = self.db.get("devices/" + device + ".json") or {}
+        if not dev:
+            dev = {"account": "", "created": now, "trialStart": now, "status": "active"}
+            self.db.put("devices/" + device + ".json", dev)
+        trial_start = int(dev.get("trialStart", dev.get("created", now)) or now)
+        device_banned = dev.get("status", "active") != "active"
+        account = str(dev.get("account", "") or "")
+        acct_banned = False
+        if account:
+            arec = self.db.get("accounts/" + account + ".json") or {}
+            acct_banned = arec.get("status", "active") != "active"
+        return {"registered": bool(account), "account": account,
+                "banned": device_banned or acct_banned,
+                "deviceBanned": device_banned, "accountBanned": acct_banned,
+                "trialStart": trial_start, "serverNow": now}
+
+    def _assert_author(self, account, hash_hex):
+        a, _ = require_author(self.db, account, hash_hex)
+        return a
+
+    def ban(self, account, hash_hex, target, target_type):
+        """作者封禁（账号 + hash 自证）。account 与 device 两种锁彼此独立。"""
+        self._assert_author(account, hash_hex)
+        t = str(target_type or "").strip().lower()
+        # 账号名归一化小写；设备号(ANDROID_ID)大小写敏感，必须原样保留。
+        target = str(target or "").strip()
+        if t == "account":
+            target = target.lower()
+        if not target:
+            raise AccountError(400, "目标不能为空")
+        if t == "account":
+            rec = self.db.get("accounts/" + target + ".json")
+            if not rec:
+                raise AccountError(404, "账号不存在")
+            rec["status"] = "banned"
+            self.db.put("accounts/" + target + ".json", rec)
+        elif t == "device":
+            d = self.db.get("devices/" + target + ".json")
+            if not d:
+                raise AccountError(404, "设备不存在（未激活体验档）")
+            d["status"] = "banned"
+            self.db.put("devices/" + target + ".json", d)
+        else:
+            raise AccountError(400, "target_type 只能是 account/device")
+        return {"target": target, "type": t, "status": "banned"}
+
+    def unban(self, account, hash_hex, target, target_type):
+        """作者解封（账号 + hash 自证）。"""
+        self._assert_author(account, hash_hex)
+        t = str(target_type or "").strip().lower()
+        # 账号名归一化小写；设备号大小写敏感原样保留（与 ban 同口径）。
+        target = str(target or "").strip()
+        if t == "account":
+            target = target.lower()
+        if t == "account":
+            rec = self.db.get("accounts/" + target + ".json")
+            if not rec:
+                raise AccountError(404, "账号不存在")
+            rec["status"] = "active"
+            self.db.put("accounts/" + target + ".json", rec)
+        elif t == "device":
+            d = self.db.get("devices/" + target + ".json")
+            if not d:
+                raise AccountError(404, "设备不存在")
+            d["status"] = "active"
+            self.db.put("devices/" + target + ".json", d)
+        else:
+            raise AccountError(400, "target_type 只能是 account/device")
+        return {"target": target, "type": t, "status": "active"}
 
     def list_users(self):
         """作者账台：聚合用户量/等级分布/邀请树/排行榜。"""

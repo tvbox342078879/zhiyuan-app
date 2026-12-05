@@ -110,6 +110,7 @@ import com.netdisk.app.control.AuditLog
 import com.netdisk.app.control.ActivityLog
 import com.netdisk.app.control.CredentialStore
 import com.netdisk.app.control.LicenseManager
+import com.netdisk.app.control.AccessGate
 import com.netdisk.app.control.RoleGate
 import com.netdisk.app.control.RuleVault
 import com.netdisk.app.control.SignClient
@@ -543,6 +544,26 @@ fun AppShell(baseRole: Role, license: LicenseInfo = LicenseInfo(), deviceId: Str
         if (!authorBaseline) activeRole = baseRole
         if (baseRole == Role.AUTHOR) authorBaseline = true
     }
+    // ── 设备门禁（v0.2.0）：存量豁免；新用户联网判体验档/青铜/锁设备 ──
+    // 放在 baseRole/whoami 之后声明：首次组合时最后执行，新的 activeRole 不被旧逻辑覆盖。
+    var accessDecision by remember { mutableStateOf<AccessGate.Decision?>(null) }
+    var gateRetry by remember { mutableIntStateOf(0) }
+    LaunchedEffect(deviceId, gateRetry, baseRole) {
+        val lm0 = LicenseManager(navCtx)
+        val legacy = lm0.hasAnyCode() || AccountStore.isLoggedIn(navCtx)
+        val res = withContext(Dispatchers.IO) { runCatching { AccountClient.deviceState(deviceId) }.getOrNull() }
+        val ds = if (res?.ok == true) res.deviceState else null
+        val d = AccessGate.decide(legacy, AccountStore.isLoggedIn(navCtx), ds)
+        accessDecision = d
+        if (!legacy && d.verdict != AccessGate.Verdict.LOCKED) {
+            when (d.verdict) {
+                AccessGate.Verdict.TRIAL -> activeRole = Role.TRIAL
+                AccessGate.Verdict.BRONZE -> activeRole = Role.GUEST
+                else -> Unit
+            }
+        }
+    }
+    AppNav.reloadAccess = { gateRetry++ }
     val isAuthor = activeRole == Role.AUTHOR
     val displayRole = activeRole
     // 底部导航显示顺序：order 存 tab 名；业务索引用 tabs 原表（见下方 displayTabs），重排不错位
@@ -686,6 +707,10 @@ fun AppShell(baseRole: Role, license: LicenseInfo = LicenseInfo(), deviceId: Str
             )
             // 全局悬浮方向盘：单一真源，挂一次；各页面用 NavPadEffect 注册自己的动作
             NavPadHost()
+            // 设备锁页：体验到期未注册/被封禁时整页覆盖，唯一出路是注册/登录
+            if (accessDecision?.verdict == AccessGate.Verdict.LOCKED) {
+                AccessLockScreen(deviceId, accessDecision?.reason ?: "设备已锁定") { gateRetry++ }
+            }
         }
     }
 }
@@ -6968,15 +6993,29 @@ fun ProfileScreen(role: Role, license: LicenseInfo = LicenseInfo(), deviceId: St
                         minLines = 2, maxLines = 4)
                     Button(onClick = {
                         if (code.isBlank()) Toast.makeText(ctx, "请先粘贴授权码", Toast.LENGTH_SHORT).show()
-                        else {
-                            val info = onLicense(code)
-                            Toast.makeText(ctx, when (info.status) {
-                                LicenseStatus.VALID -> "授权成功：${info.planLabel}，剩余 ${info.remainDays} 天"
-                                LicenseStatus.EXPIRED -> "授权码已过期 ${-info.remainDays} 天，请到首页搜索板块的反馈通道续费"
-                                LicenseStatus.DEVICE_MISMATCH -> "设备不匹配：${info.detail}"
-                                LicenseStatus.INVALID -> "授权码无效：${info.detail}"
-                            }, Toast.LENGTH_LONG).show()
-                            if (info.status == LicenseStatus.VALID) code = ""
+                        else scope.launch(Dispatchers.IO) {
+                            // 强制联网：未注册账号/设备被封禁，即使码有效也不授权
+                            val st = runCatching { AccountClient.deviceState(deviceId) }.getOrNull()
+                            withContext(Dispatchers.Main) {
+                                when {
+                                    st == null || !st.ok -> Toast.makeText(ctx,
+                                        "无法连接云端，联网后才能验证授权码", Toast.LENGTH_LONG).show()
+                                    st.deviceState?.banned == true -> Toast.makeText(ctx,
+                                        "本机/账号已被封禁，无法授权", Toast.LENGTH_LONG).show()
+                                    st.deviceState?.registered != true -> Toast.makeText(ctx,
+                                        "请先注册账号，注册后才能升级授权", Toast.LENGTH_LONG).show()
+                                    else -> {
+                                        val info = onLicense(code)
+                                        Toast.makeText(ctx, when (info.status) {
+                                            LicenseStatus.VALID -> "授权成功：${info.planLabel}，剩余 ${info.remainDays} 天"
+                                            LicenseStatus.EXPIRED -> "授权码已过期 ${-info.remainDays} 天"
+                                            LicenseStatus.DEVICE_MISMATCH -> "设备不匹配：${info.detail}"
+                                            LicenseStatus.INVALID -> "授权码无效：${info.detail}"
+                                        }, Toast.LENGTH_LONG).show()
+                                        if (info.status == LicenseStatus.VALID) code = ""
+                                    }
+                                }
+                            }
                         }
                     }, modifier = Modifier.fillMaxWidth()) { Text("验证并应用") }
                 }
@@ -7728,6 +7767,7 @@ fun AccountDialog(deviceId: String, onDismiss: () -> Unit, onDone: (String, Stri
 @Composable
 fun AccountBoardBody() {
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
     var board by remember { mutableStateOf<AccountClient.Board?>(null) }
     var msg by remember { mutableStateOf("作者号免口令：以当前登录的作者账号自证") }
     var seedCode by remember { mutableStateOf("") }
@@ -7758,6 +7798,28 @@ fun AccountBoardBody() {
                 })
         }
         Spacer(Modifier.height(6.dp))
+        // ── 两种锁：账号锁 + 设备锁（作者号自证）──────────────
+        Text("封禁管理（账号锁 / 设备锁）", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = CRYSTAL_PRIMARY)
+        var banTarget by remember { mutableStateOf("") }
+        var banMsg by remember { mutableStateOf("") }
+        OutlinedTextField(value = banTarget, onValueChange = { banTarget = it },
+            placeholder = { Text("账号名 或 设备号") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            fun doMod(ttype: String, op: String) {
+                scope.launch(Dispatchers.IO) {
+                    val r = AccountClient.moderate(AccountStore.account(ctx), AccountStore.hash(ctx),
+                        banTarget.trim(), ttype, op)
+                    withContext(Dispatchers.Main) {
+                        banMsg = if (r.ok) "已${if (op == "ban") "封禁" else "解封"}" else "失败：${r.msg}"
+                    }
+                }
+            }
+            Button(onClick = { doMod("account", "ban") }, modifier = Modifier.weight(1f)) { Text("封账号", fontSize = 11.sp) }
+            Button(onClick = { doMod("account", "unban") }, modifier = Modifier.weight(1f)) { Text("解账号", fontSize = 11.sp) }
+            Button(onClick = { doMod("device", "ban") }, modifier = Modifier.weight(1f)) { Text("封设备", fontSize = 11.sp) }
+            Button(onClick = { doMod("device", "unban") }, modifier = Modifier.weight(1f)) { Text("解设备", fontSize = 11.sp) }
+        }
+        Text(banMsg, fontSize = 11.sp, color = if (banMsg.contains("失败")) BAD else CRYSTAL_PRIMARY)
         board?.let { b ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 StatChip("总用户", "${b.total}")

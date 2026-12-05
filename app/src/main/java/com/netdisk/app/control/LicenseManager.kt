@@ -82,4 +82,7 @@ class LicenseManager(private val ctx: Context) {
 
     private fun loadCode(): String? =
         ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString(K_CODE, null)
+
+    /** 是否存在任意已存授权码（含过期）——存量用户豁免门禁的判据之一。 */
+    fun hasAnyCode(): Boolean = !loadCode().isNullOrBlank()
 }

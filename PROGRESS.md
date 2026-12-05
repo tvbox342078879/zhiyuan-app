@@ -22,6 +22,7 @@
 | v0.1.7 图标居中+面板修复 | ①图标盾牌羽化熔接居中（66% 安全区、无双层方框、两工程同步）；②网盘卡+作者控制台从 phase==2 提到所有阶段常驻可见；③改名审计：zhiyuan 是 netdisk 完整移植，功能 0 丢失 | claim 4/4；account_gate 222/222；SHIP_OK md5 `11377a51e88a26431c7c47f80e025e55`/size 75561496；commit 502fd6c + tag v0.1.7；COS `zhiyuan-v0.1.7.bin` 公共读 206 | ✅ 2026-12-05 |
 | v0.1.8 策略入中台+图标回归 | 三项 UI 调整：①作者控制台从检查更新页迁入中台「更新策略」小图标格（ConsoleScreen tile `updatepolicy` + `AuthorPolicyConsole()`，作者 rightKey 门禁不变，三开关写云端）；②app 图标从"抠盾羽化"回归材料原图整图（legacy/foreground 整图、round 裁圆、background 粉底），消除发虚，两工程同步；③网盘转存卡删「网盘转存下载 · 支持作者」标题后缀，只留三网盘条 | 编译 rc=0；claim 4/4；account_gate 222/222；history_align 15 动作；SHIP_OK md5 `e7c73eba7595e15cf9e6d769de709540`/size 75572068；commit 9cdf0c1 + tag v0.1.8；COS `zhiyuan-v0.1.8.bin` 公共读 206 | ✅ 2026-12-05 |
 | v0.1.9 图标缩1/3+星耀入账号卡 | 两项视觉收敛：①app 图标粉框+盾牌按粉框几何中心(458,512)重新对中（原图偏左54px），统一缩至奶黄底边长1/3(341/1024)，五密度四层重做；②取消顶部标题栏「i安星耀」大徽章，等级徽章移入账号卡「当前身份」行（小号 LevelBadge），账号其余不变 | 编译 rc=0；claim 4/4；account_gate 223/223；history_align 15 动作；SHIP_OK md5 `e59736ae36ac9a48d227a5e24d9020a7`/size 75208652；commit 756a3a6 + tag v0.1.9；netdisk-app 旧线图标同步；远端 push 成功 | ✅ 2026-12-05 |
+| v0.2.0 账号门禁 | 两种锁（账号锁 accounts.status + 设备锁 devices.status，中台作者号封/解封）+ 体验档放出（新用户云端计时24h、未注册到期锁设备、注册解锁青铜）+ 存量豁免（有码或已登录行为不变）+ 贴码强制联网（未注册/封禁码有效也不授权）+ 离线三态诚实 | 编译 rc=0；account_gate 223/223；claim 5/5；release_check PASS；selftest_access 20/20；云端 deploy.py update ACTIVE，线上 device/state code200 trialStart稳定；SHIP_OK md5 `0fc4bd4772e0c1f359388d5e00022549` size 75241420；commit bdf71f6 + tag v0.2.0 | ✅ 2026-12-05 |
 
 ## 在途
 

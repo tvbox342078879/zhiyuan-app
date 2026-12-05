@@ -7,19 +7,18 @@
 
 | 期 | 内容 | 验收落点 | 状态 |
 |---|---|---|---|
-| 0 基线固化 | 源码落 `zhiyuan-app`；编译验证 | `gradle assembleDebug` rc=0、3m53s、app-debug.apk 73.9MB；JDK20 实测可编 | ✅ 2026-12-05 |
+| 0 基线固化 | 源码落 `zhiyuan-app`；编译验证 | `gradle assembleDebug` rc=0、3m53s、73.9MB；JDK20 实测可编 | ✅ 2026-12-05 |
 | — 凭证自取 | 从资料库 node=3VAQ3GDTaeKsPv5LOe4l0n 取腾讯云凭证 zip，0600 恢复 | `list_buckets` rc=0，2 桶 ap-shanghai 可读（写权限 AccessDenied，已降级） | ✅ |
 | 1 git 骨架 | README/HANDOFF/PROGRESS/RELEASES/.gitignore/docs/项目地图 | 五件套齐；推远端 main + tag `base/0.1.0` | ✅ 2026-12-05 |
-| 3 部署侧 | 云函数 `action=version` + `release/update.json` + 自动更新契约文档 | `curl ?action=version` code 200 返回 v0.1.0；`gh api` 读回 742B；commit f91fcb7 | ✅ 2026-12-05 |
-| 4 App 侧代码 | 宫格第12格 + UpdateClient + UpdatePanel + FileProvider cache-path | `claims/v0.1.0.json` 6/6 PASS；`ship.sh --dry-run` 全过（claim 6/6、机检 36/36、222/222）；编译验证中 | 🔄 2026-12-05 |
+| 3 部署侧 | 云函数 `action=version` + `release/update.json` + 契约文档 | `curl ?action=version` code 200；commit f91fcb7 | ✅ 2026-12-05 |
+| 4 App 侧 | 宫格第12格 + UpdateClient + UpdatePanel + FileProvider cache-path | 编译 rc=0（1m16s）；claim 6/6；出包 dry-run 全过；commit a01f182 | ✅ 2026-12-05 |
+| 5 出包闭环 | `./pkg.sh` 出包 + md5 回填 + Release + 端到端验证 | SHIP_OK；APK md5 `583497eae91a370dc96cb8529b2b782d`/size 73983588；Release asset 直链 200；云函数回传新 md5；commit 13e580e | ✅ 2026-12-05 |
 
 ## 在途
 
 | 项 | owner | next | due |
 |---|---|---|---|
-| 第 4 期编译验证 | 我 | 读 `build4.log` rc，绿则 commit/push，红按 `^e:` 修 | 编译完成通知 |
-| 第 5 期出包 | 我 | `./pkg.sh` → 回填 update.json md5/size → Release v0.1.0 传 APK → push | 第 4 期编译绿后 |
-| 真机验证升级闭环 | 我+用户 | 卸载旧包 → 装 v0.1.0 → 第12格点更新走通 | 出包后 |
+| 用户真机装引导版并验升级闭环 | 用户 | 卸载旧包 → 装 v0.1.0 → 权益页第12格点更新 | 用户方便时 |
 
 ## 待办（B-14）
 
@@ -27,7 +26,7 @@
 |---|---|---|---|
 | 旧包 code157 → 新线 code1 降级 | 用户 | 首版必须卸载旧包手动装一次 | 装引导版时 |
 | COS 写权限不通，APK 暂走 Releases（国内偏慢） | 我 | 待主账号给 usrsig-agent 加 `cos:PutObject` 后切回 COS 主链 | 用户开通策略后 |
-| 冷启动静默查更新（本期先做手动入口） | 我 | 首页轻提示 + 宫格红点，不弹窗打扰 | 第 5 期后 |
+| 冷启动静默查更新（本期先做手动入口） | 我 | 首页轻提示 + 宫格红点，不弹窗打扰 | v0.1.1 |
 | 版8/9/10 三项交互真机回归未完成 | 用户 | 用户真机验（横屏不退出/点歌不跳转/线路切换） | 用户方便时 |
 | qq/kuwo/5sing 搜得到取不了（music_shim url_auto 未实现） | 我 | 排期补取链 | 后续版本 |
 
@@ -36,3 +35,4 @@
 - 版本三联动：version.properties + RELEASES 表顶 + claims/vX.json，`release_check.py` 绿。
 - 出包正门 `bash pkg.sh`，零参数（内置预编译→dry-run→出包→复核）。
 - 凭证零明文进仓（B-05）；三态诚实，查询失败不误报"无新版"（B-02）。
+- 发版固定动作：版本号+1 → RELEASES 一行 → HANDOFF 更新 → commit/tag → Release 传 APK → 回填 update.json md5/size → push。

@@ -1,6 +1,6 @@
 # HANDOFF — 交接真源（每次交付更新）
 
-> 更新：2026-12-05 · 新线 v0.1.1 / code 2 · 身份 `netdisk-app-dev`「知源·Android网盘助手」
+> 更新：2026-12-05 · 新线 v0.1.5 / code 6 · 身份 `netdisk-app-dev`「i安·Android网盘助手」
 
 ## 当前状态
 
@@ -11,9 +11,10 @@
   3. 取消「我的等级」的「当前等级」卡，设备号+复制移入配备码区；当前等级状态仍在「账号系统」卡。
   4. 「我的等级」全量改名「权益速览」（宫格/标题/跳转/注释共 7 处）。
 - **五期自动更新闭环已完工**（v0.1.0）：云函数 `action=version` 部署 SCF，`curl ?action=version` 返回清单 code 200；`release/update.json` 契约；权益宫格第 12 格「检查更新」+ `UpdateClient`（三态诚实/主备链/md5/FileProvider 安装）；`./pkg.sh` 出包 SHIP_OK。
+- **v0.1.5 品牌启动页（当前，2026-12-05）**：新建 `SplashActivity.kt` 作 MAIN/LAUNCHER，白底居中 i安 logo +「i安」+「有爱 · 更安全」，1.5s 淡入进 MainActivity、返回可跳过；`values-v31/themes.xml` 对齐 Android12+ 系统开屏；分享 SEND 仍在 MainActivity 直达不经过开屏。出包凭据：md5 `49142b995217b062f5360f5c3ab46c1b`、size 73857191；claim 4/4；账号闸门 222/222；SHIP_OK；commit `8b7c6c5` + tag `v0.1.5` 已推远端；Release asset `zhiyuan-v0.1.5.apk` 206。
 - **v0.1.1 出包凭据**：APK md5 `96fe9203714774a444d248c0aae465e4`、size 73983588；编译 rc=0（58s）；claim 6/6；账号闸门 222/222；`SHIP_OK`；GitHub Release v0.1.1 asset 直链 302→200、size 一致。
-- **凭证**：`~/.git-credentials` + `~/.config/gh/hosts.yml`（gh 已登录 tvbox342078879）+ `/root/tc_cred.json`（0600，腾讯云子账号 usrsig-agent，仅 list_buckets 可读）。
-- **COS 写权限实测不通**：两个凭证 `put_object` 均 AccessDenied；已降级 git 兜底，APK 走 GitHub Releases。要切回 COS 需主账号给子账号加 `cos:PutObject` 策略，之后把 update.json 的 `apkUrl` 改 COS、`apkFallback` 保留 Releases。
+- **凭证**：`~/.git-credentials` + `~/.config/gh/hosts.yml`（gh 已登录 tvbox342078879）+ `/root/tc_cred.json`（0600，腾讯云子账号 usrsig-agent）。
+- **COS 写权限已恢复（2026-12-05 实查）**：`put_object`/`put_object_from_local_file` 均 OK，主链改回 COS `.bin`。**坑**：`put_object_from_local_file` 上传的新对象默认私有（无 AllUsers:READ），匿名 GET 返回 403；每次上传后必须 `put_object_acl(..., GrantRead='uri="http://cam.qcloud.com/groups/global/AllUsers"')` 补公共读，否则主链 403。v0.1.5 已补并复验 206。`apkFallback` 保留 GitHub Releases（ghfast.top 镜像）。
 
 ## 术语（别混）
 

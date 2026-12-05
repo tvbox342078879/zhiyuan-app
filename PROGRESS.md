@@ -14,6 +14,8 @@
 | 4 App 侧 | 宫格第12格 + UpdateClient + UpdatePanel + FileProvider cache-path | 编译 rc=0（1m16s）；claim 6/6；出包 dry-run 全过；commit a01f182 | ✅ 2026-12-05 |
 | 5 出包闭环 | `./pkg.sh` 出包 + md5 回填 + Release + 端到端验证 | SHIP_OK；APK md5 `583497eae91a370dc96cb8529b2b782d`/size 73983588；Release asset 直链 200；云函数回传新 md5；commit 13e580e | ✅ 2026-12-05 |
 | v0.1.1 授权码整理 | 中台发授权码真入口 + 权益三区重排 + 取消当前等级卡 + 改名权益速览 + 短标签 | 编译 rc=0（58s）；claim 6/6；账号闸门 222/222；SHIP_OK md5 `96fe9203714774a444d248c0aae465e4`/size 73983588；Release v0.1.1 直链 302→200 | ✅ 2026-12-05 |
+| v0.1.4 品牌更名 | 知源→i安：显示名/全新 logo/封面图/图标资源，包名不变 | SHIP_OK md5 `ae0d3099ee62eb827838748a9014cba6`/size 73823120；Release v0.1.4 + COS v0.1.4.bin | ✅ 2026-12-05 |
+| v0.1.5 品牌启动页 | 新建 SplashActivity 作 LAUNCHER：白底 i安 logo（盾牌+心形）+「i安」+「有爱 · 更安全」，1.5s 淡入进主界面、返回可跳过；Android12+ 系统开屏同色同图；分享 SEND 留 MainActivity 直达不经过开屏；纯 View 不引依赖 | 编译 rc=0；预编译 OK；claim 4/4；account_gate 222/222；history_align 15 动作；SHIP_OK md5 `49142b995217b062f5360f5c3ab46c1b`/size 73857191；commit 8b7c6c5 + tag v0.1.5；Release asset `zhiyuan-v0.1.5.apk` 206；COS `zhiyuan-v0.1.5.bin` 补公共读后 206 | ✅ 2026-12-05 |
 
 ## 在途
 

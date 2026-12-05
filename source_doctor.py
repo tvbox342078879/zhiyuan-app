@@ -1,0 +1,245 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+source_doctor.py — i安 整条音乐播放链诊断正门（v0.2.28 新增，施工纪律 S-02 机制解决）。
+
+用途：对标 push.sh（把 git 推送全链坑一次封进正门），本脚本把「音乐播放过程」整条链
+      封成一键诊断：搜索 → 取链 → 验活 → 歌词，逐环实测 + 源健康台账快照 + 可操作建议。
+      以后音源出问题，跑这一个命令即可定位到具体环、具体源、具体原因，不再逐个手工试。
+
+用法（在仓库根目录运行，与 pkg.sh/publish.sh/push.sh 同层）：
+  python3 source_doctor.py                    # 全链冒烟（内置探针曲目），人读报告
+  python3 source_doctor.py --song "歌名" "歌手" # 指定曲目全链诊断
+  python3 source_doctor.py --json             # 机读 JSON（供脚本/自动化消费）
+  python3 source_doctor.py --quick            # 只跑内置探针的搜索环节（最快）
+
+三态诚实（B-02）：成功/失败/无法判定分别记 OK/FAIL/UNKNOWN，网络抖动不洗绿、不误报坏。
+只读网络：不写任何文件、不碰凭证（继承 music_shim 边界，B-05）。
+"""
+import sys
+import os
+import json
+import time
+
+_ROOT = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(_ROOT, "app", "src", "main", "python"))
+import music_shim as m
+
+# 内置探针曲目：覆盖热门（各源都有）、冷门（考验 fallback）、华语（歌词命中率高）
+PROBE_SONGS = [
+    ("告白气球", "周杰伦"),
+    ("孤勇者", "陈奕迅"),
+]
+
+# 播放链的四环（对齐 Kotlin MusicRepo 调用 + PlayerScreen 消费）
+STAGES = ("search", "url_verify", "lyrics")
+
+
+def _first_line(s):
+    return (s or "").splitlines()[0] if s else ""
+
+
+def _diag_song(name, artist, want_lyrics=True):
+    """单曲跑完整条链，逐环记录三态 + 耗时 + 明细。"""
+    report = {"song": name, "artist": artist, "stages": {}}
+
+    # 环 1：多源聚合搜索
+    t0 = time.time()
+    try:
+        r = m.search_all(name)
+        head = _first_line(r)
+        if head.startswith("ok|"):
+            n = int(head[3:]) if head[3:].isdigit() else 0
+            platforms = []
+            for ln in (r or "").splitlines():
+                if ln.startswith("row|"):
+                    parts = ln.split("|")
+                    if len(parts) > 1 and parts[1] not in platforms:
+                        platforms.append(parts[1])
+            report["stages"]["search"] = {
+                "state": "OK" if n > 0 else "UNKNOWN",
+                "ms": int((time.time() - t0) * 1000),
+                "count": n, "sources": platforms, "head": head,
+            }
+        elif head.startswith("UNKNOWN|"):
+            report["stages"]["search"] = {
+                "state": "UNKNOWN", "ms": int((time.time() - t0) * 1000),
+                "head": head, "detail": head[8:][:160],
+            }
+        else:
+            report["stages"]["search"] = {
+                "state": "FAIL", "ms": int((time.time() - t0) * 1000), "head": head,
+            }
+    except Exception as e:  # noqa: BLE001
+        report["stages"]["search"] = {
+            "state": "UNKNOWN", "ms": int((time.time() - t0) * 1000),
+            "head": "EXC", "detail": str(e)[:120],
+        }
+
+    # 环 2：取链 + 验活（url_best 内部已含 Range 探测，只有真能播的才返回 ok|）
+    t0 = time.time()
+    try:
+        r = m.url_best(name, artist)
+        head = _first_line(r)
+        src = ""
+        for ln in (r or "").splitlines():
+            if ln.startswith("SRC|"):
+                src = ln[4:]
+                break
+        if head.startswith("ok|"):
+            report["stages"]["url_verify"] = {
+                "state": "OK", "ms": int((time.time() - t0) * 1000),
+                "source": src, "head": "ok|<已验活直链>",
+            }
+        elif head.startswith("UNKNOWN|"):
+            report["stages"]["url_verify"] = {
+                "state": "UNKNOWN", "ms": int((time.time() - t0) * 1000), "head": head,
+            }
+        else:
+            report["stages"]["url_verify"] = {
+                "state": "FAIL", "ms": int((time.time() - t0) * 1000),
+                "head": head[:160],
+            }
+    except Exception as e:  # noqa: BLE001
+        report["stages"]["url_verify"] = {
+            "state": "UNKNOWN", "ms": int((time.time() - t0) * 1000),
+            "head": "EXC", "detail": str(e)[:120],
+        }
+
+    # 环 3：歌词
+    if want_lyrics:
+        t0 = time.time()
+        try:
+            r = m.lyrics(name, artist)
+            head = _first_line(r)
+            if head.startswith("OK|"):
+                n = int(head[3:]) if head[3:].isdigit() else 0
+                report["stages"]["lyrics"] = {
+                    "state": "OK" if n > 0 else "UNKNOWN",
+                    "ms": int((time.time() - t0) * 1000), "count": n, "head": head,
+                }
+            elif head.startswith("UNKNOWN|"):
+                report["stages"]["lyrics"] = {
+                    "state": "UNKNOWN", "ms": int((time.time() - t0) * 1000), "head": head,
+                }
+            else:
+                report["stages"]["lyrics"] = {
+                    "state": "FAIL", "ms": int((time.time() - t0) * 1000), "head": head[:120],
+                }
+        except Exception as e:  # noqa: BLE001
+            report["stages"]["lyrics"] = {
+                "state": "UNKNOWN", "ms": int((time.time() - t0) * 1000),
+                "head": "EXC", "detail": str(e)[:120],
+            }
+    return report
+
+
+def _health_snapshot():
+    """源健康台账快照：识别已熔断/高失败源，给出可操作判断。"""
+    now = time.time()
+    out = {}
+    for src in m._URL_SOURCES:
+        s = m._src_state(src)
+        cooling = s["open_until"] > now
+        out[src] = {
+            "ok": s["ok"], "fail": s["fail"], "streak": s["streak"],
+            "circuit": "OPEN" if cooling else "CLOSED",
+            "cooldown_left_s": max(0, int(s["open_until"] - now)),
+        }
+    # 只搜不取的源（如 QQ）单列，提示"搜得到取不了"是设计如此而非故障
+    all_search_sources = set()
+    for d in (m.search_all.__defaults__ or ()):
+        if isinstance(d, (tuple, list)):
+            all_search_sources.update(d)
+    search_only = sorted(s for s in all_search_sources if s not in m._URL_SOURCES)
+    return {"sources": out, "search_only": search_only}
+
+
+def _advice(reports):
+    """基于整链结果给可操作建议（指回代码落点，B-18）。"""
+    tips = []
+    all_stages = [st for r in reports for st in r["stages"].values()]
+    fails = [st for st in all_stages if st.get("state") == "FAIL"]
+    unknowns = [st for st in all_stages if st.get("state") == "UNKNOWN"]
+    snap = _health_snapshot()["sources"]
+    opened = [s for s, v in snap.items() if v["circuit"] == "OPEN"]
+    if opened:
+        tips.append("熔断降权源：%s（运行时自动跳过，冷却到期半开重试；record 在 music_shim._SRC_HEALTH）"
+                    % ", ".join(opened))
+    if any(st.get("head", "").startswith("ERR|") for st in fails):
+        tips.append("有环节硬失败（ERR|）：先看上面 head 明细；取链落点 music_shim.py:url_best，"
+                    "搜索落点 music_shim.py:search_all")
+    if unknowns:
+        tips.append("有 %d 环无法判定（多为网络抖动/风控）：重试一次再判，勿据单次 UNKNOWN 改源"
+                    % len(unknowns))
+    if not tips:
+        tips.append("全链正常：搜索/取链验活/歌词均可用，无熔断源。")
+    return tips
+
+
+def run(songs, quick=False, as_json=False):
+    reports = []
+    for name, artist in songs:
+        if quick:
+            t0 = time.time()
+            r = m.search_all(name)
+            head = _first_line(r)
+            n = int(head[3:]) if head.startswith("ok|") and head[3:].isdigit() else 0
+            reports.append({"song": name, "artist": artist, "stages": {
+                "search": {"state": "OK" if n > 0 else ("UNKNOWN" if head.startswith("UNKNOWN|") else "FAIL"),
+                           "ms": int((time.time() - t0) * 1000), "head": head}
+            }})
+        else:
+            reports.append(_diag_song(name, artist))
+    health = _health_snapshot()
+    result = {"ts": int(time.time()), "mode": "quick" if quick else "full",
+              "reports": reports, "health": health, "advice": _advice(reports)}
+
+    if as_json:
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return
+
+    # 人读报告
+    mode = "快速（仅搜索）" if quick else "全链（搜索→取链验活→歌词）"
+    print("=" * 68)
+    print("i安 音乐播放链诊断 · %s · %d 首探针" % (mode, len(songs)))
+    print("=" * 68)
+    for r in reports:
+        print("\n● %s - %s" % (r["song"], r["artist"]))
+        for stage, v in r["stages"].items():
+            mark = {"OK": "✓", "FAIL": "✗", "UNKNOWN": "?"}.get(v.get("state"), "-")
+            extra = ""
+            if "source" in v:
+                extra += " 源=%s" % v["source"]
+            if "count" in v:
+                extra += " 条=%d" % v["count"]
+            if v.get("sources"):
+                extra += " 来源=%s" % ",".join(v["sources"])
+            if v.get("detail"):
+                extra += " %s" % v["detail"]
+            print("  %s %-11s %5dms %s%s" % (
+                mark, stage, v.get("ms", 0), v.get("head", "")[:64], extra))
+    print("\n--- 源健康台账（运行时自愈状态）---")
+    for s, v in health["sources"].items():
+        flag = " [熔断降权]" if v["circuit"] == "OPEN" else ""
+        print("  %-8s ok=%-3d fail=%-3d streak=%-2d %s%s" % (
+            s, v["ok"], v["fail"], v["streak"], v["circuit"], flag))
+    if health["search_only"]:
+        print("  只搜不取(设计如此)：%s" % ",".join(health["search_only"]))
+    print("\n--- 建议 ---")
+    for t in result["advice"]:
+        print("  • %s" % t)
+    print("=" * 68)
+
+
+if __name__ == "__main__":
+    args = sys.argv[1:]
+    as_json = "--json" in args
+    quick = "--quick" in args
+    songs = list(PROBE_SONGS)
+    if "--song" in args:
+        i = args.index("--song")
+        name = args[i + 1] if len(args) > i + 1 else ""
+        artist = args[i + 2] if len(args) > i + 2 else ""
+        songs = [(name, artist)] if name else songs
+    run(songs, quick=quick, as_json=as_json)

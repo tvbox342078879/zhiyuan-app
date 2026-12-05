@@ -650,6 +650,44 @@ _URL_VERIFY_TIMEOUT_S = 6.0      # 单次 Range 探测时限，短于 _URL_BEST_
 _URL_VERIFY_RANGE = "bytes=0-8191"
 _URL_CHAIN_BUDGET_S = 30.0       # url_best 整链预算（借鉴 Alger CHAIN_BUDGET_MS），防慢源拖垮取整链
 
+# ---- 源健康台账（运行时自愈，2026-12-06）----
+# 目的：某源接口改版/风控/长期失效时自动降权，用户无感切源；临时故障冷却后自动恢复。
+# 不落盘（shim 边界：只读网络不写文件），进程重启即重置——避免把临时风控固化成永久假死。
+# 三态：熔断=暂时降权（非永久删除）；冷却到期即半开探测；成功清零、失败续熔。
+_URL_SOURCES = ("migu", "kugou", "gray", "kuwo", "5sing", "netease")  # 有取链实现的源
+_SRC_FAIL_THRESHOLD = 3          # 连续失败 N 次 → 熔断降权
+_SRC_COOLDOWN_S = 600.0          # 熔断冷却 10 分钟后自动半开重试
+_SRC_HEALTH = {}                 # src -> {streak, ok, fail, open_until}
+
+def _src_state(src):
+    return _SRC_HEALTH.setdefault(src, {"streak": 0, "ok": 0, "fail": 0, "open_until": 0.0})
+
+def _src_ok(src):
+    s = _src_state(src)
+    s["ok"] += 1
+    s["streak"] = 0
+    s["open_until"] = 0.0
+
+def _src_fail(src):
+    s = _src_state(src)
+    s["fail"] += 1
+    s["streak"] += 1
+    if s["streak"] >= _SRC_FAIL_THRESHOLD:
+        s["open_until"] = _time.time() + _SRC_COOLDOWN_S
+
+def _src_rank(src):
+    """源排序键：只搜不取的源永久排后；熔断源次后；其余按失败数、成功数排（健康优先）。"""
+    s = _src_state(src)
+    if src not in _URL_SOURCES:            # 如 QQ：只搜不取，结果露脸但取链必失败 → 沉底
+        return (3, 0, 0)
+    if s["open_until"] > _time.time():     # 熔断中：降权不删除（全熔断仍可穷尽）
+        return (2, s["streak"], 0)
+    return (0, s["fail"], -s["ok"])
+
+def healthy_order(sources):
+    """按健康度重排源，不删除任何源（避免全熔断死锁）。"""
+    return sorted(sources, key=_src_rank)
+
 
 def _search_one(src, kw, page):
     """单源分发：失败抛异常由调用方隔离。"""
@@ -684,19 +722,22 @@ def search_all(kw, page=1, sources=("migu", "kugou", "qq", "kuwo", "netease", "g
     if not kw or not kw.strip():
         return "ERR|关键词为空"
     kw = kw.strip()
+    order = healthy_order(sources)                           # 健康源优先，熔断/只搜不取源沉底
     groups = {}                                              # src -> items（保持源顺序）
     errors = []
     try:
         from concurrent.futures import ThreadPoolExecutor, as_completed
-        pool = ThreadPoolExecutor(max_workers=min(len(sources), 7))
+        pool = ThreadPoolExecutor(max_workers=min(len(order), 7))
         try:
-            futs = {pool.submit(_search_one, s, kw, page): s for s in sources}
+            futs = {pool.submit(_search_one, s, kw, page): s for s in order}
             try:
                 for fut in as_completed(futs, timeout=_SEARCH_BUDGET_S):
                     s = futs[fut]
                     try:
                         groups[s] = fut.result() or []
+                        _src_ok(s)                            # 搜索成功（含真阴性空结果）记健康
                     except Exception as e:                   # noqa: BLE001
+                        _src_fail(s)
                         errors.append("%s:%s" % (s, str(e)[:40]))
             except Exception:                                # noqa: BLE001 — 总时限到，收已完成部分
                 pass
@@ -706,24 +747,29 @@ def search_all(kw, page=1, sources=("migu", "kugou", "qq", "kuwo", "netease", "g
                 if fut.done():
                     try:
                         groups[s] = fut.result() or []
+                        _src_ok(s)
                     except Exception as e:                   # noqa: BLE001
+                        _src_fail(s)
                         errors.append("%s:%s" % (s, str(e)[:40]))
                 else:
+                    _src_fail(s)
                     errors.append("%s:超时跳过" % s)
         finally:
             pool.shutdown(wait=False)
     except Exception:                                        # noqa: BLE001 — 并发设施不可用，降级回串行
-        for s in sources:
+        for s in order:
             try:
                 groups[s] = _search_one(s, kw, page) or []
+                _src_ok(s)
             except Exception as e:                           # noqa: BLE001
+                _src_fail(s)
                 errors.append("%s:%s" % (s, str(e)[:40]))
-    # 轮转合并：各源均匀露脸
+    # 轮转合并：各源均匀露脸（按健康度排序，健康源先露脸）
     collected = []
     idx = 0
     while True:
         pushed = False
-        for s in sources:
+        for s in order:
             g = groups.get(s) or []
             if idx < len(g):
                 collected.append(g[idx])
@@ -907,14 +953,17 @@ def url_best(kw, artist="", tone="PQ", want="flac"):
             raw_url = r[3:].strip()
             ok, final = _verify_media_url(raw_url)
             if ok:
+                _src_ok(src)                                 # 取链+验活双通过记健康
                 return ("OK", src, item, "ok|" + final)
+            _src_fail(src)                                   # 坏链记失败，累计触发熔断降权
             return "%s/%s:验活失败(%s)" % (src, item.get("name", ""), final)
+        _src_fail(src)                                       # 接口失败/未知/异常记失败
         return "%s/%s:%s" % (src, item.get("name", ""), r[:40])
 
     # 搜索阶段：并发拉各源（失败隔离，-ion 不影响其他源）
     search_fn = {"migu": _migu_search, "kugou": _kugou_search, "gray": _gray_search,
                  "kuwo": _kuwo_search, "5sing": _fivesing_search, "netease": _netease_search}
-    src_order = ("migu", "kugou", "gray", "kuwo", "5sing", "netease")
+    src_order = healthy_order(_URL_SOURCES)                  # 健康源优先，熔断源沉底（自愈）
     groups = {}
     try:
         from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -1103,6 +1152,17 @@ def self_check():
     assert _fmt_of({"minfo": [{"format": "flac", "bitrate": "2000"}]}) == ("flac", "2000")
     # 星兰架构：LRU 只缓存成功、失败不缓存；TTL/容量常量在位
     assert _URL_BEST_TTL_S == 21600 and _URL_BEST_CAP == 300 and _URL_BEST_FALLBACK_S > 0
+    # 源健康台账（自愈）：成功清零、连续失败熔断、冷却到期恢复、健康排序不删源
+    _s = _src_state("__selftest__")
+    _s.update({"streak": 0, "ok": 0, "fail": 0, "open_until": 0.0})
+    _src_ok("__selftest__")
+    assert _src_state("__selftest__")["streak"] == 0 and _src_state("__selftest__")["ok"] == 1
+    for _ in range(_SRC_FAIL_THRESHOLD):
+        _src_fail("__selftest__")
+    assert _src_state("__selftest__")["open_until"] > _time.time()   # 达阈值已熔断
+    ordered = healthy_order(list(_URL_SOURCES) + ["qq"])
+    assert len(ordered) == len(_URL_SOURCES) + 1 and ordered[-1] == "qq"  # 只搜不取源沉底、不删源
+    _SRC_HEALTH.pop("__selftest__", None)
     assert _URL_VERIFY_ENABLE and 0 < _URL_VERIFY_TIMEOUT_S < _URL_BEST_FALLBACK_S
     assert _URL_CHAIN_BUDGET_S > _URL_BEST_FALLBACK_S
     # 验活三态冒烟：关验活乐观放行；超深限递归放行

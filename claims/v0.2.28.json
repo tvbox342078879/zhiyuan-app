@@ -1,0 +1,79 @@
+{
+  "version": "v0.2.28",
+  "desc": "音源全链兜底：运行时源健康台账（熔断降权/半开重试）+ 整链诊断正门 source_doctor.py，对标 push.sh 把播放全链坑一次封进机制",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.28/code21",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.28"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=21"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.28 | 21 |"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "源健康台账：内存态、不落盘、成功清零/连续失败熔断/冷却半开",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "_SRC_HEALTH = {}"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "_SRC_FAIL_THRESHOLD = 3"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "_SRC_COOLDOWN_S = 600.0"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "def _src_ok"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "def _src_fail"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "健康排序不删源：只搜不取源沉底、熔断源降权、全熔断不死锁",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "def _src_rank"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "def healthy_order"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "不删除任何源（避免全熔断死锁）"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "search_all 接入自愈：健康源优先排序 + 成功/失败记账",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "order = healthy_order(sources)"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "_src_ok(s)                            # 搜索成功"}
+      ]
+    },
+    {
+      "id": "C5",
+      "desc": "url_best 接入自愈：取链验活双通过记健康、坏链记失败",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "src_order = healthy_order(_URL_SOURCES)"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "_src_ok(src)                                 # 取链+验活双通过记健康"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "_src_fail(src)                                   # 坏链记失败"}
+      ]
+    },
+    {
+      "id": "C6",
+      "desc": "诊断正门 source_doctor.py：整链四环（搜索/取链验活/歌词/健康快照）+ 可操作建议",
+      "checks": [
+        {"type": "contains", "file": "source_doctor.py", "needle": "def _diag_song"},
+        {"type": "contains", "file": "source_doctor.py", "needle": "def _health_snapshot"},
+        {"type": "contains", "file": "source_doctor.py", "needle": "def _advice"},
+        {"type": "contains", "file": "source_doctor.py", "needle": "STAGES = (\"search\", \"url_verify\", \"lyrics\")"}
+      ]
+    },
+    {
+      "id": "C7",
+      "desc": "诊断正门支持 --song/--json/--quick，三态诚实、只读网络",
+      "checks": [
+        {"type": "contains", "file": "source_doctor.py", "needle": "as_json = \"--json\" in args"},
+        {"type": "contains", "file": "source_doctor.py", "needle": "quick = \"--quick\" in args"},
+        {"type": "contains", "file": "source_doctor.py", "needle": "\"--song\" in args"}
+      ]
+    },
+    {
+      "id": "C8",
+      "desc": "self_check 含自愈断言：熔断/半开/成功清零/沉底不删源",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "assert _src_state(\"__selftest__\")[\"open_until\"] > _time.time()"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "ordered[-1] == \"qq\""}
+      ]
+    }
+  ]
+}

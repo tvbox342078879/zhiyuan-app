@@ -1,11 +1,11 @@
 {
-  "ver": "0.1.3",
-  "code": 4,
-  "apk_path": "/workspace/交付/知源-v0.1.3-网盘转存策略版-debug.apk",
-  "md5": "e669ee570661044dacd58699748cdf0a",
-  "size": 73999972,
+  "ver": "0.1.4",
+  "code": 5,
+  "apk_path": "/workspace/交付/i安-v0.1.4-品牌更名版-debug.apk",
+  "md5": "ae0d3099ee62eb827838748a9014cba6",
+  "size": 73823120,
   "ship_state": "COMPLETE",
   "可交付": true,
   "note": "机检通过，机器凭据 COMPLETE，可交付已验证",
-  "updated_at": 1796457106
+  "updated_at": 1796459201
 }

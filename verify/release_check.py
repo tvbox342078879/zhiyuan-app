@@ -62,7 +62,8 @@ else:
 
 # T5 最新交付 APK 文件名带当前版本号（软校验：只在发现 v 开头包时核对，不阻断首次交付）
 if name and DELIVERY.exists():
-    v_names = [p.name for p in DELIVERY.glob("知源-v*.apk")]
+    # v0.1.4 品牌更名 知源→i安：新旧前缀都认，历史交付包属溯源记录不做重命名
+    v_names = [p.name for p in DELIVERY.glob("知源-v*.apk")] + [p.name for p in DELIVERY.glob("i安-v*.apk")]
     if v_names:
         # 语义版本排序：字典序会把 v0.7.9 当最新（字符9>1），验错版本
         import re

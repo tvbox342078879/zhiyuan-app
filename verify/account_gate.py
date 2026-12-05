@@ -220,7 +220,7 @@ ANCHORS = {
     # G20b 改名显示层：内部 id 不动（OrderStore 持久化不迁移），仅渲染层映射
     "G20b_改名显示": (APP, [
         'private fun navLabel(name: String) = when (name)',
-        '"首页" -> "知源"',
+        '"首页" -> "i安"',
         'private fun subLabel(name: String) = when (name)',
         '"资源" -> "分享"',
         '"知源" -> "教程"',
@@ -508,8 +508,8 @@ def selftest():
                          'IconTile(icon, name, CRYSTAL_PRIMARY, heightDp = 84)')
     ok20, f20 = run({str(APP): v})
     assert not ok20 and any("G20" in x for x in f20), "变异20 应 G20 红"
-    # 变异21：改名显示映射回退 → G20b 红（专锁"首页/知源→教程/知源"）
-    w = txt(APP).replace('"首页" -> "知源"', '"首页" -> "首页"')
+    # 变异21：改名显示映射回退 → G20b 红（专锁"首页/i安→教程/知源"）
+    w = txt(APP).replace('"首页" -> "i安"', '"首页" -> "首页"')
     ok21, f21 = run({str(APP): w})
     assert not ok21 and any("G20b" in x for x in f21), "变异21 应 G20b 红"
     # 变异22：统一下载按钮回归 → 回归红（专锁「分享页删统一下载」）

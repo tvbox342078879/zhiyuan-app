@@ -85,7 +85,7 @@ fun DiagCenterScreen(role: Role, license: com.netdisk.app.core.LicenseInfo, devi
             report = text
             busy = false
             msg = "诊断包已生成并复制，发我这段文本即可"
-            copy("知源诊断包", text)
+            copy("i安诊断包", text)
         }
     }
 
@@ -132,7 +132,7 @@ fun DiagCenterScreen(role: Role, license: com.netdisk.app.core.LicenseInfo, devi
         OutlinedButton(onClick = {
             val crash = CrashCapture.readLast(ctx)
             if (crash == null) { msg = "暂无崩溃/卡死记录" } else {
-                copy("知源诊断栈", "${crash.tag}\n${crash.stack}")
+                copy("i安诊断栈", "${crash.tag}\n${crash.stack}")
                 msg = if (crash.isAnr) "卡死记录已复制（免授权）" else "崩溃栈已复制（免授权）"
             }
         }, modifier = Modifier.fillMaxWidth()) { Text("③ 复制崩溃/卡死栈（免授权）") }
@@ -164,7 +164,7 @@ fun DiagCenterScreen(role: Role, license: com.netdisk.app.core.LicenseInfo, devi
                 .padding(10.dp).verticalScroll(rememberScrollState())) {
                 Text(report, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
             }
-            TextButton(onClick = { copy("知源诊断包", report) }) { Text("再次复制诊断包") }
+            TextButton(onClick = { copy("i安诊断包", report) }) { Text("再次复制诊断包") }
         }
 
         // 作者发码格：仅作者可见，发码不限次

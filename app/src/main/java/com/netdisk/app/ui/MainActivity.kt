@@ -256,7 +256,7 @@ private fun CrashReportDialog() {
             confirmButton = {
                 TextButton(onClick = {
                     val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
-                    cm?.setPrimaryClip(android.content.ClipData.newPlainText("知源诊断栈", "${r.tag}\n${r.stack}"))
+                    cm?.setPrimaryClip(android.content.ClipData.newPlainText("i安诊断栈", "${r.tag}\n${r.stack}"))
                     Toast.makeText(ctx, "诊断栈已复制，发给作者即可", Toast.LENGTH_SHORT).show()
                 }) { Text("复制诊断栈") }
             },
@@ -585,7 +585,7 @@ fun AppShell(baseRole: Role, license: LicenseInfo = LicenseInfo(), deviceId: Str
         containerColor = Color.Transparent,
         topBar = { TopAppBar(title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("知源", fontWeight = FontWeight.Bold)
+                Text("i安", fontWeight = FontWeight.Bold)
                 Spacer(Modifier.width(10.dp))
                 LevelBadge(displayRole, large = true)
             }
@@ -696,7 +696,7 @@ fun AppShell(baseRole: Role, license: LicenseInfo = LicenseInfo(), deviceId: Str
 
 /** v0.7.64 导航显示名：内部 id 保持原值（OrderStore 持久化/业务索引不迁移），仅渲染层改名。 */
 private fun navLabel(name: String) = when (name) {
-    "首页" -> "知源"
+    "首页" -> "i安"
     "宝藏" -> "SOP"   // 内部 id 不动，仅显示名改为 SOP（知识库）
     else -> name
 }
@@ -1419,7 +1419,7 @@ fun HomeScreen(deviceId: String, license: LicenseInfo = LicenseInfo(), onGoPipel
                                         "3" to "群聊 — 提建议、提需求，想聊就聊",
                                         "4" to "网站 — 常用网址书签，集中收好",
                                         "5" to "官池 — 官方资源池，好东西直接拿",
-                                        "6" to "知源 — 源头资产，按权益慢慢解锁",
+                                        "6" to "i安 — 源头资产，按权益慢慢解锁",
                                         "7" to "账号 — 注册后资料换机不丢，邀请码发给好友一起用",
                                         "8" to "权益 — 等级/签到/授权码/线程/密码箱/诊断/找回，全在这一页")
                                     rules.forEach { (n, t) ->
@@ -1917,7 +1917,7 @@ fun NetDiskScreen(role: Role, deviceId: String) {
                 }
                 is OpResult.Err -> {
                     msg = if (r.reason.contains("尚未接入真身"))
-                        "该网盘创建分享未接入，请用网页端生成链接后「分享到知源」自动导入"
+                        "该网盘创建分享未接入，请用网页端生成链接后「分享到i安」自动导入"
                     else "创建分享失败：${r.reason}"
                 }
                 is OpResult.Unknown -> msg = "无法判定：${r.reason}"

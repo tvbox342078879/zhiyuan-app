@@ -286,7 +286,7 @@ class DownloadService : Service() {
             @Suppress("DEPRECATION") Notification.Builder(this)
         }
         b.setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle("知源后台下载")
+            .setContentTitle("i安后台下载")
             .setContentText(text)
             .setOnlyAlertOnce(true)
             .setContentIntent(pi)

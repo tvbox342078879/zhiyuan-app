@@ -1,0 +1,59 @@
+{
+  "version": "v0.1.4",
+  "desc": "品牌更名 知源→i安（有爱又安全）：品牌显示名 + 全新 logo + 封面图 + 图标资源",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动：version.properties / RELEASES.md / build.gradle.kts 一致",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.1.4"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=5"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.1.4 | 5 |"},
+        {"type": "contains", "file": "app/build.gradle.kts", "needle": "version.properties"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "桌面应用名改为 i安",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/res/values/strings.xml", "needle": "<string name=\"app_name\">i安</string>"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "用户可见品牌显示名改为 i安（首页标题/导航显示/分享文案/下载通知/诊断包）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "Text(\"i安\", fontWeight = FontWeight.Bold)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "\"首页\" -> \"i安\""},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "「分享到i安」自动导入"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/DownloadService.kt", "needle": "setContentTitle(\"i安后台下载\")"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/DiagReport.kt", "needle": "i安诊断包 v2"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/DiagCenter.kt", "needle": "copy(\"i安诊断包\", text)"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "内部 id 与历史证据保留不改（subLabel 映射 + 公众号名 + 历史 APK 证据）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "\"知源\" -> \"教程\""},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "val name = \"知源峰汇\""},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/TreasureScreen.kt", "needle": "知源-v0.2.2-作者豁免版-debug.apk"}
+      ]
+    },
+    {
+      "id": "C5",
+      "desc": "全新 logo 图标资源已替换（5 密度 × 4 层）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml", "needle": "adaptive-icon"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "盾牌+心形"}
+      ]
+    },
+    {
+      "id": "C6",
+      "desc": "品牌视觉交付物：logo 成品 + 封面图 1080×1920",
+      "checks": [
+        {"type": "contains", "file": "RELEASES.md", "needle": "封面图 1080×1920"}
+      ]
+    }
+  ]
+}

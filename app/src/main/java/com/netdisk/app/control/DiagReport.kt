@@ -32,7 +32,7 @@ object DiagReport {
     ): String = withContext(Dispatchers.IO) {
         val sb = StringBuilder()
         val now = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date())
-        sb.appendLine("===== 知源诊断包 v2 · 全模块快照 · $now =====")
+        sb.appendLine("===== i安诊断包 v2 · 全模块快照 · $now =====")
 
         // 环境
         val net = try {
@@ -40,7 +40,7 @@ object DiagReport {
             val n = cm?.activeNetworkInfo
             if (n != null && n.isConnected) (if (n.type == android.net.ConnectivityManager.TYPE_WIFI) "WiFi" else "移动数据") else "无网络"
         } catch (_: Throwable) { "无法判定" }
-        sb.appendLine("【环境】知源 $VERSION | Android ${Build.VERSION.RELEASE}(SDK ${Build.VERSION.SDK_INT}) | ${Build.MODEL} | 角色 ${role?.name ?: "未知"} | $net")
+        sb.appendLine("【环境】i安 $VERSION | Android ${Build.VERSION.RELEASE}(SDK ${Build.VERSION.SDK_INT}) | ${Build.MODEL} | 角色 ${role?.name ?: "未知"} | $net")
         sb.appendLine("【授权】" + if (auth.isAuthor) "作者免码（身份直达，不计次）"
             else if (auth.authorized) "授权码 ${auth.code} · 剩余 ${auth.remain} 次"
             else "未授权（仅能复制崩溃栈）")

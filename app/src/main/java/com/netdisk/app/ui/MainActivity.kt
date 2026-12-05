@@ -4599,14 +4599,14 @@ private fun pipelineRightKey(name: String) = when (name) {
     "链接下载" -> "链接下载"
     "违禁词检测" -> "违禁词检测"
     "源头采料" -> "源头采料"
-    "音乐" -> "资源搜索"
+    "i Music" -> "资源搜索"
     else -> "云盘净化"
 }
 
 /** 工坊一级宫格：每个图标是一项具体处理功能；首项「云盘净化」点进原四步步骤页。图标可长按拖动重排。 */
 @Composable
 private fun PipelineGrid(ctx: Context, role: Role, onOpen: (String) -> Unit) {
-    val items = listOf("云盘净化", "链接下载", "违禁词检测", "源头采料", "音乐")
+    val items = listOf("云盘净化", "链接下载", "违禁词检测", "源头采料", "i Music")
     val order = remember(VaultState.hiddenVersion) { OrderStore.read(ctx, "pipeline", items) }
     val list = orderedBy(order, items, { it }, OrderStore.hiddenIds(ctx, "pipeline"))
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -4619,7 +4619,7 @@ private fun PipelineGrid(ctx: Context, role: Role, onOpen: (String) -> Unit) {
                         "链接下载" -> "⬇️"
                         "违禁词检测" -> "🛡️"
                         "源头采料" -> "🧭"
-                        "音乐" -> "🎵"
+                        "i Music" -> "🎵"
                         else -> "🧹"
                     }
                     // v0.7.64 工坊上锁标志：无权项图标带🔒角标，但保留原色（不标灰）；点击仍弹升级引导
@@ -4989,7 +4989,7 @@ fun PipelineScreen(deviceId: String, role: Role) {
                 "链接下载" -> linkDownloadOpen = true
                 "违禁词检测" -> wordCheckOpen = true
                 "源头采料" -> harvestOpen = true
-                "音乐" -> musicOpen = true
+                "i Music" -> musicOpen = true
                 else -> purifyOpen = true
             }
         }
@@ -5008,7 +5008,7 @@ fun PipelineScreen(deviceId: String, role: Role) {
         return
     }
     if (musicOpen) {
-        MusicScreen { musicOpen = false }
+        MusicScreen(deviceId) { musicOpen = false }
         return
     }
     PageNavBack { purifyOpen = false }

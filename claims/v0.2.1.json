@@ -1,0 +1,64 @@
+{
+  "version": "v0.2.1",
+  "desc": "音乐改名 i Music + 内置七源权限分层 + 内置解锁码",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.1/code12",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.1"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=12"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.1 | 12 |"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "改名 i Music：宫格/映射键/图标/点击分支/页标题同步",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "\"i Music\" -> \"资源搜索\""},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "\"源头采料\", \"i Music\")"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "\"i Music\" -> musicOpen = true"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "Text(\"i Music\", fontSize = 30.sp"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "内置权限单一真源 MusicAccess.canBuiltin（作者/存量/解锁）",
+      "checks": [
+        {"type": "exists", "file": "app/src/main/java/com/netdisk/app/control/MusicAccess.kt"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/MusicAccess.kt", "needle": "fun canBuiltin(ctx: Context): Boolean =\n        isAuthor(ctx) || isLegacy(ctx) || hasBuiltinUnlock(ctx)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/MusicAccess.kt", "needle": "fun isAuthor(ctx: Context): Boolean = AccountStore.session(ctx)?.role == \"AUTHOR\""},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/MusicAccess.kt", "needle": "LicenseManager(ctx).hasAnyCode() || AccountStore.isLoggedIn(ctx)"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "取链与线路门禁：未解锁不偷调内置、线路隐藏",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/MusicRepo.kt", "needle": "if (!MusicAccess.canBuiltin(ctx))\n            return OpResult.Err(\"内置线路未解锁（贴内置解锁码或作者号）\", true)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/MusicRepo.kt", "needle": "if (!MusicAccess.canBuiltin(ctx)) return pluginLanes"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/MusicRepo.kt", "needle": "内置七源未启用：贴内置解锁码或作者号可用"}
+      ]
+    },
+    {
+      "id": "C5",
+      "desc": "解锁弹窗：贴码强制联网验注册+未封禁，仅 builtin 套餐写独立标志",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "if (showUnlock) {"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "AccountClient.deviceState(deviceId)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "info.plan == \"builtin\""},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "MusicAccess.grantBuiltinUnlock(ctx, unlockCode.trim())"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "请先注册账号，注册后才能解锁内置"}
+      ]
+    },
+    {
+      "id": "C6",
+      "desc": "builtin 套餐：云端+离线脚本+客户端标签三处同源",
+      "checks": [
+        {"type": "contains", "file": "signer_fn/index.py", "needle": "\"builtin\": 36500"},
+        {"type": "contains", "file": "../交付/issue_license.py", "needle": "\"builtin\": 36500"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/LicenseManager.kt", "needle": "\"builtin\" -> \"内置解锁码\""}
+      ]
+    }
+  ]
+}

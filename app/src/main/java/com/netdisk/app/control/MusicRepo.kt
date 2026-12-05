@@ -101,15 +101,25 @@ object MusicRepo {
                 is OpResult.Unknown -> auto
             }
         }
+        if (!MusicAccess.canBuiltin(ctx))
+            return OpResult.Err("内置线路未解锁（贴内置解锁码或作者号）", true)
         return urlSmartAuto(ctx, track)
     }
 
-    /** 自动调度核心（原 urlSmart 逻辑）：插件优先 → 内置七源兜底。 */
+    /** 自动调度核心（原 urlSmart 逻辑）：插件优先 → 内置七源兜底（内置仅作者/存量/解锁者可用）。 */
     private suspend fun urlSmartAuto(ctx: Context, track: MusicTrack): OpResult<SmartLink> {
         val plugin = LxPluginRepo.bestUrlFor(ctx, track)
         if (plugin is OpResult.Ok) {
             return OpResult.Ok(SmartLink(
                 MusicLink(plugin.data.url, "", "", ""), "插件·${plugin.data.plugin.ifBlank { "LX" }}"))
+        }
+        if (!MusicAccess.canBuiltin(ctx)) {
+            val why = when (plugin) {
+                is OpResult.Err -> "插件:${plugin.reason.take(60)}｜"
+                is OpResult.Unknown -> "插件:${plugin.reason.take(60)}｜"
+                else -> ""
+            }
+            return OpResult.Err("${why}内置七源未启用：贴内置解锁码或作者号可用", true)
         }
         return when (val fallback = url(track)) {
             is OpResult.Ok -> OpResult.Ok(SmartLink(fallback.data, when (plugin) {
@@ -134,6 +144,7 @@ object MusicRepo {
     fun lanes(ctx: Context, track: MusicTrack): List<MusicLane> {
         val pluginLanes = LxPluginStore.list(ctx).filter { it.enabled }
             .map { MusicLane(it.id, it.name.ifBlank { "LX插件" }, true) }
+        if (!MusicAccess.canBuiltin(ctx)) return pluginLanes
         return pluginLanes + MusicLane("builtin:${track.platform}", "内置·${track.platform}", false)
     }
 

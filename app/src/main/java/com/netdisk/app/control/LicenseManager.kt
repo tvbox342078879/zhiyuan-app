@@ -67,7 +67,7 @@ class LicenseManager(private val ctx: Context) {
     }
 
     private fun labelOf(plan: String) = when (plan) {
-        "month" -> "月卡"; "quarter" -> "季卡"; "year" -> "年卡"; "permanent" -> "永久卡"; "trial" -> "体验卡(24h)"; else -> "自定义"
+        "month" -> "月卡"; "quarter" -> "季卡"; "year" -> "年卡"; "permanent" -> "永久卡"; "trial" -> "体验卡(24h)"; "builtin" -> "内置解锁码"; else -> "自定义"
     }
 
     /** 当前已保存码的完整状态（供 UI 显示套餐/剩余天数/过期原因）。 */

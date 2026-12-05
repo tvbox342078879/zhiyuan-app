@@ -28,6 +28,10 @@ import androidx.media3.exoplayer.ExoPlayer
 import com.netdisk.app.control.MusicLane
 import com.netdisk.app.control.MusicRepo
 import com.netdisk.app.control.MusicTrack
+import com.netdisk.app.control.MusicAccess
+import com.netdisk.app.control.LicenseManager
+import com.netdisk.app.control.AccountClient
+import com.netdisk.app.core.LicenseStatus
 import com.netdisk.app.core.OpResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -67,13 +71,13 @@ private data class BoardCard(val title: String, val sub: String, val from: Color
  *  进出播放器页不打断播放。线路：自动调度（插件优先→内置兜底）或指定线路（失败回落自动）。 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MusicScreen(onBack: () -> Unit) {
+fun MusicScreen(deviceId: String, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var kw by remember { mutableStateOf("") }
     var tracks by remember { mutableStateOf<List<MusicTrack>>(emptyList()) }
     var busy by remember { mutableStateOf(false) }
-    var tip by remember { mutableStateOf("七平台聚合 · 想听就听") }
+    var tip by remember { mutableStateOf("插件 · JSON 通道 · 内置七源（作者/解锁）") }
     var playing by remember { mutableStateOf<PlayItem?>(null) }
     var currentIdx by remember { mutableIntStateOf(-1) }
     var showPlugins by remember { mutableStateOf(false) }
@@ -85,6 +89,10 @@ fun MusicScreen(onBack: () -> Unit) {
     var lane by remember { mutableStateOf<MusicLane?>(null) }
     var laneNow by remember { mutableStateOf("自动") }   // 当前生效线路（via 摘要，迷你条显示）
     var showLanes by remember { mutableStateOf(false) }
+    var builtinOK by remember { mutableStateOf(MusicAccess.canBuiltin(ctx)) }
+    var showUnlock by remember { mutableStateOf(false) }
+    var unlockCode by remember { mutableStateOf("") }
+    var unlockBusy by remember { mutableStateOf(false) }
     // 迷你条进度
     var miniPos by remember { mutableLongStateOf(0L) }
     var miniDur by remember { mutableLongStateOf(0L) }
@@ -185,9 +193,13 @@ fun MusicScreen(onBack: () -> Unit) {
                 PageNavBack(onBack)
                 Spacer(Modifier.width(6.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("音乐", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = MusicInk)
-                    Text("七平台聚合 · 想听就听", fontSize = 11.sp, color = MusicAccent)
+                    Text("i Music", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = MusicInk)
+                    Text("插件 · JSON 通道 · 内置七源（作者/解锁）", fontSize = 11.sp, color = MusicAccent)
                 }
+                if (!builtinOK) Text("内置解锁", fontSize = 12.sp, color = MusicAccent,
+                    modifier = Modifier.clip(RoundedCornerShape(14.dp))
+                        .background(MusicCard).clickable { showUnlock = true }
+                        .padding(horizontal = 10.dp, vertical = 6.dp))
                 Text("音源 v10", fontSize = 13.sp, color = MusicAccent,
                     modifier = Modifier.clip(RoundedCornerShape(14.dp))
                         .background(MusicCard).clickable { showPlugins = true }
@@ -323,13 +335,17 @@ fun MusicScreen(onBack: () -> Unit) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp)) {
                 Text("播放线路", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MusicInk)
                 Spacer(Modifier.height(10.dp))
-                val laneItems = listOf(null to "自动（插件优先 → 内置兜底）") +
-                    MusicRepo.lanes(ctx, t).map { it to it.name }
+                val laneItems = listOf(null to "自动（插件优先${if (builtinOK) " → 内置兜底" else "，内置未启用"}）") +
+                    MusicRepo.lanes(ctx, t).map { it to it.name } +
+                    (if (!builtinOK) listOf(null to "🔒 内置七源（需解锁）") else emptyList())
                 laneItems.forEach { (ln, label) ->
                         val active = ln?.id == lane?.id
                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
                             .background(if (active) MiniPink.copy(alpha = 0.12f) else MusicCard)
                             .clickable {
+                                if (label.startsWith("🔒")) {
+                                    showLanes = false; showUnlock = true; return@clickable
+                                }
                                 lane = ln
                                 showLanes = false
                                 playTrack(currentIdx)
@@ -348,5 +364,61 @@ fun MusicScreen(onBack: () -> Unit) {
                 Spacer(Modifier.height(14.dp))
             }
         }
+    }
+
+    // 内置解锁弹窗：贴码 → 强制联网验注册+未封禁 → checkCode 验签 → 仅 builtin 套餐写独立解锁标志
+    if (showUnlock) {
+        AlertDialog(
+            onDismissRequest = { if (!unlockBusy) showUnlock = false },
+            title = { Text("解锁内置七源") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("内置七源默认仅作者号可用。贴作者签发的内置解锁码后启用；须已注册账号并联网验证。",
+                        fontSize = 12.sp, color = MusicSub)
+                    OutlinedTextField(
+                        value = unlockCode, onValueChange = { unlockCode = it },
+                        placeholder = { Text("粘贴内置解锁码", fontSize = 12.sp) },
+                        modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 4,
+                        enabled = !unlockBusy)
+                    if (unlockBusy) Text("正在联网验证…", fontSize = 11.sp, color = MusicAccent)
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !unlockBusy, onClick = {
+                    if (unlockCode.isBlank()) {
+                        Toast.makeText(ctx, "请先粘贴解锁码", Toast.LENGTH_SHORT).show()
+                        return@TextButton
+                    }
+                    unlockBusy = true
+                    scope.launch(Dispatchers.IO) {
+                        val st = runCatching { AccountClient.deviceState(deviceId) }.getOrNull()
+                        val ok = st?.ok == true
+                        val banned = st?.deviceState?.banned == true
+                        val registered = st?.deviceState?.registered == true
+                        val info = if (ok && !banned && registered)
+                            LicenseManager(ctx).checkCode(deviceId, unlockCode.trim()) else null
+                        val isBuiltin = info?.status == LicenseStatus.VALID && info.plan == "builtin"
+                        withContext(Dispatchers.Main) {
+                            unlockBusy = false
+                            when {
+                                !ok -> Toast.makeText(ctx, "无法连接云端，联网后才能解锁内置", Toast.LENGTH_LONG).show()
+                                banned -> Toast.makeText(ctx, "本机/账号已被封禁，无法解锁", Toast.LENGTH_LONG).show()
+                                !registered -> Toast.makeText(ctx, "请先注册账号，注册后才能解锁内置", Toast.LENGTH_LONG).show()
+                                info?.status != LicenseStatus.VALID -> Toast.makeText(ctx,
+                                    "解锁码无效：${info?.detail ?: "未知"}", Toast.LENGTH_LONG).show()
+                                !isBuiltin -> Toast.makeText(ctx, "此码不是内置解锁码（升级码不解锁内置）", Toast.LENGTH_LONG).show()
+                                else -> {
+                                    MusicAccess.grantBuiltinUnlock(ctx, unlockCode.trim())
+                                    builtinOK = true
+                                    showUnlock = false
+                                    Toast.makeText(ctx, "内置七源已解锁", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        }
+                    }
+                }) { Text("验证并解锁") }
+            },
+            dismissButton = { TextButton(onClick = { showUnlock = false }) { Text("取消") } }
+        )
     }
 }

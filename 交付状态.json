@@ -1,11 +1,11 @@
 {
-  "ver": "0.2.0",
-  "code": 11,
-  "apk_path": "/workspace/交付/i安-v0.2.0-账号门禁+体验档+两种锁版-debug.apk",
-  "md5": "0fc4bd4772e0c1f359388d5e00022549",
+  "ver": "0.2.1",
+  "code": 12,
+  "apk_path": "/workspace/交付/i安-v0.2.1-i Music内置权限版-debug.apk",
+  "md5": "190475e7fd63621ecf076a0ca3f1bb9e",
   "size": 75241420,
   "ship_state": "COMPLETE",
   "可交付": true,
   "note": "机检通过，机器凭据 COMPLETE，可交付已验证",
-  "updated_at": 1796470454
+  "updated_at": 1796472328
 }

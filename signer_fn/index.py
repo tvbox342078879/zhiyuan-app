@@ -16,7 +16,7 @@ TRIAL 体验档：权限同钻石、24h 到期、同实例内一设备仅可领�
 """
 import os, json, time, hashlib, base64
 
-PLAN_DAYS = {"month": 30, "quarter": 90, "year": 365, "permanent": 36500, "trial": 1}
+PLAN_DAYS = {"month": 30, "quarter": 90, "year": 365, "permanent": 36500, "trial": 1, "builtin": 36500}
 ROLES = ("USER", "AUTHOR", "DIAMOND", "TRIAL", "GUEST")
 TAIL = int(os.environ.get("SIGN_RATE_WINDOW", "60"))
 LIMIT = int(os.environ.get("SIGN_RATE_LIMIT", "3"))

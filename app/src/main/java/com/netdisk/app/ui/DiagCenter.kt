@@ -95,7 +95,7 @@ fun DiagCenterScreen(role: Role, license: com.netdisk.app.core.LicenseInfo, devi
         if (!authState.authorized) { msg = "请先输入授权码（或找作者要码）"; return }
         busy = true
         scope.launch {
-            val text = DiagReport.build(ctx, role, deviceId, authState)
+            val text = DiagReport.build(ctx, role, deviceId, authState, deepResult)
             withContext(Dispatchers.IO) { DiagAuth.consume(ctx, role) }
             authState = DiagAuth.state(ctx, role)
             report = text

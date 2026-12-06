@@ -1,0 +1,45 @@
+{
+  "version": "v0.2.37",
+  "desc": "P1 诊断反哺：i Music JSON 深诊门面 + 留痕数据库/云盘净化探针 + 诊断包历史证据/深诊段",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.37/code30",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.37"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=30"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.37 | 30 |"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "i Music JSON 深诊门面（判据单一真源，两副本同步）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/source_doctor.py", "needle": "def diagnose_json("},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "def cmd_music_diagnose_json("},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/probes/MusicProbe.kt", "needle": "cmd_music_diagnose_json"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "留痕数据库 + 云盘净化探针接入诊断中心",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/probes/HistoryProbe.kt", "needle": "class HistoryProbe : DiagProbe"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/probes/ShareCleanProbe.kt", "needle": "class ShareCleanProbe : DiagProbe"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "def cmd_share_clean_check("},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "DiagRegistry.register(HistoryProbe())"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "DiagRegistry.register(ShareCleanProbe())"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "诊断包纳入历史证据段 + 深诊按需段（脱敏/不默认联网）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/DiagReport.kt", "needle": "【历史证据·最近失败操作·脱敏】"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/DiagReport.kt", "needle": "【深诊·按需"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/DiagReport.kt", "needle": "deep: DeepResult? = null"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/DiagCenter.kt", "needle": "DiagReport.build(ctx, role, deviceId, authState, deepResult)"}
+      ]
+    }
+  ]
+}

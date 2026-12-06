@@ -8,6 +8,7 @@ import com.netdisk.app.control.lx.LxPluginStore
 import com.netdisk.app.control.MusicAccess
 import com.netdisk.app.control.ProbeResult
 import com.netdisk.app.core.OpResult
+import org.json.JSONObject
 
 /**
  * i Music 内置七源探针（v0.2.34）：接入诊断中心，用户一键自检即可看到「为什么内置播不了」。
@@ -64,33 +65,80 @@ class MusicProbe : DiagProbe {
     override fun deepTier(): String = "B"   // 能验到"搜索→取链验活→歌词"这一档，不假称必验到底
 
     /**
-     * v0.2.36 深诊：复用现成 source_doctor 文本门面（P0 零改 Python），出结构化 DeepResult。
-     * 只在此处解析文本→字段，判据单一真源仍在 source_doctor，不在 Kotlin 重写。
+     * v0.2.37 深诊：复用 source_doctor.diagnose_json 结构化门面（机制修复 P0 文本正则猜字段）。
+     * 判据单一真源仍在 source_doctor._stage_verdict（内核 judge_full），此处只做字段聚合映射，
+     * 不在 Kotlin 重写判据。三态不折叠（B-02）：有 FAIL→dead、仅 UNKNOWN→unknown、全 OK→alive。
      * quick=true 只跑搜索；全链含取链验活。联网只读、不写文件（继承门面边界）。
      */
     override suspend fun deep(ctx: Context, quick: Boolean): DeepResult {
-        val raw = when (val r = PythonBridge.call("pan_shim", "cmd_music_diagnose", "", "", if (quick) "1" else "0")) {
+        val raw = when (val r = PythonBridge.call("pan_shim", "cmd_music_diagnose_json", "", "", if (quick) "1" else "0")) {
             is OpResult.Ok -> r.data
             is OpResult.Err -> return DeepResult.unknown(module, "深诊门面失败：${r.reason.take(120)}")
             is OpResult.Unknown -> return DeepResult.unknown(module, "深诊无法判定：${r.reason.take(120)}")
         }
         if (raw.startsWith("ERR|")) return DeepResult.unknown(module, raw.removePrefix("ERR|").take(160), raw = raw)
-        // 从报告串提取判据字段（不重写判据，只做展示映射；unknown 不洗绿 B-02）
-        val state = when {
-            raw.contains("死因") || raw.contains("FAIL") || raw.contains("失效") -> "dead"
-            raw.contains("UNKNOWN") || raw.contains("无法判定") -> "unknown"
-            else -> "alive"
+        val root = try {
+            JSONObject(raw)
+        } catch (e: Throwable) {
+            return DeepResult.unknown(module, "深诊JSON解析失败：${e.toString().take(100)}", raw = raw.take(2000))
         }
-        val cause = Regex("死因[：:]?\\s*([^\\n，,]{2,40})").find(raw)?.groupValues?.get(1)?.trim() ?: ""
-        val conf = if (state == "alive") 0.9 else if (state == "dead") 0.85 else 0.3
+        // 遍历每首探针曲的每一环，收集 verdict 三态/死因/置信度/建议——判据用 Python 内核的，不重写
+        val states = mutableListOf<String>()
+        val causes = mutableListOf<String>()
+        val suggests = mutableListOf<String>()
+        var minConf = 1.0
+        var stageCount = 0
+        val reports = root.optJSONArray("reports")
+        if (reports == null || reports.length() == 0) {
+            return DeepResult.unknown(module, "深诊无报告数据", raw = raw.take(2000))
+        }
+        for (i in 0 until reports.length()) {
+            val stages = reports.optJSONObject(i)?.optJSONObject("stages") ?: continue
+            val keys = stages.keys()
+            while (keys.hasNext()) {
+                val v = stages.optJSONObject(keys.next()) ?: continue
+                stageCount++
+                // verdict 字段平铺在 stage 上（_stage_verdict 的 state/stateZh/deathCause/confidence/suggest），
+                // quick 模式只有 state/ms/head，故用 optXxx 兜底——三态仍不折叠（B-02）。
+                val s = v.optString("state", "")
+                states.add(s)
+                v.optString("deathCause", "").takeIf { it.isNotBlank() && it != "无" }?.let { causes.add(it) }
+                v.optString("suggest", "").takeIf { it.isNotBlank() && it != "无需处理" }?.let { suggests.add(it) }
+                if (v.has("confidence")) {
+                    val c = v.optDouble("confidence", -1.0)
+                    if (c >= 0.0) minConf = minOf(minConf, c)
+                } else {
+                    v.optString("detail", "").takeIf { it.isNotBlank() }?.let { causes.add(it) }
+                }
+            }
+        }
+        // 三态聚合（不洗绿）：任一 FAIL/dead→dead；无 FAIL 但有 UNKNOWN/unknown→unknown；全 OK→alive
+        val anyFail = states.any { it.equals("FAIL", true) || it.equals("dead", true) }
+        val anyUnknown = states.any { it.equals("UNKNOWN", true) || it.equals("unknown", true) }
+        val state = when {
+            anyFail -> "dead"
+            anyUnknown -> "unknown"
+            stageCount > 0 -> "alive"
+            else -> "unknown"
+        }
+        // 建议：优先 Python advice（整链口径），其次各环 suggest 去重
+        val advice = root.optJSONArray("advice")
+        val adviceLines = (0 until (advice?.length() ?: 0)).mapNotNull { advice?.optString(it)?.takeIf { s -> s.isNotBlank() } }
+        val suggest = (adviceLines + suggests.distinct()).take(3).joinToString("；")
+        val cause = causes.distinct().take(2).joinToString("；").take(160)
+        val conf = when (state) {
+            "alive" -> if (minConf in 0.0..1.0) minConf else 0.9
+            "dead" -> if (minConf in 0.0..1.0) minConf else 0.85
+            else -> 0.3
+        }
         return DeepResult(
             module = module, state = state,
             stateZh = when (state) { "alive" -> "正常"; "dead" -> "失效"; else -> "无法判定" },
             deathCause = cause, confidence = conf,
-            detail = if (quick) "快速深诊（仅搜索）" else "全链深诊（搜索→取链验活→歌词）",
-            suggest = if (state == "alive") "无需处理" else "按上方死因换线路/贴解锁码/清缓存重试",
-            deepTier = deepTier(), deepProbe = "source_doctor",
-            raw = raw,
+            detail = "$stageCount 环 · ${if (quick) "快速(仅搜索)" else "全链(搜索→取链验活→歌词)"}",
+            suggest = if (state == "alive") (adviceLines.firstOrNull() ?: "无需处理") else suggest.ifBlank { "按死因换线路/贴解锁码/清缓存重试" },
+            deepTier = deepTier(), deepProbe = "source_doctor.judge_full(JSON)",
+            raw = raw.take(12000),
         )
     }
 }

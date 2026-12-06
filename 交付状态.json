@@ -1,11 +1,11 @@
 {
-  "ver": "0.2.36",
-  "code": 29,
-  "apk_path": "/workspace/交付/i安-v0.2.36-判据底座版-debug.apk",
-  "md5": "82a012734f9d66e983f4dfefdb1bee3b",
+  "ver": "0.2.37",
+  "code": 30,
+  "apk_path": "/workspace/交付/⏳待构建",
+  "md5": "6889780fe0daa64375124dc463138b3c",
   "size": 75437491,
   "ship_state": "COMPLETE",
   "可交付": true,
   "note": "机检通过，机器凭据 COMPLETE，可交付已验证",
-  "updated_at": 1796534167
+  "updated_at": 1796536027
 }

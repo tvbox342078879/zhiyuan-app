@@ -4186,6 +4186,25 @@ def cmd_pan_coverage():
     return ','.join(sorted(DL_SPECS.keys()))
 
 
+def cmd_share_clean_check():
+    """云盘净化判据自检门面（v0.2.37）：跑 share_clean.selftest 的判据向量，
+    返回 'OK|n/n'（判据健康）或 'FAIL|...'（判据异常）。供诊断中心 ShareCleanProbe
+    只读汇总，不触发任何转存/删除，不联网、不写文件。判据单一真源在 share_clean。
+    """
+    try:
+        import io
+        from contextlib import redirect_stdout
+        import share_clean as _sc
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            ok = _sc.selftest()
+        tail = buf.getvalue().strip().splitlines()
+        last = tail[-1] if tail else ""
+        return ("OK|" if ok else "FAIL|") + last
+    except Exception as _e:                                  # noqa: BLE001
+        return 'FAIL|净化判据门面异常: %s: %s' % (type(_e).__name__, str(_e)[:120])
+
+
 # ── 音乐取链门面（P1 接线：music_shim 七源内核 -> 现成 Media3/dl_engine 消费链）──────────
 # 设计：不改音乐内核、不改网盘主流程；本层只做「转发 + LINK|base64 协议适配」。
 # 上游 music_shim 只给直链；播放/下载仍走知源现成引擎（StreamLink.parse / cmd_pan_fetch_direct）。
@@ -4331,6 +4350,19 @@ def cmd_music_diagnose(name='', artist='', quick='0'):
         return d.diagnose_text(name or '', artist or '', quick=str(quick).lower() in ('1', 'true', 'yes'))
     except Exception as _e:                                  # noqa: BLE001
         return 'ERR|诊断门面异常: %s: %s' % (type(_e).__name__, str(_e)[:120])
+
+
+def cmd_music_diagnose_json(name='', artist='', quick='0'):
+    """i Music 深诊结构化门面（v0.2.37）：调 source_doctor.diagnose_json 出 JSON。
+    Kotlin MusicProbe.deep 解析此 JSON 出准确 state/死因/置信度/deepTier，
+    取代 P0 从文本正则猜字段的脆弱做法。判据单一真源仍在 source_doctor.run。
+    quick='1' 只跑搜索；不写文件、不碰凭证。异常返回 'ERR|...'。
+    """
+    try:
+        import source_doctor as d
+        return d.diagnose_json(name or '', artist or '', quick=str(quick).lower() in ('1', 'true', 'yes'))
+    except Exception as _e:                                  # noqa: BLE001
+        return 'ERR|诊断JSON门面异常: %s: %s' % (type(_e).__name__, str(_e)[:120])
 
 
 def cmd_pan_fetch_direct(direct_url, dest_path, headers_json, expected_size='0', name=''):

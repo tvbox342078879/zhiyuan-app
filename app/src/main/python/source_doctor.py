@@ -373,6 +373,24 @@ def diagnose_text(name="", artist="", quick=False):
         return "ERR|诊断执行异常: %s: %s" % (type(_e).__name__, str(_e)[:120])
 
 
+def diagnose_json(name="", artist="", quick=False):
+    """App 诊断中心结构化门面（v0.2.37）：与 diagnose_text 同一份 run() 判据，
+    只改输出为 JSON（as_json=True），供 Kotlin MusicProbe.deep 解析出准确
+    state/死因/置信度/deepTier，不再从人读文本里正则猜字段（P0 短板的机制修复）。
+    返回：JSON 字符串；异常返回 'ERR|...' 前缀（不洗绿、不抛穿）。
+    """
+    import io
+    from contextlib import redirect_stdout
+    songs = [(name.strip(), (artist or "").strip())] if name and name.strip() else list(PROBE_SONGS)
+    buf = io.StringIO()
+    try:
+        with redirect_stdout(buf):
+            run(songs, quick=quick, as_json=True)
+        return buf.getvalue()
+    except Exception as _e:                                  # noqa: BLE001
+        return "ERR|诊断JSON门面异常: %s: %s" % (type(_e).__name__, str(_e)[:120])
+
+
 if __name__ == "__main__":
     args = sys.argv[1:]
     if "--selftest" in args:

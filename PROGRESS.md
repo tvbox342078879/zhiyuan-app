@@ -8,6 +8,7 @@
 | 期 | 内容 | 验收落点 | 状态 |
 |---|---|---|---|
 | 0 基线固化 | 源码落 `zhiyuan-app`；编译验证 | `gradle assembleDebug` rc=0、3m53s、73.9MB；JDK20 实测可编 | ✅ 2026-12-05 |
+| v0.2.36 判据底座 | 用户「所有东西在统一入口基础上做、按优先级排、操作入口一并做、诊断即算法」：P0 底座——`DiagProbe` 加三层判据默认方法(deep/deepTier/weight)+`DeepResult` 结构化，`DiagRegistry` 升级统一 JudgeRegistry(snapshot 健康分+严重度排序/deepOf)，`DiagCenter` ①改快诊总览(健康分环+三态徽标+排序模块行+深诊›入口)+深诊下钻面板，删④硬编码并入；`MusicProbe.deep` 复用 source_doctor 文本门面(P0 零改 Python)；诊断包自检段共用 snapshot 口径 | 编译 rc=0(p0_compile2.log/p0_pkg 预编译 OK)；内核 harvest13/13·undefined3/3·滚动闸 PASS·ui_token rc=0·账号门223/223·history15/15；G9 硬闸真实写入一次通过(正解 md5=⏳待构建)；claim 4/4·release PASS；SHIP_OK md5 82a012734f9d66e983f4dfefdb1bee3b size75437491（实测一致）·验签一致(96930e17…)；未推未发布(线上 v0.2.26) | ✅ 2026-12-06 |
 | v0.2.35 诊断验活修复 | 用户贴④全链诊断输出，`url_verify 0ms` 可疑——实查 `music_shim.url_best:1034` 命中 LRU 缓存(6h)直接 return，诊断展示的是历史验活非本次；给 `url_best` 加 `fresh=True`，两副本(source_doctor 根+APK内) url_verify 环传之强制真跑 Range 探测 | mock 验证：正常命中缓存 0ms、fresh=True 绕开走真实 1356ms 返回真链；真实诊断：先填缓存后 full 诊断 url_verify 从 0ms→933ms；内核37/37+正门18/18 不回退；claim 3/3·release PASS；SHIP_OK md5 77af351de988beba11814e4e6f9d1ebe size75421107（实测一致）·验签一致；未推未发布(线上 v0.2.26) | ✅ 2026-12-06 |
 | — 凭证自取 | 从资料库 node=3VAQ3GDTaeKsPv5LOe4l0n 取腾讯云凭证 zip，0600 恢复 | `list_buckets` rc=0，2 桶 ap-shanghai 可读（写权限 AccessDenied，已降级） | ✅ |
 | 1 git 骨架 | README/HANDOFF/PROGRESS/RELEASES/.gitignore/docs/项目地图 | 五件套齐；推远端 main + tag `base/0.1.0` | ✅ 2026-12-05 |

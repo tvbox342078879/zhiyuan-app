@@ -18,8 +18,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.netdisk.app.control.*
-import com.netdisk.app.bridge.PythonBridge
-import com.netdisk.app.core.OpResult
 import com.netdisk.app.core.Role
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -51,9 +49,10 @@ fun DiagCenterScreen(role: Role, license: com.netdisk.app.core.LicenseInfo, devi
     var authState by remember { mutableStateOf(DiagAuth.state(ctx, role)) }
     var codeInput by remember { mutableStateOf("") }
     var genTimes by remember { mutableStateOf("3") }
-    var results by remember { mutableStateOf<List<ProbeResult>>(emptyList()) }
+    var snap by remember { mutableStateOf<DiagRegistry.Snapshot?>(null) }  // v0.2.36 快诊总览
     var report by remember { mutableStateOf("") }
-    var musicDiag by remember { mutableStateOf("") }     // v0.2.34 i Music 全链诊断报告
+    var deepResult by remember { mutableStateOf<DeepResult?>(null) }       // v0.2.36 当前模块深诊结果
+    var deepModule by remember { mutableStateOf("") }                     // 正在深诊的模块名
     var diagQuick by remember { mutableStateOf(true) }   // 默认快速（只搜索），可切全链
     var busy by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf("") }
@@ -64,18 +63,31 @@ fun DiagCenterScreen(role: Role, license: com.netdisk.app.core.LicenseInfo, devi
         Toast.makeText(ctx, "$label 已复制", Toast.LENGTH_SHORT).show()
     }
 
+    /** v0.2.36：快诊走统一注册表快照（健康分+三态统计+严重度排序），供 UI 与诊断包共用口径。 */
     fun runSelfCheck() {
-        busy = true; msg = "自检中…"
+        busy = true; msg = "快诊中…"
         scope.launch {
-            val list = withContext(Dispatchers.IO) {
-                DiagRegistry.all().map { p ->
-                    try { p.probe(ctx) }
-                    catch (e: Throwable) { ProbeResult(p.module, ProbeResult.Status.FAIL, "${p.module}-EX", e.toString().take(60)) }
-                }
-            }
-            results = list
+            val s = withContext(Dispatchers.IO) { DiagRegistry.snapshot(ctx) }
+            snap = s
             busy = false
-            msg = "自检完成：${list.count { it.status == ProbeResult.Status.FAIL }} 项异常"
+            msg = "快诊完成：健康分 ${s.score} · ${s.fail} 紧急 / ${s.skip} 待确认 / ${s.pass} 正常"
+        }
+    }
+
+    /** v0.2.36：深诊下钻——按模块名查注册表 deep，结构化结果 + 原始报告都展示。 */
+    fun runDeep(module: String) {
+        if (busy) return
+        busy = true; deepModule = module
+        msg = if (diagQuick) "$module 深诊中（快速，约数秒）…" else "$module 深诊中（全链，约十几秒）…"
+        scope.launch {
+            val r = withContext(Dispatchers.IO) { DiagRegistry.deepOf(ctx, module, diagQuick) }
+            deepResult = r
+            busy = false
+            msg = when (r.state) {
+                "skip" -> "$module 无需联网深诊"
+                "unknown" -> "$module 无法判定，看下方原因"
+                else -> "$module 深诊完成，结论见下方"
+            }
         }
     }
 
@@ -90,24 +102,6 @@ fun DiagCenterScreen(role: Role, license: com.netdisk.app.core.LicenseInfo, devi
             busy = false
             msg = "诊断包已生成并复制，发我这段文本即可"
             copy("i安诊断包", text)
-        }
-    }
-
-    /** v0.2.34：直接跑 source_doctor 全链诊断，把具体原因（死因/源健康/建议）摆给用户看。 */
-    fun runMusicDiag() {
-        if (busy) return
-        busy = true; msg = if (diagQuick) "i Music 诊断中（搜索环节，约数秒）…" else "i Music 全链诊断中（取链验活，约十几秒）…"
-        scope.launch {
-            val text = withContext(Dispatchers.IO) {
-                when (val r = PythonBridge.call("pan_shim", "cmd_music_diagnose", "", "", if (diagQuick) "1" else "0")) {
-                    is OpResult.Ok -> r.data
-                    is OpResult.Err -> "诊断失败：${r.reason}"
-                    is OpResult.Unknown -> "无法判定：${r.reason}"
-                }
-            }
-            musicDiag = text
-            busy = false
-            msg = if (text.startsWith("ERR|")) "诊断异常，看下方结果" else "i Music 诊断完成，具体原因见下方"
         }
     }
 
@@ -144,12 +138,74 @@ fun DiagCenterScreen(role: Role, license: com.netdisk.app.core.LicenseInfo, devi
             }
         }
 
-        // 主操作
+        // 主操作（v0.2.36：①快诊总览 → ②深诊下钻 → ③诊断包 → ④崩溃栈，按优先级排）
         Button(onClick = { runSelfCheck() }, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
-            Text(if (busy) "处理中…" else "① 一键自检（全模块探针）")
+            Text(if (busy) "快诊中…" else "① 一键快诊（全板块 · 秒级不联网）")
         }
+        DiagInfoHint("跑注册表全部探针：健康分 + 三态统计 + 按严重程度排序。新模块注册即纳入。")
+
+        // ① 快诊总览：健康分环 + 三态徽标 + 严重度排序的模块行 + 每行"深诊›"入口
+        if (snap != null) {
+            val s = snap!!
+            PanelCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Box(Modifier.size(58.dp).background(
+                                if (s.score >= 80) DiagOK else if (s.score >= 50) DiagWARN else DiagBAD,
+                                RoundedCornerShape(29.dp)), contentAlignment = Alignment.Center) {
+                            Text("${s.score}", color = Color.White, fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                        }
+                        Column {
+                            Text("健康分 ${s.score}/100", style = MaterialTheme.typography.titleSmall)
+                            Text("🔴 ${s.fail} 紧急 · 🟡 ${s.skip} 待确认 · 🟢 ${s.pass} 正常",
+                                style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                            Text("按严重程度排序 · 异常优先", style = MaterialTheme.typography.labelSmall, color = Color.Gray)
+                        }
+                    }
+                    s.rows.forEach { r ->
+                        val color = when (r.status) {
+                            ProbeResult.Status.PASS -> DiagOK
+                            ProbeResult.Status.FAIL -> DiagBAD
+                            ProbeResult.Status.SKIP -> DiagWARN
+                        }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(Modifier.size(8.dp).background(color, RoundedCornerShape(4.dp)))
+                            Text(r.module, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                            Text(r.status.name + if (r.code.isNotBlank()) " ${r.code}" else "",
+                                color = color, style = MaterialTheme.typography.bodySmall)
+                            TextButton(onClick = { runDeep(r.module) }, enabled = !busy) { Text("深诊›", fontSize = 11.sp) }
+                        }
+                        if (r.detail.isNotBlank()) Text(r.detail, color = Color.Gray, fontSize = 10.sp)
+                    }
+                }
+            }
+        }
+
+        // ② 深诊下钻面板：quick/full 切换 + 结构化结论 + 原始报告（点上方"深诊›"才出现）
+        if (deepResult != null) {
+            Divider()
+            Text("② 深诊下钻 · $deepModule", style = MaterialTheme.typography.titleSmall, color = DiagPrimary)
+            DiagInfoHint("复用现成诊断判据，只联网读取、不写文件。unknown 不洗绿。")
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                FilterChip(selected = diagQuick, onClick = { diagQuick = !diagQuick },
+                    label = { Text(if (diagQuick) "快速(仅搜索)" else "全链(含取链)") })
+                TextButton(onClick = { runDeep(deepModule) }, enabled = !busy) { Text("重新深诊") }
+            }
+            val d = deepResult!!
+            DiagInfoHint("结论：${d.stateZh} · 死因：${d.deathCause.ifBlank { "无" }} · 置信度 ${d.confidence} · 验到 ${d.deepTier} 档")
+            DiagInfoHint("建议：${d.suggest.ifBlank { d.detail }}")
+            Box(Modifier.fillMaxWidth().height(200.dp).background(Color(0xFFF2EFFD), RoundedCornerShape(10.dp))
+                .padding(8.dp).verticalScroll(rememberScrollState())) {
+                Text(d.raw.ifBlank { d.detail }, fontSize = 9.sp, fontFamily = FontFamily.Monospace)
+            }
+            TextButton(onClick = { copy("$deepModule 深诊结果", d.raw.ifBlank { d.detail }) }) { Text("复制深诊结果") }
+        }
+
+        Divider()
         Button(onClick = { genReport() }, modifier = Modifier.fillMaxWidth(), enabled = !busy && authState.authorized) {
-            Text("② 生成诊断包并复制（自动带当前模块）")
+            Text("③ 生成诊断包并复制（自动带当前模块）")
         }
         OutlinedButton(onClick = {
             val crash = CrashCapture.readLast(ctx)
@@ -157,48 +213,9 @@ fun DiagCenterScreen(role: Role, license: com.netdisk.app.core.LicenseInfo, devi
                 copy("i安诊断栈", "${crash.tag}\n${crash.stack}")
                 msg = if (crash.isAnr) "卡死记录已复制（免授权）" else "崩溃栈已复制（免授权）"
             }
-        }, modifier = Modifier.fillMaxWidth()) { Text("③ 复制崩溃/卡死栈（免授权）") }
-
-        // v0.2.34 i Music 全链诊断：直接跑 source_doctor，用户自己看具体原因
-        Divider()
-        Text("④ i Music 播放链诊断", style = MaterialTheme.typography.titleSmall, color = DiagPrimary)
-        DiagInfoHint("跑真实诊断脚本：搜索→取链验活→歌词，逐环出状态/死因/建议/源健康。需联网，不写文件。")
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            FilterChip(selected = diagQuick, onClick = { diagQuick = !diagQuick },
-                label = { Text(if (diagQuick) "快速(仅搜索)" else "全链(含取链)") })
-            Button(onClick = { runMusicDiag() }, modifier = Modifier.weight(1f), enabled = !busy) {
-                Text(if (busy) "诊断中…" else "跑 i Music 诊断")
-            }
-        }
-        if (musicDiag.isNotBlank()) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.weight(1f).height(200.dp).background(Color(0xFFF2EFFD), RoundedCornerShape(10.dp))
-                    .padding(8.dp).verticalScroll(rememberScrollState())) {
-                    Text(musicDiag, fontSize = 9.sp, fontFamily = FontFamily.Monospace)
-                }
-            }
-            TextButton(onClick = { copy("i Music诊断结果", musicDiag) }) { Text("复制诊断结果") }
-        }
+        }, modifier = Modifier.fillMaxWidth()) { Text("④ 复制崩溃/卡死栈（免授权）") }
 
         if (msg.isNotBlank()) Text(msg, color = DiagPrimary, style = MaterialTheme.typography.bodySmall)
-
-        // 自检结果
-        if (results.isNotEmpty()) {
-            Text("自检结果", style = MaterialTheme.typography.titleSmall)
-            results.forEach { r ->
-                val color = when (r.status) {
-                    ProbeResult.Status.PASS -> DiagOK
-                    ProbeResult.Status.FAIL -> DiagBAD
-                    ProbeResult.Status.SKIP -> DiagWARN
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(r.module, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                    Text(r.status.name + if (r.code.isNotBlank()) " ${r.code}" else "",
-                        color = color, style = MaterialTheme.typography.bodySmall)
-                }
-                if (r.detail.isNotBlank()) Text(r.detail, color = Color.Gray, fontSize = 10.sp)
-            }
-        }
 
         // 诊断包预览（可再复制）
         if (report.isNotBlank()) {

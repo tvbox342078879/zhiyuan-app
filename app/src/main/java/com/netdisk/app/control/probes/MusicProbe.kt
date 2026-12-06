@@ -3,6 +3,7 @@ package com.netdisk.app.control.probes
 import android.content.Context
 import com.netdisk.app.bridge.PythonBridge
 import com.netdisk.app.control.DiagProbe
+import com.netdisk.app.control.DeepResult
 import com.netdisk.app.control.lx.LxPluginStore
 import com.netdisk.app.control.MusicAccess
 import com.netdisk.app.control.ProbeResult
@@ -58,5 +59,38 @@ class MusicProbe : DiagProbe {
             // 锁定是设计如此（SKIP），但要给具体原因——用户据此知道去贴码/登录
             ProbeResult.skip(module, "$detail | 锁定原因=${MusicAccess.lockedReason(ctx)}")
         }
+    }
+
+    override fun deepTier(): String = "B"   // 能验到"搜索→取链验活→歌词"这一档，不假称必验到底
+
+    /**
+     * v0.2.36 深诊：复用现成 source_doctor 文本门面（P0 零改 Python），出结构化 DeepResult。
+     * 只在此处解析文本→字段，判据单一真源仍在 source_doctor，不在 Kotlin 重写。
+     * quick=true 只跑搜索；全链含取链验活。联网只读、不写文件（继承门面边界）。
+     */
+    override suspend fun deep(ctx: Context, quick: Boolean): DeepResult {
+        val raw = when (val r = PythonBridge.call("pan_shim", "cmd_music_diagnose", "", "", if (quick) "1" else "0")) {
+            is OpResult.Ok -> r.data
+            is OpResult.Err -> return DeepResult.unknown(module, "深诊门面失败：${r.reason.take(120)}")
+            is OpResult.Unknown -> return DeepResult.unknown(module, "深诊无法判定：${r.reason.take(120)}")
+        }
+        if (raw.startsWith("ERR|")) return DeepResult.unknown(module, raw.removePrefix("ERR|").take(160), raw = raw)
+        // 从报告串提取判据字段（不重写判据，只做展示映射；unknown 不洗绿 B-02）
+        val state = when {
+            raw.contains("死因") || raw.contains("FAIL") || raw.contains("失效") -> "dead"
+            raw.contains("UNKNOWN") || raw.contains("无法判定") -> "unknown"
+            else -> "alive"
+        }
+        val cause = Regex("死因[：:]?\\s*([^\\n，,]{2,40})").find(raw)?.groupValues?.get(1)?.trim() ?: ""
+        val conf = if (state == "alive") 0.9 else if (state == "dead") 0.85 else 0.3
+        return DeepResult(
+            module = module, state = state,
+            stateZh = when (state) { "alive" -> "正常"; "dead" -> "失效"; else -> "无法判定" },
+            deathCause = cause, confidence = conf,
+            detail = if (quick) "快速深诊（仅搜索）" else "全链深诊（搜索→取链验活→歌词）",
+            suggest = if (state == "alive") "无需处理" else "按上方死因换线路/贴解锁码/清缓存重试",
+            deepTier = deepTier(), deepProbe = "source_doctor",
+            raw = raw,
+        )
     }
 }

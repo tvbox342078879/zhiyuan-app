@@ -71,15 +71,14 @@ object DiagReport {
         if (probes.isEmpty()) {
             sb.appendLine("  ⚠ 注册表为空——探针未注册，检查启动装配")
         } else {
-            val results = probes.map { p ->
-                val r = try { p.probe(ctx) } catch (e: Throwable) {
-                    ProbeResult(p.module, ProbeResult.Status.FAIL, "${p.module.uppercase()}-PROBE-EX", DiagLog.mask(e.toString()))
-                }
-                "  [${r.module}] ${r.status.name}" +
+            // v0.2.36：诊断包与快诊 UI 共用 DiagRegistry.snapshot 口径（健康分+严重度排序），不各自遍历
+            val snap = DiagRegistry.snapshot(ctx)
+            sb.appendLine("  【健康分】${snap.score}/100 · ${snap.fail} 紧急 / ${snap.skip} 待确认 / ${snap.pass} 正常")
+            snap.rows.forEach { r ->
+                sb.appendLine("  [${r.module}] ${r.status.name}" +
                     (if (r.code.isNotBlank()) " ${r.code}" else "") +
-                    (if (r.detail.isNotBlank()) " ${r.detail}" else "")
+                    (if (r.detail.isNotBlank()) " ${r.detail}" else ""))
             }
-            results.forEach { sb.appendLine(it) }
             // 漏注册检测
             val registered = probes.map { it.module }.toSet()
             val missing = DECLARED_MODULES.filter { declared -> registered.none { it.contains(declared) || declared.contains(it) } }

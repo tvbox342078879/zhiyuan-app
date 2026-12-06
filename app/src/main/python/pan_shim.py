@@ -4290,6 +4290,49 @@ def cmd_music_verify(url, ref=''):
     return 'UNKNOWN|' + reason.split(':', 1)[-1]
 
 
+def cmd_music_health():
+    """源健康台账只读快照（v0.2.34 诊断中心接入）：纯内存、不联网、不取链、不改数据。
+
+    暴露 music_shim._SRC_HEALTH（运行时自愈台账），给 App「i Music 探针」看真机哪些源被熔断、
+    成功/失败计数——治「沙箱跑通真机没跑通」。返回协议：
+      OK|<src>:<state>/<ok>/<fail>;<src>...   state=CLOSED(正常)/OPEN(熔断中)/HALF-OPEN(已到期半开)
+      ERR|<原因>  内核不可用（探针据此 FAIL，不假绿）
+    只报计数不报链、不报凭证，天然脱敏。
+    """
+    m, err = _music_mod()
+    if err:
+        return 'ERR|' + err
+    try:
+        import time as _t
+        now = _t.time()
+        health = getattr(m, '_SRC_HEALTH', {}) or {}
+        url_srcs = getattr(m, '_URL_SOURCES', ())
+        parts = []
+        for src in url_srcs:
+            s = health.get(src) or {}
+            open_until = float(s.get('open_until') or 0)
+            state = 'OPEN' if open_until > now else ('HALF-OPEN' if open_until else 'CLOSED')
+            parts.append('%s:%s/%d/%d' % (src, state, int(s.get('ok') or 0), int(s.get('fail') or 0)))
+        return 'OK|' + ';'.join(parts) if parts else 'OK|（台账空：本会话尚未取链）'
+    except Exception as _e:                                  # noqa: BLE001
+        return 'ERR|health快照失败: %s' % type(_e).__name__
+
+
+def cmd_music_diagnose(name='', artist='', quick='0'):
+    """i Music 全链诊断门面（v0.2.34）：诊断中心「全链诊断」按钮直接调本函数。
+
+    跑 source_doctor.diagnose_text（搜索→取链验活→歌词→源健康→建议→情况清单），
+    返回完整报告字符串。用户不用描述现象，点一下就把具体原因摆出来。
+    quick='1' 只跑搜索（快）；默认全链（联网，数秒~数十秒，Kotlin 侧须在 IO 线程调）。
+    不写文件、不碰凭证、只读网络（继承 source_doctor 边界）。
+    """
+    try:
+        import source_doctor as d
+        return d.diagnose_text(name or '', artist or '', quick=str(quick).lower() in ('1', 'true', 'yes'))
+    except Exception as _e:                                  # noqa: BLE001
+        return 'ERR|诊断门面异常: %s: %s' % (type(_e).__name__, str(_e)[:120])
+
+
 def cmd_pan_fetch_direct(direct_url, dest_path, headers_json, expected_size='0', name=''):
     """直链下载执行（v0.7.14 P1-1）：门面 PanDownload 已取好直链+请求头（含游客 __pugs），
     本函数只把直链交给现成 dl_engine.download 执行——不取链、不新造引擎/通道。

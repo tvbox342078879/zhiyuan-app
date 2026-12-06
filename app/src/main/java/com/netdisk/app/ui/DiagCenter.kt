@@ -18,6 +18,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.netdisk.app.control.*
+import com.netdisk.app.bridge.PythonBridge
+import com.netdisk.app.core.OpResult
 import com.netdisk.app.core.Role
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -51,6 +53,8 @@ fun DiagCenterScreen(role: Role, license: com.netdisk.app.core.LicenseInfo, devi
     var genTimes by remember { mutableStateOf("3") }
     var results by remember { mutableStateOf<List<ProbeResult>>(emptyList()) }
     var report by remember { mutableStateOf("") }
+    var musicDiag by remember { mutableStateOf("") }     // v0.2.34 i Music 全链诊断报告
+    var diagQuick by remember { mutableStateOf(true) }   // 默认快速（只搜索），可切全链
     var busy by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf("") }
 
@@ -86,6 +90,24 @@ fun DiagCenterScreen(role: Role, license: com.netdisk.app.core.LicenseInfo, devi
             busy = false
             msg = "诊断包已生成并复制，发我这段文本即可"
             copy("i安诊断包", text)
+        }
+    }
+
+    /** v0.2.34：直接跑 source_doctor 全链诊断，把具体原因（死因/源健康/建议）摆给用户看。 */
+    fun runMusicDiag() {
+        if (busy) return
+        busy = true; msg = if (diagQuick) "i Music 诊断中（搜索环节，约数秒）…" else "i Music 全链诊断中（取链验活，约十几秒）…"
+        scope.launch {
+            val text = withContext(Dispatchers.IO) {
+                when (val r = PythonBridge.call("pan_shim", "cmd_music_diagnose", "", "", if (diagQuick) "1" else "0")) {
+                    is OpResult.Ok -> r.data
+                    is OpResult.Err -> "诊断失败：${r.reason}"
+                    is OpResult.Unknown -> "无法判定：${r.reason}"
+                }
+            }
+            musicDiag = text
+            busy = false
+            msg = if (text.startsWith("ERR|")) "诊断异常，看下方结果" else "i Music 诊断完成，具体原因见下方"
         }
     }
 
@@ -136,6 +158,27 @@ fun DiagCenterScreen(role: Role, license: com.netdisk.app.core.LicenseInfo, devi
                 msg = if (crash.isAnr) "卡死记录已复制（免授权）" else "崩溃栈已复制（免授权）"
             }
         }, modifier = Modifier.fillMaxWidth()) { Text("③ 复制崩溃/卡死栈（免授权）") }
+
+        // v0.2.34 i Music 全链诊断：直接跑 source_doctor，用户自己看具体原因
+        Divider()
+        Text("④ i Music 播放链诊断", style = MaterialTheme.typography.titleSmall, color = DiagPrimary)
+        DiagInfoHint("跑真实诊断脚本：搜索→取链验活→歌词，逐环出状态/死因/建议/源健康。需联网，不写文件。")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            FilterChip(selected = diagQuick, onClick = { diagQuick = !diagQuick },
+                label = { Text(if (diagQuick) "快速(仅搜索)" else "全链(含取链)") })
+            Button(onClick = { runMusicDiag() }, modifier = Modifier.weight(1f), enabled = !busy) {
+                Text(if (busy) "诊断中…" else "跑 i Music 诊断")
+            }
+        }
+        if (musicDiag.isNotBlank()) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.weight(1f).height(200.dp).background(Color(0xFFF2EFFD), RoundedCornerShape(10.dp))
+                    .padding(8.dp).verticalScroll(rememberScrollState())) {
+                    Text(musicDiag, fontSize = 9.sp, fontFamily = FontFamily.Monospace)
+                }
+            }
+            TextButton(onClick = { copy("i Music诊断结果", musicDiag) }) { Text("复制诊断结果") }
+        }
 
         if (msg.isNotBlank()) Text(msg, color = DiagPrimary, style = MaterialTheme.typography.bodySmall)
 

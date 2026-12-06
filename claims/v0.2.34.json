@@ -1,0 +1,60 @@
+{
+  "version": "v0.2.34",
+  "desc": "i Music 接入诊断中心：source_doctor 全链诊断输出直接进 App，用户自己看具体原因",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.34/code27",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.34"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=27"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.34 | 27 |"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "source_doctor 搬进 APK + diagnose_text 复用渲染单一真源",
+      "checks": [
+        {"type": "exists", "file": "app/src/main/python/source_doctor.py"},
+        {"type": "contains", "file": "app/src/main/python/source_doctor.py", "needle": "def diagnose_text"},
+        {"type": "contains", "file": "app/src/main/python/source_doctor.py", "needle": "redirect_stdout"},
+        {"type": "contains", "file": "app/src/main/python/source_doctor.py", "needle": "_PYDIR not in sys.path"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "pan_shim 诊断门面 cmd_music_diagnose",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "def cmd_music_diagnose"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "d.diagnose_text"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "诊断中心加「④ i Music 播放链诊断」按钮 + 结果展示 + 门面调用",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/DiagCenter.kt", "needle": "④ i Music 播放链诊断"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/DiagCenter.kt", "needle": "cmd_music_diagnose"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/DiagCenter.kt", "needle": "diagQuick"}
+      ]
+    },
+    {
+      "id": "C5",
+      "desc": "MusicProbe 探针接入注册 + 声明模块 + 源健康门面",
+      "checks": [
+        {"type": "exists", "file": "app/src/main/java/com/netdisk/app/control/probes/MusicProbe.kt"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "DiagRegistry.register(MusicProbe())"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/DiagReport.kt", "needle": "\"工坊\", \"i Music\""},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "def cmd_music_health"}
+      ]
+    },
+    {
+      "id": "C6",
+      "desc": "播放失败死因落盘诊断轨迹",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "TraceLog.trace(ctx, \"i Music\", \"取链\", \"FAIL"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "DiagLog.log(ctx, DiagLog.Level.E, \"i Music\""}
+      ]
+    }
+  ]
+}

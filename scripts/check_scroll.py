@@ -43,7 +43,7 @@ ALLOW = {
     ('MainActivity.kt', 'PurifyCleanDialog'):  (1, 'AlertDialog 独立窗口 + heightIn(max=360.dp) 有界滚动，不嵌 AppShell'),
     ('MainActivity.kt', 'InviteCenterDialog'): (1, 'Dialog 独立窗口'),
     ('ImLivePanel.kt', 'ImLivePanel'):         (1, '首页 tab 内 LazyColumn 自持滚动，首页不套外层 pageScroll'),
-    ('DiagCenter.kt', 'DiagCenterScreen'):     (1, 'Box(height=220.dp) 有界滚动，maxHeight 有限'),
+    ('DiagCenter.kt', 'DiagCenterScreen'):     (2, '两处 Box(height=200/220.dp) 有界滚动，maxHeight 有限：诊断包预览 + i Music 诊断结果'),
 }
 
 SCROLL_RE = re.compile(r'(verticalScroll|LazyColumn|LazyRow)\s*\(')

@@ -40,6 +40,7 @@ import com.netdisk.app.control.probes.WorkshopProbe
 import com.netdisk.app.control.probes.NetDiskProbe
 import com.netdisk.app.control.probes.QuickJsProbe
 import com.netdisk.app.control.probes.LxPluginProbe
+import com.netdisk.app.control.probes.MusicProbe
 import com.netdisk.app.control.ResourceFingerprint
 import com.netdisk.app.control.ShareBridge
 import com.netdisk.app.im.ImHub
@@ -197,6 +198,7 @@ class MainActivity : ComponentActivity() {
         DiagRegistry.register(NetDiskProbe())
         DiagRegistry.register(QuickJsProbe())
         DiagRegistry.register(LxPluginProbe())
+        DiagRegistry.register(MusicProbe())   // v0.2.34：i Music 内置链接入诊断中心
         TraceLog.trace(this, "启动", "App", "打开App")
         // P0.74 统一分享通道：冷启动由「分享到知源」带入文本，递送桥后自动填入资源表单
         ingestShareIntent(intent)

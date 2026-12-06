@@ -29,6 +29,8 @@ import com.netdisk.app.control.MusicLane
 import com.netdisk.app.control.MusicRepo
 import com.netdisk.app.control.MusicTrack
 import com.netdisk.app.control.MusicAccess
+import com.netdisk.app.control.TraceLog
+import com.netdisk.app.control.DiagLog
 import com.netdisk.app.control.LicenseManager
 import com.netdisk.app.control.AccountClient
 import com.netdisk.app.core.LicenseStatus
@@ -113,6 +115,10 @@ fun MusicScreen(deviceId: String, onBack: () -> Unit) {
             when (linkR) {
                 is OpResult.Ok -> {
                     tip = "播放中：${t.name}（${linkR.data.via}）"
+                    // 兜底原因留痕（仅当插件未用上/指定线路失败），让诊断包能看到「为何没走插件」。
+                    if (linkR.data.via.contains("失败") || linkR.data.via.contains("未用上")) {
+                        TraceLog.trace(ctx, "i Music", "取链", "兜底 ${t.name}/${t.platform}：${linkR.data.via}")
+                    }
                     laneNow = linkR.data.via
                     val link = linkR.data.link
                     val lyr = if (lyricR is OpResult.Ok) lyricR.data else emptyList()
@@ -132,8 +138,17 @@ fun MusicScreen(deviceId: String, onBack: () -> Unit) {
                         p.prepare(); p.playWhenReady = true
                     }
                 }
-                is OpResult.Err -> tip = "取链失败：${linkR.reason}（可点迷你条换线路）"
-                is OpResult.Unknown -> tip = "无法判定：${linkR.reason}"
+                is OpResult.Err -> {
+                    tip = "取链失败：${linkR.reason}（可点迷你条换线路）"
+                    // v0.2.34 接入诊断中心：死因落盘，用户一键自检/诊断包即可看到「为什么播不了」，无需复述。
+                    TraceLog.trace(ctx, "i Music", "取链", "FAIL ${t.name}/${t.platform}：${linkR.reason}")
+                    DiagLog.log(ctx, DiagLog.Level.E, "i Music", "urlSmart FAIL lane=${lane?.name ?: "自动"}: ${linkR.reason}")
+                }
+                is OpResult.Unknown -> {
+                    tip = "无法判定：${linkR.reason}"
+                    TraceLog.trace(ctx, "i Music", "取链", "UNKNOWN ${t.name}/${t.platform}：${linkR.reason}")
+                    DiagLog.log(ctx, DiagLog.Level.W, "i Music", "urlSmart UNKNOWN lane=${lane?.name ?: "自动"}: ${linkR.reason}")
+                }
             }
         }
     }

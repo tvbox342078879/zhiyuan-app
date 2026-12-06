@@ -58,6 +58,7 @@
 | v0.2.35 真机验验活非假绿 | 用户 | 全链诊断看 `url_verify` 耗时不为 0ms（0ms=命中 6h LRU 缓存） | 装 v0.2.35 后 |
 | v0.2.33 真机验签名不漂移 | 用户 | 先卸载旧包装 v0.2.37，再覆盖安装应不再报「签名不一致」 | 装包时 |
 | v0.2.37 出包路径坑闭环 | 我 | ✅ 已完成：`交付状态.json`+`/tmp/ship_result_v0237.json` 的 apk 路径回写实际文件名，`deliver_gate` rc=0；G9 加 APK 列校验+4 条用例（133/133），副本同步 | ✅ 2026-12-06 |
+| v0.2.37 推远端+推仓库 | 我 | 推仓库 ✅ zip `i安-v0.2.37-诊断反哺版-debug.zip` 落资料库 i安/APK（node `2OUdr2hyGcpHefbbOsnIAl`，size 47927510）；推远端代码 ✅ `push.sh` 第2次 fetch 成功后 push-safe 终验 `main=17a0fd2`；线上发布 **部分**：COS `update/zhiyuan-v0.2.37.bin` 上传+ACL+匿名 GET 200 ✅，GH Release 建单撞 502/超时（API 与页面均不可达，B-02 无法判定），步骤5切清单未执行 → 云函数仍 v0.2.26/code19。待 GitHub 恢复后续跑 `publish.sh`（幂等，COS 段会跳过） | 🔶 部分完成 2026-12-06 |
 
 ## 待办（B-14）
 

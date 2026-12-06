@@ -1,0 +1,31 @@
+{
+  "version": "v0.2.35",
+  "desc": "诊断严谨性补强：url_best 加 fresh 参数，全链诊断绕过 LRU 缓存强制真跑帧头验活（修 0ms 假历史结果）",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.35/code28",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.35"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=28"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.35 | 28 |"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "url_best 加 fresh 参数且缓存命中分支受其控制",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "def url_best(kw, artist=\"\", tone=\"PQ\", want=\"flac\", fresh=False):"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "if hit and not fresh:"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "两个诊断脚本副本的 url_verify 环都传 fresh=True",
+      "checks": [
+        {"type": "contains", "file": "source_doctor.py", "needle": "m.url_best(name, artist, fresh=True)"},
+        {"type": "contains", "file": "app/src/main/python/source_doctor.py", "needle": "m.url_best(name, artist, fresh=True)"}
+      ]
+    }
+  ]
+}

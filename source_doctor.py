@@ -153,10 +153,11 @@ def _diag_song(name, artist, want_lyrics=True):
             "head": "EXC", "detail": str(e)[:120],
         }
 
-    # 环 2：取链 + 验活（url_best 内部已含 Range 探测，只有真能播的才返回 ok|）
+    # 环 2：取链 + 验活（fresh=True 绕 LRU 缓存，强制本次真跑 Range 探测——
+    #   诊断要展示此刻帧头结果，不能拿 6h 内历史缓存冒充，v0.2.35）
     t0 = time.time()
     try:
-        r = m.url_best(name, artist)
+        r = m.url_best(name, artist, fresh=True)
         head = _first_line(r)
         src = ""
         for ln in (r or "").splitlines():

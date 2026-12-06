@@ -1015,9 +1015,11 @@ def _verify_media_url(url, depth=0, ref_override=''):
     return (False, "%s:%s" % (r["state"], r["deathCause"] or md.judge_verify(feat)[1]))
 
 
-def url_best(kw, artist="", tone="PQ", want="flac"):
+def url_best(kw, artist="", tone="PQ", want="flac", fresh=False):
     """
     端到端：关键词 → 多源搜索 → 多路径取链，首个有效直链胜出。
+    fresh=True（诊断专用）：绕开 LRU 缓存强制真跑验活——诊断要展示"此刻"的帧头探测，
+      不能拿 6h 内历史缓存冒充本次 result（v0.2.35）。正常播放仍走缓存，不受影响。
     架构（星兰聚合音源 4.0.0 借鉴，2026-12-06）：
       - LRU 缓存：TTL 6h / 容量 300，命中刷顺序；只缓存成功结果。
       - 并发 Fallback：先并发试前 3 个候选，全失败再串行剩余（快源先出结果）。
@@ -1032,7 +1034,7 @@ def url_best(kw, artist="", tone="PQ", want="flac"):
     kw = kw.strip()
     ckey = (kw, artist or "", tone, want)
     hit = _cache_get(ckey)
-    if hit:
+    if hit and not fresh:          # fresh=True 诊断绕缓存，强制真验活（v0.2.35）
         return hit
     attempts = []
     chain_start = _time.time()                   # 整链预算：搜索+并发+串行兜底总时限

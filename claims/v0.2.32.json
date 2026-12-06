@@ -1,0 +1,62 @@
+{
+  "version": "v0.2.32",
+  "desc": "桌面引擎接线：手机版/桌面版双引擎统一接口 + native HTTP 桥 + 导出表污染修复（用户「做②」= 把桌面引擎接线做了）",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.32/code25",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.32"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=25"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.32 | 25 |"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "引擎统一接口 LxEngine：手机版实现之，调度层只认接口",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/lx/LxEngine.kt", "needle": "interface LxEngine"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/lx/LxScriptEngine.kt", "needle": ") : LxEngine {"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/lx/LxScriptEngine.kt", "needle": "override suspend fun musicUrl"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "LxDesktopEngine 桌面内核：四 native 桥 + vendor 注入 + install/call 取链",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/lx/LxDesktopEngine.kt", "needle": "__lx_native_http__"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/lx/LxDesktopEngine.kt", "needle": "__lx_native_done__"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/lx/LxDesktopEngine.kt", "needle": "__lx_desktop_provide_library__"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/lx/LxDesktopEngine.kt", "needle": "__lx_desktop_call__"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/lx/LxDesktopEngine.kt", "needle": "buildLxRequest(url, root)"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "LxPluginRepo 四处分流：open 不再拒收桌面 + 句柄接口化 + 导入文案同步",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/lx/LxPluginRepo.kt", "needle": "val desktop = LxDesktopEngine(ctx, sourceId, meta, script, http())"},
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/control/lx/LxPluginRepo.kt", "needle": "本轮未支持，仅手机版"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/lx/LxPluginRepo.kt", "needle": "private val engine: LxEngine"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/LxPluginScreen.kt", "needle": "均支持"}
+      ]
+    },
+    {
+      "id": "C5",
+      "desc": "desktop-host.js 导出表污染修复：校验 getMediaSource 通过后才提交 loadedExports",
+      "checks": [
+        {"type": "order", "file": "app/src/main/assets/lx/desktop-host.js", "def": "if (!functions.includes('getMediaSource'))", "call": "loadedExports = exports"},
+        {"type": "contains", "file": "app/src/main/assets/lx/desktop-host.js", "needle": "失败的安装不得污染"}
+      ]
+    },
+    {
+      "id": "C6",
+      "desc": "JS 层协议自测落盘：Node mock native 跑真实 desktop-host.js，含坏安装不污染回归点",
+      "checks": [
+        {"type": "exists", "file": "verify/desktop_host_selftest.js"},
+        {"type": "contains", "file": "verify/desktop_host_selftest.js", "needle": "坏安装后 call 仍拿到直链"},
+        {"type": "contains", "file": "verify/desktop_host_selftest.js", "needle": "setTimeout 转调 native 定时器"}
+      ]
+    }
+  ]
+}

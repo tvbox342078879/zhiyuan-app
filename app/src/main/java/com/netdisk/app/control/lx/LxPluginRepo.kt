@@ -63,7 +63,7 @@ object LxPluginRepo {
         }
     }
 
-    /** 订阅清单导入：LX 格式 [{id,name,url}] / {"sources":[...]} / MusicFree {"plugins":[...]}（后者会明确报不支持）。 */
+    /** 订阅清单导入：LX 格式 [{id,name,url}] / {"sources":[...]} / MusicFree {"plugins":[...]}（桌面插件同样支持）。 */
     private suspend fun importSubscription(ctx: Context, jsonUrl: String, body: String): OpResult<List<String>> {
         val items = runCatching { parseSubscription(body) }.getOrElse {
             return OpResult.Err("清单解析失败：${it.readableMessage()}", false)
@@ -114,7 +114,7 @@ object LxPluginRepo {
         }
         val meta = when (val r = inspect(script)) {
             is OpResult.Ok -> r.data
-            is OpResult.Err -> return OpResult.Err("不是有效 LX 脚本：${r.reason.take(80)}（MusicFree 插件为桌面版，本轮未支持）", false)
+            is OpResult.Err -> return OpResult.Err("不是有效 LX 脚本：${r.reason.take(80)}", false)
             is OpResult.Unknown -> return OpResult.Unknown(r.reason)
         }
         val id = script.sha256().take(12)
@@ -260,8 +260,8 @@ object LxPluginRepo {
 
     /**
      * 建引擎并初始化，返回能力表。引擎句柄由调用方持有并在用完 close()。
-     * 桌面版（CommonJS）本轮只留骨架——metadata.desktop=true 时 init 会走 preload 缺少 module 环境，
-     * 明确返回 Err（不假绿），桌面协议适配排在下一轮。
+     * 手机版走 LX 事件协议（LxScriptEngine），桌面版 CommonJS 走独立宿主（LxDesktopEngine），
+     * 两条链对外统一成 LxEngine；取链后由 bestUrlFor 走同一个验活/换源判据（v0.2.32）。
      */
     suspend fun open(
         ctx: Context,
@@ -273,12 +273,18 @@ object LxPluginRepo {
             is OpResult.Err -> return OpResult.Err(r.reason, r.retryable)
             is OpResult.Unknown -> return OpResult.Unknown(r.reason)
         }
-        if (meta.desktop) {
-            return OpResult.Err("桌面版 LX 插件（CommonJS）本轮未支持，仅手机版", false)
-        }
         return try {
-            val engine = LxScriptEngine(ctx, sourceId, meta, script, http())
-            val caps = engine.start()
+            val engine: LxEngine
+            val caps: Map<String, LxCapability>
+            if (meta.desktop) {
+                val desktop = LxDesktopEngine(ctx, sourceId, meta, script, http())
+                caps = desktop.start()
+                engine = desktop
+            } else {
+                val mobile = LxScriptEngine(ctx, sourceId, meta, script, http())
+                caps = mobile.start()
+                engine = mobile
+            }
             OpResult.Ok(LxEngineHandle(sourceId, meta, engine, caps))
         } catch (e: Throwable) {
             OpResult.Unknown("引擎初始化无法判定：${e.readableMessage()}")
@@ -289,7 +295,7 @@ object LxPluginRepo {
     class LxEngineHandle(
         val sourceId: String,
         val metadata: LxScriptMetadata,
-        private val engine: LxScriptEngine,
+        private val engine: LxEngine,
         val capabilities: Map<String, LxCapability>,
     ) {
         /** 引擎是否已关闭（供池化判断重建）。 */

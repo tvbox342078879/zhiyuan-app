@@ -1,11 +1,11 @@
 {
-  "ver": "0.2.31",
-  "code": 24,
-  "apk_path": "/workspace/交付/i安-v0.2.31-插件链接线版-debug.apk",
-  "md5": "5b59e0c438e93876f451609fea8a3085",
-  "size": 75388219,
+  "ver": "0.2.32",
+  "code": 25,
+  "apk_path": "/workspace/交付/i安-v0.2.32-桌面引擎接线版-debug.apk",
+  "md5": "93bb2766b380f574fe6c52c58c652b3b",
+  "size": 75404727,
   "ship_state": "COMPLETE",
   "可交付": true,
   "note": "机检通过，机器凭据 COMPLETE，可交付已验证",
-  "updated_at": 1796507990
+  "updated_at": 1796521572
 }

@@ -56,7 +56,7 @@ class LxScriptEngine(
     private val client: OkHttpClient,
     private val initTimeoutMs: Long = 30_000,
     private val requestTimeoutMs: Long = 25_000,
-) {
+) : LxEngine {
     private val json = Json { ignoreUnknownKeys = true }
     private val thread = HandlerThread("LX-${metadata.name.take(20)}")
     private val handler: Handler
@@ -67,7 +67,7 @@ class LxScriptEngine(
     private val httpRequests = ConcurrentHashMap<String, Call>()
     private val closing = AtomicBoolean(false)
 
-    val isClosed: Boolean get() = closing.get()
+    override val isClosed: Boolean get() = closing.get()
 
     init {
         thread.uncaughtExceptionHandler = Thread.UncaughtExceptionHandler { _, error ->
@@ -96,7 +96,7 @@ class LxScriptEngine(
     }
 
     /** 手机版取链：发 request 事件给脚本，等 response 回包取 url。variant 选 musicInfo 形态（0..2）。 */
-    suspend fun musicUrl(source: String, quality: String?, song: LxSong, variant: Int = 0): String {
+    override suspend fun musicUrl(source: String, quality: String?, song: LxSong, variant: Int): String {
         check(initialized.isCompleted && !closing.get()) { "音源脚本尚未就绪" }
         val requestKey = "my_${UUID.randomUUID()}"
         val result = CompletableDeferred<String>()
@@ -114,7 +114,7 @@ class LxScriptEngine(
         }
     }
 
-    fun close() {
+    override fun close() {
         if (!closing.compareAndSet(false, true)) return
         if (Thread.currentThread() == thread) destroyOnThread() else handler.post { destroyOnThread() }
     }

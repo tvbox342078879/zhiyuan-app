@@ -2,7 +2,7 @@
   "_doc": "i安 施工清单（单一真源）。来源：RV-iAn-20261208-001/002 退回项 + Phase1 规则草案 + 安全主线。只写'要做什么'。",
   "_schema_version": 1,
   "project": "iAn",
-  "plan_version": "v1.2",
+  "plan_version": "v1.2.1",
   "progress_file": "docs/交付/PROGRESS.json",
   "order_rule": "prereq 全部 PASS 之后才允许 PASS 后置项；违反即 BLOCK（跳步）",
   "items": [
@@ -128,5 +128,7 @@
       "prereq": [],
       "evidence": "cmd:bash verify.sh -> rc=0"
     }
-  ]
+  ],
+  "frozen": true,
+  "freeze_note": "地基冻结（用户 2026-12-08 令）：本清单 14 项是全部地基范围，完成后不再扩项；新增项仅限真实事故且需用户授权（authz_by=用户）。修地基期间不接新功能，清单不再长。"
 }

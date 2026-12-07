@@ -1,0 +1,27 @@
+{
+  "version": "v0.2.56",
+  "desc": "列表不显示架构级根治：根布局改单一 LazyColumn——顶部固定区包成 item{}，三态列表 itemsIndexed 同槽，去掉列表 weight(1f)/heightIn(min) 高度竞争。判据 C1-C34 自检 34/34",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.56/code49 + RELEASES 表顶占位行",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.56"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=49"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.56 | 49 |"}
+      ]
+    },
+    {
+      "id": "C34",
+      "desc": "架构级根治——单一 LazyColumn + 顶部区 item{} + 三态 itemsIndexed 同槽，旧 weight 写法消失",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "LazyColumn(Modifier.fillMaxSize().padding"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "v0.2.56 架构级修复"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "顶部区 item 闭合"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "itemsIndexed(tracks) { idx, t ->"}
+      ]
+    }
+  ],
+  "boundary": "纯 UI 布局架构级修复，无后端/线路/榜单能力变更。根因实证：用户真机视频（1000021061.mp4，39秒）第2秒进页面到第38秒，状态条显示『命中 123 首 · 点歌播放』（tracks 有 123 首、doSearch 返回 Ok 已赋值 r.data），但状态条下方列表区完全空白。折叠态播放框仅约 110dp 也复现，证明 v0.2.55 修的展开态限高不是全因。真根因：根 Column(fillMaxSize) 里顶部固定区（标题行+三态切换行+六平台榜单区+播放框+状态条+spacedBy14）约 520dp 已吃满屏高，列表 LazyColumn 的 weight(1f) 在负剩余空间下被压到 0，heightIn(min=180.dp) 在 weight 的 fixed 约束下顶不上去。v0.2.55 只限高了展开态播放框，未覆盖折叠态。修法：根布局从 Column 改为 LazyColumn(fillMaxSize)，顶部全部固定区包进 item{}，三态列表用 itemsIndexed 分支同槽——全页单一滚动容器，列表永远有内容即有高度，不再与固定区竞争。ANR 根治保留（LazyColumn 只组合可见项）。v0.2.52 黑名单/登录/线路、v0.2.53 播客、v0.2.54 体验修复、v0.2.55 展开态限高能力全部保持。",
+  "previous": "v0.2.55"
+}

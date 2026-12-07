@@ -556,8 +556,11 @@ fun MusicScreen(deviceId: String, onBack: () -> Unit) {
 
     // v0.2.45：外层改 Box——列表在底层滚动，灵动岛作叠层悬浮其上（脱离列表流，不随滚动）。
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp),
+        // v0.2.56 架构级修复：顶部固定区与列表合并进同一个 LazyColumn——根治「固定内容吃满屏→weight(1f) 列表被挤到 0」高度竞争
+        LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             // v0.2.54 P0-1：顶部拆两行——标题行只留「i Music + 圆形图标按钮」，三态纯文字独占一行
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 PageNavBack(onBack)
@@ -953,12 +956,13 @@ fun MusicScreen(deviceId: String, onBack: () -> Unit) {
             }
             // 状态条：取链/播放/搜索时有内容才显示
             if (tip.isNotBlank()) Text(tip, fontSize = 11.sp, color = MusicAccent)
-            // v0.2.51 P3：列表两态——歌曲态曲目行 / 电台态电台行（同一 Column 槽位）
+        } // v0.2.56 顶部区 Column 闭合
+        } // v0.2.56 顶部区 item 闭合
+            // v0.2.51 P3：列表三态——歌曲/电台/播客共用同一个 LazyColumn 的 items 槽位
             if (topTab == 0) {
-            // ANR 根治：90 首全量 Column 一次性 measure 卡主线程 → LazyColumn 只组合可见项
-            LazyColumn(Modifier.fillMaxWidth().weight(1f).heightIn(min = 180.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                itemsIndexed(tracks) { idx, t ->
+            // v0.2.56：合并进根 LazyColumn，去掉内层 weight 容器（原病根：负剩余空间下 weight 被压到 0）
+            // ANR 根治保留：LazyColumn 只组合可见项
+            itemsIndexed(tracks) { idx, t ->
                     val isCur = idx == currentIdx && playing != null
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
                         .background(if (isCur) MiniPink.copy(alpha = 0.10f) else MusicCard)
@@ -1001,13 +1005,10 @@ fun MusicScreen(deviceId: String, onBack: () -> Unit) {
                         }
                     }
                 }
-            }
             } else if (topTab == 1) {
             // v0.2.51：电台行——序号按热度着色，副行「分类·codec」，点整行切台
-            // ANR 根治：电台库可达千台，全量 Column 必卡 → LazyColumn 只组合可见项
-            LazyColumn(Modifier.fillMaxWidth().weight(1f).heightIn(min = 180.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                itemsIndexed(radioList) { idx, s ->
+            // v0.2.56：合并进根 LazyColumn（同上）
+            itemsIndexed(radioList) { idx, s ->
                     val isCur = playing?.name == s.name && s.name == radioLabel
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
                         .background(if (isCur) MiniPink.copy(alpha = 0.10f) else MusicCard)
@@ -1042,13 +1043,10 @@ fun MusicScreen(deviceId: String, onBack: () -> Unit) {
                         }
                     }
                 }
-            }
             } else {
             // v0.2.53：播客行——副行「分类·剧集数」，点整行拉 RSS 剧集弹层
-            // ANR 根治：播客库 3145 档，全量 Column 必卡 → LazyColumn 只组合可见项
-            LazyColumn(Modifier.fillMaxWidth().weight(1f).heightIn(min = 180.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                itemsIndexed(podcastList) { idx, p ->
+            // v0.2.56：合并进根 LazyColumn（同上）
+            itemsIndexed(podcastList) { idx, p ->
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
                         .background(MusicCard).clickable { openEpisodes(p) }.padding(10.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1071,7 +1069,6 @@ fun MusicScreen(deviceId: String, onBack: () -> Unit) {
                         }
                     }
                 }
-            }
             }
         }
     }

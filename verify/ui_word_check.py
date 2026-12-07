@@ -434,7 +434,7 @@ def c27(root):
     for a in ("import androidx.compose.foundation.lazy.LazyColumn",
               "import androidx.compose.foundation.lazy.itemsIndexed",
               "itemsIndexed(tracks)", "itemsIndexed(radioList)",
-              "LazyColumn(Modifier.fillMaxWidth().weight(1f)",
+              "LazyColumn(Modifier.fillMaxSize().padding",
               "heightIn(max = 420.dp)", "val pos = p.currentPosition",
               "if (pos != miniPos) miniPos = pos"):
         if a not in s:
@@ -559,7 +559,7 @@ def c32(root):
     if "↺ 全部" not in s:
         out.append("分类重置按钮缺")
     # ③折叠：boxExpanded 开关 + 迷你条 + 列表最小高度
-    for a in ("boxExpanded by remember", "if (!boxExpanded)", "⌃ 展开", "heightIn(min = 180.dp)"):
+    for a in ("boxExpanded by remember", "if (!boxExpanded)", "⌃ 展开", "item {"):
         if a not in s:
             out.append(f"折叠态缺: {a}")
     # ④不自动起播 + 轮询降频 + 守卫
@@ -585,6 +585,27 @@ def c33(root):
     # import 必须到位（否则编译失败）
     if "import androidx.compose.foundation.verticalScroll" not in s:
         out.append("缺 verticalScroll import")
+    return out
+
+
+def c34(root):
+    """v0.2.56：架构级根治列表不显示——根 LazyColumn 单一滚动容器，顶部固定区包成 item{}，三态列表 itemsIndexed 同槽，消除 weight 高度竞争。"""
+    ui = os.path.join(root, FILES[0])
+    s = open(ui, encoding="utf-8").read() if os.path.isfile(ui) else ""
+    out = []
+    for a in ("LazyColumn(Modifier.fillMaxSize().padding",
+              "v0.2.56 架构级修复",
+              "顶部区 Column 闭合", "顶部区 item 闭合",
+              "itemsIndexed(tracks) { idx, t ->",
+              "itemsIndexed(radioList) { idx, s ->",
+              "itemsIndexed(podcastList) { idx, p ->"):
+        if a not in s:
+            out.append(f"架构级根治缺锚点: {a}")
+    # 旧病根必须消失：列表不再用 weight(1f)/heightIn(min)，避免负剩余空间被压到 0
+    for old in ("LazyColumn(Modifier.fillMaxWidth().weight(1f).heightIn(min = 180.dp)",
+                ".weight(1f).heightIn(min = 180.dp)"):
+        if old in s:
+            out.append(f"旧高度竞争写法残留: {old}")
     return out
 
 
@@ -627,7 +648,7 @@ def selftest():
             'itemsIndexed(radioList) repeatMode Player.REPEAT_MODE_ALL Player.REPEAT_MODE_ONE\n'
             # v0.2.52 正样本：ANR根治 + 黑名单计数回显 + 音源登录按钮
             'import androidx.compose.foundation.lazy.LazyColumn import androidx.compose.foundation.lazy.itemsIndexed\n'
-            'itemsIndexed(tracks) LazyColumn(Modifier.fillMaxWidth().weight(1f) heightIn(max = 420.dp)\n'
+            'itemsIndexed(tracks) LazyColumn(Modifier.fillMaxSize().padding heightIn(max = 420.dp)\n'
             'val pos = p.currentPosition if (pos != miniPos) miniPos = pos\n'
             '已过滤${MusicRepo.lastFiltered}首 Text("🔑") showMusicLogin musicLoginPlat\n'
             # v0.2.53 正样本：播客第三态 + RSS 剧集门面
@@ -635,7 +656,7 @@ def selftest():
             'itemsIndexed(podcastList) cmd_music_podcast_episodes\n'
             # v0.2.54 正样本：体验修复四合一
             'Text("🔑") Text("⚙") Text("登录") Text("音源") "↺ 全部"\n'
-            'boxExpanded by remember if (!boxExpanded) "⌃ 展开" heightIn(min = 180.dp)\n'
+            'boxExpanded by remember if (!boxExpanded) "⌃ 展开" item {\n'
             'currentIdx = if (tracks.isNotEmpty()) 0 else -1 delay(600)\n'
             'topTab == 0 && p.playbackState == Player.STATE_ENDED\n')
         open(os.path.join(d, FILES[0]), "a", encoding="utf-8").write(music_pos)
@@ -839,7 +860,7 @@ def main():
                            (27, c27, "ANR根治懒加载"), (28, c28, "黑名单入列前过滤"),
                            (29, c29, "可增线路"), (30, c30, "音源登录入口"),
                            (31, c31, "播客第二批"), (32, c32, "体验修复四合一"),
-                           (33, c33, "展开态限高列表不挤出")):
+                           (33, c33, "展开态限高列表不挤出"), (34, c34, "架构级根治列表不显示")):
         b = fn(ROOT)
         if b:
             fails.append(f"C{num} {label}未落地: " + "; ".join(b))
@@ -847,7 +868,7 @@ def main():
         print("[ui-word] FAIL")
         for x in fails: print("  -", x)
         return 1
-    print("[ui-word] PASS C1零内置/C2播放态去重/C3方向盘/C4去米白底/C5副标题去重/C6删空态/C7搜索双入口/C8切换chip删/C9灵动岛删/C10后端门面/C11六平台/C12榜池保留/C13Popup删/C14后端六源兜底/C15矢量图标/C16待机删/C17默认SP删/C18切换UI删/C19随机活榜/C20曲目行去按钮/C21大框真功能/C22有效线路/C23顶部榜单区/C24点整行选中/C25常驻播放态/C26歌曲电台同页切换/C27ANR根治懒加载/C28黑名单过滤/C29可增线路/C30音源登录入口/C31播客第二批/C32体验修复四合一/C33展开态限高列表不挤出")
+    print("[ui-word] PASS C1零内置/C2播放态去重/C3方向盘/C4去米白底/C5副标题去重/C6删空态/C7搜索双入口/C8切换chip删/C9灵动岛删/C10后端门面/C11六平台/C12榜池保留/C13Popup删/C14后端六源兜底/C15矢量图标/C16待机删/C17默认SP删/C18切换UI删/C19随机活榜/C20曲目行去按钮/C21大框真功能/C22有效线路/C23顶部榜单区/C24点整行选中/C25常驻播放态/C26歌曲电台同页切换/C27ANR根治懒加载/C28黑名单过滤/C29可增线路/C30音源登录入口/C31播客第二批/C32体验修复四合一/C33展开态限高列表不挤出/C34架构级根治列表不显示")
     return 0
 
 

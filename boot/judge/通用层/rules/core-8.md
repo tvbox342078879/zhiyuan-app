@@ -22,9 +22,9 @@ enabled: true
   - 推代码（默认必做，不问人）：commit/push 自己仓 main + hub inbox/iAn。未推 = 未交付。
   - 发线上（自动，受闸）：publish.sh 门2（COS / GH Release / 更新清单）；须 deliver_gate rc=0 且 版本·清单·md5 三值一致，不符即 BLOCK，不问人。
   - 推仓库（自动，受闸）：APK zip → WorkBuddy「资料库」→「我的资料」→「i安」→「APK」夹；
-  parent=7VFU0secUZrWXqsCtjUgqc  space=dPQlQDHy2BUBWH2Zecy8Kd  工具=宿主 LibraryUpload；
-  回执必带 node_id + parent_id，缺一按未交付。
-  不是百度网盘/bdpan/COS/GitHub；不是你 App 里的「云盘」「网盘转存」页；也不是豆包资料库。
+      parent=7VFU0secUZrWXqsCtjUgqc  space=dPQlQDHy2BUBWH2Zecy8Kd  工具=宿主 LibraryUpload；
+      回执必带 node_id + parent_id，缺一按未交付。
+      不是百度网盘/bdpan/COS/GitHub；不是你 App 里的「云盘」「网盘转存」页；也不是豆包资料库。
   - 「推」单字仍禁用；判据不是"人点头"，是上面三条各自过闸。
 - **M4 编号命名空间**：`B-01…B-20`（基座）/ `V-xxx`（规则验证判据，见本文件各条尾注）/ `M-R###`（旧生态只读参照）/ `§x`（文件内小节）/ `第 x 章`·`20.x.y`（SOP）/ `M1…M7`（本元规则），各管一段，不跨用、不重号、不跳号。
 - **M5 变更连带 + 机检**：改真源后同步所有指针点；项目提供口径机检脚本时，**跑通才算完成**（断链 / 词表误用 / 编号越界 / 复制条款四类须全绿）。

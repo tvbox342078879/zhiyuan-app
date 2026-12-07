@@ -1,6 +1,6 @@
 {
   "plan_version": "v1",
-  "updated_at": "2026-12-08T04:36+08:00",
+  "updated_at": "2026-12-08T04:40+08:00",
   "updated_by": "",
   "items": {
     "R-1": {
@@ -28,16 +28,16 @@
       "at": ""
     },
     "R-5": {
-      "status": "TODO",
-      "evidence": "",
-      "by": "",
-      "at": ""
+      "status": "PASS",
+      "evidence": "docs/方案1-iMusic音源完善与安全借鉴规划.md:84",
+      "by": "iAn",
+      "at": "2026-12-08T04:40+08:00"
     },
     "R-6": {
-      "status": "TODO",
-      "evidence": "",
-      "by": "",
-      "at": ""
+      "status": "PASS",
+      "evidence": "app/build.gradle.kts:43",
+      "by": "iAn",
+      "at": "2026-12-08T04:40+08:00"
     },
     "R-7": {
       "status": "TODO",

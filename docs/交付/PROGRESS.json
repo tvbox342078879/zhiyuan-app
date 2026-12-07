@@ -1,13 +1,13 @@
 {
   "plan_version": "v1",
-  "updated_at": "",
+  "updated_at": "2026-12-08T04:36+08:00",
   "updated_by": "",
   "items": {
     "R-1": {
-      "status": "TODO",
-      "evidence": "",
-      "by": "",
-      "at": ""
+      "status": "PASS",
+      "evidence": "boot/rules/core-8.md:54",
+      "by": "iAn",
+      "at": "2026-12-08T04:36+08:00"
     },
     "R-2": {
       "status": "TODO",
@@ -64,16 +64,16 @@
       "at": ""
     },
     "R-11": {
-      "status": "TODO",
-      "evidence": "",
-      "by": "",
-      "at": ""
+      "status": "PASS",
+      "evidence": "app/build.gradle.kts:27",
+      "by": "iAn",
+      "at": "2026-12-08T04:36+08:00"
     },
     "R-12": {
-      "status": "TODO",
-      "evidence": "",
-      "by": "",
-      "at": ""
+      "status": "PASS",
+      "evidence": "docs/方案1-iMusic音源完善与安全借鉴规划.md:86",
+      "by": "iAn",
+      "at": "2026-12-08T04:36+08:00"
     },
     "SEC-1": {
       "status": "TODO",

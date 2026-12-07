@@ -110,8 +110,15 @@ else
     --repo tvbox342078879/zhiyuan-app >/tmp/pub_gh.log 2>&1 || { echo "FAIL|4|建 Release 失败，见 /tmp/pub_gh.log"; tail -8 /tmp/pub_gh.log; exit 1; }
   echo "Release v$VER 已建"
 fi
+# 幂等补传（2026-12-07 修）：release 已存在但 asset 缺失（上次 502 中断留 draft）时，
+# 旧版直接 FAIL 卡死；改为补传 asset 再确认，脚本可自愈、可重复跑。
+if ! gh release view "v$VER" --repo tvbox342078879/zhiyuan-app --json assets -q '.assets[].name' 2>/dev/null | grep -q "zhiyuan-v${VER}.apk"; then
+  echo "Release v$VER 缺 asset，补传（幂等自愈）"
+  gh release upload "v$VER" "$ASCII" --repo tvbox342078879/zhiyuan-app --clobber >/tmp/pub_gh_asset.log 2>&1 \
+    || { echo "FAIL|4|补传 asset 失败，见 /tmp/pub_gh_asset.log"; tail -8 /tmp/pub_gh_asset.log; exit 1; }
+fi
 gh release view "v$VER" --repo tvbox342078879/zhiyuan-app --json assets -q '.assets[].name' 2>/dev/null | grep -q "zhiyuan-v${VER}.apk" \
-  || { echo "FAIL|4|Release 缺 asset zhiyuan-v${VER}.apk"; exit 1; }
+  || { echo "FAIL|4|Release 仍缺 asset zhiyuan-v${VER}.apk"; exit 1; }
 echo "Release asset 确认 OK"
 
 # ---------- 步骤 5：切清单 release/update.json（保留全部策略字段）----------

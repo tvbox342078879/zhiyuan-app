@@ -1,6 +1,6 @@
 {
  "version": "1.0.0",
- "updated": "2026-11-15",
+ "updated": "2026-12-07",
  "doc": "病号映射表（经验闭环·闸1数据件）。真源=docs/通病台账.md；本表是机器可读投影：病号→一句修法(≤40字)→归宿(闸化/注入/归档)→任务标签(next_anchor 匹配用)。维护纪律：台账新增病历须同步本表；每条必须答归宿三选一，答不出不收。 闸化落点：destination=闸化 的病号须带结构化 gate（script/selftest/anchor/evidence/registered），由 chk_contentflow 判4 实证落点脚本+selftest 后方免报「须升【阻】或闸化」；登记不落地仍报黄。v0.8.74 同类排查：destination=闸化 共 5 病号，仅病15 有 gate，其余 4 个（病1/病10/病11/病12）经 docs/通病台账.md 文首「闸化登记推广」小节逐个实证后暂不登记——无 _gate_landed 可实证的「落点脚本+selftest」，gate 字段保持缺失即保留 yellow，不许造空 gate 或指同型脚本冒充。",
  "task_tags": {
   "bump": "版本升级/CHANGELOG/契约登记",
@@ -135,7 +135,11 @@
     "anchor": "S233①",
     "evidence": "能力层/tvbox/skills/probe-hub/references/S234_jadx类名级壳侦察与写源分档.md §2/§3",
     "registered": "2026-11-15"
-   }
+   },
+   "symptoms": [
+    "G3"
+   ],
+   "seen": 5
   },
   {
    "id": "方向1",
@@ -149,6 +153,116 @@
    ],
    "status": "active",
    "first_case": "91探花6版转圈：用户纠偏'看7.22包是咋做的'——方向错烧6轮，比执行病单价高"
+  },
+  {
+   "id": "病75",
+   "name": "判据夹具假绿（mock掉含补丁函数/只用约定名）",
+   "symptoms": [
+    "判据夹具 mock 掉含补丁函数或只用默认约定名→元变异注掉补丁也不红=假绿"
+   ],
+   "fix": "元变异注掉补丁必红；夹具真跑含补丁函数+覆盖非约定名分支",
+   "destination": "闸化",
+   "guard": "verify/tests/test_probe_monitor_fp.py（14例+元变异）",
+   "tags": [
+    "判据",
+    "假绿"
+   ],
+   "status": "active",
+   "auto": true,
+   "seen": 1,
+   "created": "2026-12-07",
+   "gate": {
+    "script": "verify/tests/test_probe_monitor_fp.py",
+    "selftest": "--selftest",
+    "anchor": "病75",
+    "evidence": "docs/通病台账.md:247",
+    "registered": "2026-12-07"
+   }
+  },
+  {
+   "id": "病TEST5-107918",
+   "name": "待命名（拦截自 病TEST5-107918）",
+   "symptoms": [
+    "病TEST5-107918"
+   ],
+   "fix": "待补（收工前必填）",
+   "destination": "待定",
+   "guard": "待补判据",
+   "tags": [
+    "自动建卡"
+   ],
+   "status": "candidate",
+   "auto": true,
+   "seen": 1,
+   "created": "2026-12-07"
+  },
+  {
+   "id": "病TEST5-114253",
+   "name": "待命名（拦截自 病TEST5-114253）",
+   "symptoms": [
+    "病TEST5-114253"
+   ],
+   "fix": "待补（收工前必填）",
+   "destination": "待定",
+   "guard": "待补判据",
+   "tags": [
+    "自动建卡"
+   ],
+   "status": "candidate",
+   "auto": true,
+   "seen": 1,
+   "created": "2026-12-07"
+  },
+  {
+   "id": "病TEST5-119510",
+   "name": "待命名（拦截自 病TEST5-119510）",
+   "symptoms": [
+    "病TEST5-119510"
+   ],
+   "fix": "待补（收工前必填）",
+   "destination": "待定",
+   "guard": "待补判据",
+   "tags": [
+    "自动建卡"
+   ],
+   "status": "candidate",
+   "auto": true,
+   "seen": 1,
+   "created": "2026-12-07"
+  },
+  {
+   "id": "病TEST5-124690",
+   "name": "待命名（拦截自 病TEST5-124690）",
+   "symptoms": [
+    "病TEST5-124690"
+   ],
+   "fix": "待补（收工前必填）",
+   "destination": "待定",
+   "guard": "待补判据",
+   "tags": [
+    "自动建卡"
+   ],
+   "status": "candidate",
+   "auto": true,
+   "seen": 1,
+   "created": "2026-12-07"
+  },
+  {
+   "id": "病TEST5-130478",
+   "name": "待命名（拦截自 病TEST5-130478）",
+   "symptoms": [
+    "病TEST5-130478"
+   ],
+   "fix": "待补（收工前必填）",
+   "destination": "待定",
+   "guard": "待补判据",
+   "tags": [
+    "自动建卡"
+   ],
+   "status": "candidate",
+   "auto": true,
+   "seen": 1,
+   "created": "2026-12-07"
   }
  ],
  "guard_rules": {

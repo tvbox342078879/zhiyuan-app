@@ -23,12 +23,15 @@ android {
     // R-6 整改：签名路径从 local.properties 读（不硬编码本机路径），任何人可 clone 后按
     // signing/local.properties.example 填自己的 key 即可构建；私密钥不进版本库（B-05）。
     // fail-closed：缺 key 仍构建失败，但报错指向 example，不让 clone 者一头雾水。
-    val localProps = rootProject.file("local.properties").readLines()
+    // R-11a：先判存在再读——否则 readLines() 抛 FileNotFoundException，clone 者看不到 example 提示。
+    val localFile = rootProject.file("local.properties")
+    if (!localFile.isFile) error("缺 local.properties——把仓库根的 local.properties.example 复制为 local.properties 后重试（R-11b：example 已统一到仓库根）")
+    val localProps = localFile.readLines()
         .associate { line ->
             val kv = line.trim().split("=", limit = 2)
             kv[0].trim() to (if (kv.size == 2) kv[1].trim() else "")
         }
-    val exampleHint = "参见 signing/local.properties.example 配置 irelease.key.dir 与 irelease.cert.fp"
+    val exampleHint = "参见仓库根 local.properties.example 配置 irelease.key.dir 与 irelease.cert.fp"
     val keyDirPath = localProps["irelease.key.dir"]
         ?: error("缺 local.properties 项 irelease.key.dir——$exampleHint")
 
@@ -40,7 +43,10 @@ android {
             storeFile = ksFile
             storePassword = File(keyDir, "store.pass").readText().trim()
             keyAlias = "irelease"
-            keyPassword = File(keyDir, "key.pass").readText().trim()
+            // R-7 恢复演练暴露：PKCS12 keystore 不支持 store/key 不同密码（keytool 明确忽略 keypass）。
+            // 旧代码把独立 key.pass 传给 keyPassword → packageDebug 报 "final block not properly padded"。
+            // 机制根治：PKCS12 下 keyPassword 必须 == storePassword（口令分离指与 jks 文件分离，不是拆两把）。
+            keyPassword = storePassword
         }
     }
 

@@ -1,0 +1,5 @@
+# R-6：复制到项目根 local.properties（已被 .gitignore 忽略，绝不入库）。
+# 私钥目录：含 irelease.jks / store.pass / key.pass 三件，权限 0600，离线保管。
+irelease.key.dir=/absolute/path/to/your/secured/irelease-key
+# 证书指纹：由 python3 verify/cert_fp.py 生成（SHA-256，去冒号小写，64 位）。
+irelease.cert.fp=0000000000000000000000000000000000000000000000000000000000000000

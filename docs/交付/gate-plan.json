@@ -1,0 +1,9 @@
+{
+  "ticket": "DLV-iAn-20261208-003",
+  "note": "R-9 收工闸：三支行为闸只接这一处入口（verify/deliver_gate.py --ticket-gate）",
+  "gates": [
+    {"name": "preflight", "cmd": ["python3", "verify/preflight_ledger.py", ".", "--no-fetch"]},
+    {"name": "handoff", "cmd": ["python3", "verify/handoff_ledger.py", "docs/交付/fixtures/handoff-complete.md"]},
+    {"name": "rollback", "cmd": ["python3", "verify/rollback_gate.py", "--repo", ".", "--ref", "refs/tags/wip/pre-merge-202612080053", "--manifest", "docs/交付/fixtures/rollback-manifest.txt", "--evidence", "docs/交付/DLV-iAn-20261208-001.md"]}
+  ]
+}

@@ -17,10 +17,49 @@
   1 FAILED       凭据 FAILED → 不交付，明确失败
   2 UNKNOWN      无凭据 / 交付状态矛盾 / 实物对不上 → 禁止交付，不替后台宣布结果
 """
-import sys, os, json, argparse, tempfile
+import sys, os, json, argparse, tempfile, subprocess
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ship_delivery  # 复用现成三态判定正门
+
+
+def run_ticket_gate(plan_path: str) -> int:
+    """R-9 收工闸：三支行为闸只接这一处入口（preflight/handoff/rollback）。
+    按 gate-plan.json 逐支调用，任一非 0 → BLOCK rc=1；全绿 rc=0。fail-closed。"""
+    if not os.path.isfile(plan_path):
+        print('[deliver-gate] BLOCK 缺闸单 %s｜需要条件：docs/交付/gate-plan.json' % plan_path)
+        return 1
+    try:
+        plan = json.load(open(plan_path, encoding='utf-8'))
+    except Exception as e:
+        print('[deliver-gate] BLOCK 闸单解析失败 %s' % e)
+        return 1
+    gates = plan.get('gates') or []
+    if not gates:
+        print('[deliver-gate] BLOCK 闸单无 gates｜需要条件：至少一支闸')
+        return 1
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(plan_path))))
+    failed = []
+    for g in gates:
+        name, cmd = g.get('name', '?'), g.get('cmd') or []
+        if not cmd:
+            failed.append('%s 无 cmd' % name)
+            continue
+        p = subprocess.run(cmd, cwd=root, capture_output=True, text=True)
+        tail = (p.stdout or p.stderr).strip().splitlines()
+        last = tail[-1] if tail else '(no output)'
+        print('[deliver-gate:%s] rc=%d %s' % (name, p.returncode, last))
+        if p.returncode != 0:
+            failed.append('%s rc=%d' % (name, p.returncode))
+            # 透传 BLOCK 行，反判据要求输出里出现 handoff_ledger 的 BLOCK
+            for line in tail:
+                if 'BLOCK' in line:
+                    print(line)
+    if failed:
+        print('[deliver-gate] BLOCK 收工闸未过：%s' % '; '.join(failed))
+        return 1
+    print('[deliver-gate] PASS 三支闸全绿（%s）' % ', '.join(g.get('name', '?') for g in gates))
+    return 0
 
 
 def find_credential(ver, logdir):
@@ -139,10 +178,14 @@ def main():
     ap.add_argument('--logdir', default=os.environ.get('LOGDIR', '/tmp'))
     ap.add_argument('--root', default='.')
     ap.add_argument('--selftest', action='store_true')
+    ap.add_argument('--ticket-gate', action='store_true', help='R-9 收工闸：跑 gate-plan.json 里三支行为闸')
+    ap.add_argument('--plan', default='docs/交付/gate-plan.json')
     args = ap.parse_args()
     if args.selftest:
         _selftest()
         return
+    if args.ticket_gate:
+        sys.exit(run_ticket_gate(args.plan))
     if not args.ver:
         ap.error('缺 --ver（或用 --selftest）')
     code, line = judge_deliver(args.ver, args.logdir, args.root)

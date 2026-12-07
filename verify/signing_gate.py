@@ -71,6 +71,18 @@ def keystore_fp() -> str:
     return _norm(m.group(1))
 
 
+def expected_fp() -> str:
+    """R-11c：local.properties 的 irelease.cert.fp（编译进 BuildConfig.EXPECTED_CERT_FP 的值）。"""
+    p = ROOT / "local.properties"
+    if not p.is_file():
+        raise RuntimeError("缺 local.properties——无法核对 EXPECTED_CERT_FP（R-11c）")
+    for line in p.read_text(encoding="utf-8").splitlines():
+        m = re.match(r"\s*irelease\.cert\.fp\s*=\s*(.+?)\s*$", line)
+        if m:
+            return _norm(m.group(1))
+    raise RuntimeError("local.properties 缺 irelease.cert.fp（R-11c）")
+
+
 def apk_fp(apk: Path) -> str:
     """APK 实际签名证书 SHA-256 指纹（apksigner 实测）。"""
     if not apk.is_file():
@@ -95,14 +107,20 @@ def latest_apk() -> Path:
 
 
 def run(apk: Path) -> int:
+    efp = expected_fp()          # R-11c：编译期 EXPECTED_CERT_FP 的真源
     kfp = keystore_fp()
     afp = apk_fp(apk)
+    print(f"期望 EXPECTED_CERT_FP : {efp}")
     print(f"项目 keystore SHA-256 : {kfp}")
     print(f"APK    签名 SHA-256 : {afp}")
-    if kfp != afp:
-        print(f"FAIL|签名不一致：{apk.name} 不是项目 keystore 签的")
+    # R-11c：三方必须一致——指纹字符串过期/换 key/改 fp 任一漂移即 BLOCK
+    if efp != kfp:
+        print(f"FAIL|BLOCK local.properties 的 EXPECTED_CERT_FP 与 keystore 不符（期望={efp[:12]} 实得={kfp[:12]}）——先跑 cert_fp.py 更新")
         return 1
-    print(f"OK|签名一致 | {apk.name}")
+    if kfp != afp:
+        print(f"FAIL|BLOCK 签名不一致：{apk.name} 不是项目 keystore 签的")
+        return 1
+    print(f"OK|三方一致（fp==keystore==apk）| {apk.name}")
     return 0
 
 

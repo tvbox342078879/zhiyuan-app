@@ -8,7 +8,6 @@ import android.os.Looper
 import android.widget.ImageView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
-import androidx.appcompat.app.AlertDialog
 import com.netdisk.app.R
 import com.netdisk.app.control.ShellGuard
 

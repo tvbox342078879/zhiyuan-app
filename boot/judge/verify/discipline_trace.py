@@ -66,11 +66,26 @@ def _has_zh_constraint(text):
     return bool(ZH_CONSTRAINT.search(text or ''))
 
 
+# S-12 收工闸：交付动作信号 + 已报凭据标记（文本判定层；本地凭据的真伪由
+# hooks/stop_guard.py#judge_s_report 读文件判定，这里只判文本形态——病15 同口径：只判标记在不在）
+DELIVER_ACTION = re.compile(r'(?:boot_snapshot\.sh|pkg\.sh|publish\.sh|git push|git commit|刷\s*COS|出包|推远端|推仓库)')
+REPORT_MARK = re.compile(r'(?:REPORT_OK|已报进度|report_progress\.sh|last_report\.json|CANNOT\|网络失败)')
+
+
+def _is_delivery(text):
+    return bool(DELIVER_ACTION.search(text or ''))
+
+
+def _has_report_mark(text):
+    return bool(REPORT_MARK.search(text or ''))
+
+
 def verify(text, scope='s09'):
     """三态：'true' / 'false' / 'unknown'。
 
     scope='s09'      —— 查类指令缺会话标记 → true
     scope='dispatch' —— 派单段缺中文约束 → true
+    scope='report'   —— S-12 交付动作缺已报凭据标记 → true（文本层；凭据真伪在 stop_guard）
     """
     if not text or not text.strip():
         return 'unknown'
@@ -82,6 +97,10 @@ def verify(text, scope='s09'):
         if not _is_dispatch(text):
             return 'unknown'          # 无派单信号，免疫
         return 'false' if _has_zh_constraint(text) else 'true'
+    if scope == 'report':
+        if not _is_delivery(text):
+            return 'unknown'          # 无交付动作，免疫
+        return 'false' if _has_report_mark(text) else 'true'
     return 'unknown'
 
 

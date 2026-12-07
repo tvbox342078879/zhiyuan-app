@@ -1,3 +1,11 @@
+## v1.28.13 — monitor 内容指纹补漏：猜名失败不再等于指纹为空（2026-12-06）
+- **需求**：用户指派「做探源司完善」。接手实测：30 个 GitHub 上游目标里 **27 个「内容指纹」是空的**，note 只写 `内容指纹未取到（试过 config.json=notfound, tvbox.json=notfound, box.json=notfound, api.json=notfound）`——监测的核心命题「作者更新了什么」在这 27 条上完全失效。
+- **根因（两层）**：①`monitor check` 取指纹只走 `_find_config_path` 的 **4 个约定名**；而 S148 早已实测「真实仓库主配置常叫 aa.json / 仓库名.json」，翻目录树的能力 `_discover_configs` 一直存在，却只接在 harvest 侧，**没接到 monitor 链路**——工具有了、路没通，等于没有；②`_platform_meta` 取了递归树却**只留 path 丢掉 blob sha**，于是即便知道树在哪，也没有可摘要的原始料，只能再花一次 API 请求重取。
+- **落地（零额外 API 请求）**：①`_platform_meta` 顺手留 `tree_pairs=(path, blob sha)`（只收 `type=blob`，目录树 sha 不混入，避免"仅目录结构变化"冒充"内容变化"）；②指纹主链保持原样（先试 `配置路径` → 再试 4 个约定名），全落空时**翻根级 `.json`**（跳过 package/manifest/tsconfig 等非配置名、按 tvbox/box/config/api 相似度排序、上限 3 个，raw 抓取不占 API 配额）；③仍取不到则用 `tree_pairs` 摘要成指纹，`config_path` 标 `(目录树摘要)`，note 明写「N 文件，含增删改」——指纹来源与主配置正文指纹**分开标注，不混用**；④树也取不到时留空并写明「目录树=xxx，无 sha 可摘要」（S193：None 必须带 why）。
+- **判据**：新增 `verify/tests/test_probe_monitor_fp.py`（13 条，全离线假 transport，零配额）：猜名全 404→翻根级 json 取到正文指纹且等于该文件 sha；多 json 时优先含 tvbox 的名字；根级无 json→目录树摘要兜底且文案标注来源；树取不到→留空+why；目录树摘要对**增/删/改**敏感、同输入可复现（夹具初版用 `sha-`+path 假造 sha，被本判据当场抓出"内容改了指纹不变"的假绿——已改为按内容算 sha）。`13 passed / 0 failed`。
+- **版本三处一致**：SKILL.md frontmatter、`MANIFEST.json`、`verify/skill_contracts.json` 同步 1.28.13。
+- **未验证（三态诚实）**：真网端到端未跑——GitHub 匿名配额当时 `剩余 0/60`（18:41 重置），本轮只到「逻辑+判据绿」，真网效果待配额恢复后跑 `monitor check --all` 复核 27 条指纹是否转非空。
+
 ## v1.28.12 — csp jar 三态折叠修复：404/4xx 不再冒充"无法判定"（2026-11-22）
 - **需求**：原仓库 royalhayga/tvbox-master-aggregator 2471 条 sites 实测，406 条 `csp_jar_unknown` 中 321 条"jar 下载失败"实为三种状态；22 个唯一 jar URL 实探：404/410×10、其他4xx×2、超时×7、200×3。用户要求"从根上修三态折叠"。
 - **根因**：`mount_judge.py#fetch_jar` 取 `http_get` 的 `(st, payload, _)` 丢弃第三位 reason，而 core.http_get 把 HTTP 状态码编码在 reason（`http_404`）；于是"确认不存在"（404 真阴性）与"网络无法判定"（timeout/conn/dns）全压成 `jar=None`→ 上层一律 `csp_jar_unknown`，该剔除的真死源混进待判定池。病15 同型：识别范围（下载返回失败）≠ 对象范围（是真 404 还是超时）。

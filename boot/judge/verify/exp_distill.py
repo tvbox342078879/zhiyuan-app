@@ -56,7 +56,10 @@ def _save_rec(rec):
         json.dump(rec, f, ensure_ascii=False, indent=1)
     os.replace(tmp, REC)
 SHA_RE = re.compile(r'\b[0-9a-f]{7,40}\b')
-DIS_RE = re.compile(r'病(\d+)（第\s*\d+\s*次）|新病：')
+# 病号提取（v4 S6 修）：原只认「病N（第K次）」+「新病：」无号；后者 group(1)=None 致
+# 新病经验永远 dis=None → 固化判据 `if dis` 走 false 分支 → gate 拦截池永远不收（假死库存）。
+# 补「新病：…第N条」分支：台账新病历用「第N条/第N例」编号，能指回真实病号卡才是有效落点。
+DIS_RE = re.compile(r'病(\d+)（第\s*\d+\s*次）|新病：[^，。；]*?第\s*(\d+)\s*[条例]|新病：')
 
 
 def _git(*args):
@@ -107,7 +110,8 @@ def _has_landing(item, diseases):
         m = DIS_RE.search(item['text'])
         # 「无」/纯叙述无落点；记病且台账核得到才算；新病须有 commit sha 兜底
         if m:
-            if m.group(1) and ('病' + m.group(1)) in diseases:
+            num = m.group(1) or m.group(2)  # 新病「第N条」分支 → group(2)
+            if num and ('病' + num) in diseases:
                 return True
             if m.group(0).startswith('新病'):
                 return True
@@ -183,7 +187,8 @@ def derive(repo=ROOT):
         seen.add(ev)
         old = prior.get(ev) or {}
         m = DIS_RE.search(it['text'])
-        dis = ('病' + m.group(1)) if (m and m.group(1)) else None
+        num = (m.group(1) or m.group(2)) if m else None
+        dis = ('病' + num) if num else None
         entries.append({
             'id': 'EXP-%s-%s' % (it['sha'], it['kind'][:1]),
             'kind': it['kind'],

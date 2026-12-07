@@ -366,5 +366,38 @@ check('S 端到端：查证缺会话标记触发 decision:block', blk_s,
 check('S 端到端：拽回文案指名 S-09 与会话标记',
       'S-09' in reason_s and '会话' in reason_s, f'reason={reason_s[:80]}')
 
+print('[§⑪ S-12 收工闸：无凭据拽回 / 有凭据放行 / 损坏记无法判定 / 无动作免疫]')
+# discipline_trace scope=report 文本层
+check('S-12 交付动作无已报标记→拽回', DT_S.verify('刚 git commit 完成', 'report') == 'true')
+check('S-12 交付动作带 REPORT_OK→放行', DT_S.verify('git commit 完成 REPORT_OK', 'report') == 'false')
+check('S-12 无交付动作→免疫', DT_S.verify('查一下 git log。', 'report') == 'unknown')
+
+# judge_s_report 本地凭据层（隔离 BOOT_HOME，不碰真实 ~/.codebuddy）
+import time as _time
+_isolate = tempfile.mkdtemp()
+_st = os.path.join(_isolate, '.codebuddy', '.520_state')
+os.makedirs(_st, exist_ok=True)
+_prev_boot = os.environ.get('BOOT_HOME')
+os.environ['BOOT_HOME'] = _isolate
+try:
+    check('S-12 有交付动作+无凭据→拽回',
+          'S-12' in (S.judge_s_report('执行 git push 推远端') or ''))
+    check('S-12 无交付动作→放行', S.judge_s_report('普通回复无交付动作') is None)
+    _cred = os.path.join(_st, 'last_report.json')
+    with open(_cred, 'w', encoding='utf-8') as fh:
+        fh.write('{"at":"%s","project":"t","status":"COMPLETE","evidence":"x"}' %
+                 _time.strftime('%Y-%m-%dT%H:%M:%SZ', _time.gmtime()))
+    check('S-12 有5分钟内凭据→放行', S.judge_s_report('git push 推远端') is None)
+    with open(_cred, 'w', encoding='utf-8') as fh:
+        fh.write('{bad json')
+    _broken = S.judge_s_report('git push 推远端') or ''
+    check('S-12 凭据损坏→拽回但文案写无法判定',
+          'S-12' in _broken and '无法判定' in _broken, f'got={_broken}')
+finally:
+    if _prev_boot is None:
+        os.environ.pop('BOOT_HOME', None)
+    else:
+        os.environ['BOOT_HOME'] = _prev_boot
+
 print('test_stop_guard：%d 例，失败 %d' % (N[0], len(fails)))
 sys.exit(1 if fails else 0)

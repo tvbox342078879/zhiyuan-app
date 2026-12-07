@@ -454,8 +454,33 @@ def _bump_recurrence(rule_id, coord=None):
         with open(tmp, 'w', encoding='utf-8') as f:
             _j.dump(d, f, ensure_ascii=False, indent=1)
         os.replace(tmp, fp)
+        # B1 拦截即建卡：库里没有就建 candidate；已有就补 symptoms 指纹与 seen 计数。
+        # 增长驱动力唯一落点——注释掉本行，连造 3 次拦截 diseases 条数必须不变（反判据）。
+        _ensure_card(dis, rule_id)
     except Exception:
         pass  # 记账失败不阻断主闸
+
+
+def _ensure_card(dis, rule_id):
+    """B1 拦截即建卡：库里没有就建 candidate；已有就补 symptoms 指纹与 seen 计数。"""
+    import json as _j, datetime as _dt
+    root = _repo_root()
+    p = os.path.join(root, 'verify', '病号映射表.json')
+    d = _j.load(open(p, encoding='utf-8'))
+    for x in d['diseases']:
+        if x['id'] == dis:
+            if rule_id not in (x.get('symptoms') or []):
+                x.setdefault('symptoms', []).append(rule_id)
+            x['seen'] = x.get('seen', 0) + 1
+            break
+    else:
+        d['diseases'].append({'id': dis, 'name': '待命名（拦截自 %s）' % rule_id,
+            'symptoms': [rule_id], 'fix': '待补（收工前必填）', 'destination': '待定',
+            'guard': '待补判据', 'tags': ['自动建卡'], 'status': 'candidate',
+            'auto': True, 'seen': 1,
+            'created': _dt.datetime.now().strftime('%Y-%m-%d')})
+    d['updated'] = _dt.datetime.now().strftime('%Y-%m-%d')
+    _j.dump(d, open(p, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
 
 
 def gate_target(rule_id):

@@ -87,6 +87,13 @@ def check(sla_text, mob_text):
         probs.append('注释登记了但粘贴区正文缺标记：%s（假对账：只改注释没落正文）'
                      % '、'.join(sorted(bodymiss)))
 
+    # ④ 编号连续（B3）：插条必然重排，靠人核对必错一次。粘贴区正文的「N. 」
+    #    必须是等差 1 的连续序列（不要求从 1 起——夹具/局部截取可能从中间编号）。
+    #    跳号/重复当场红，不等用户发现"第20条讲的是别的事"。
+    nums = [int(m) for m in re.findall(r'(?m)^\s*(\d+)\. ', paste(mob_text))]
+    if nums and any(b - a != 1 for a, b in zip(nums, nums[1:])):
+        probs.append('粘贴区编号不连续：%s（跳号/重复，插条后忘了整段重排）' % nums)
+
     if probs:
         return 'FAIL', probs
     return 'OK', ['%d 条 S 编号登记齐全、正文标记齐全，不重不漏' % len(alls)]

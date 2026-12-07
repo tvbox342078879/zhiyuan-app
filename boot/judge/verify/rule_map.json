@@ -368,6 +368,7 @@
    "check": "signer_fn/selftest_progress.py",
    "anchor": "一项目一卡片 / 新项目自动建 / 三态",
    "strength": {
+    "S2": "hooks/stop_guard.py#judge_s_report（施工节点必报收工闸：交付动作 30 分钟无 report 凭据→拽回；文本层 verify/discipline_trace.py#report）",
     "S4": "hooks/next_anchor.py#PROGRESS_BRIEF（首屏注入；report/list 实体在 zhiyuan-app signer_fn）"
    },
    "impl": [

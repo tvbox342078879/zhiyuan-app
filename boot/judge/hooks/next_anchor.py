@@ -61,11 +61,33 @@ ENV_ID_FILE = 'ENV_ID.json'
 # 「查项目进度」的响应方式——不必等用户翻文档。地址为公网只读，非凭证。
 # M5 变更连带：改地址须同步 docs/全局进度中枢.md 与 core-8.md#B-20。
 PROGRESS_BRIEF = (
-    '📊 全局进度：听到「查项目进度/各项目进展」→ '
-    'curl -sG "https://1540733190-ft53p2ehtn.ap-guangzhou.tencentscf.com" '
-    '--data-urlencode action=progress --data-urlencode op=list 拉全部项目卡片；'
-    '收工须 op=report 推本人项目卡片（一项目一卡片，见 core-8.md B-20）'
+    '📊 全局进度：报 → scripts/report_progress.sh <项目> <版本> <四态> <下一步> <evidence> <reporter>；'
+    '查 → curl -sG "https://1540733190-ft53p2ehtn.ap-guangzhou.tencentscf.com" '
+    '--data-urlencode action=progress --data-urlencode op=list'
 )
+
+
+def _progress_brief(cb=None):
+    """首屏进度段：静态报/查两行 + 催报三态（B5）。
+
+    只读本地凭据 last_report.json（零联网——手机沙箱可能掐网），单次 < 5ms。
+    凭据缺失/损坏/超 30 分钟给不同文案，不折叠成「未报」（B-02 三态诚实）。
+    """
+    lines = [PROGRESS_BRIEF]
+    try:
+        import json as _j, time as _t
+        base = cb or os.environ.get('BOOT_HOME', os.path.expanduser('~'))
+        p = os.path.join(base, '.codebuddy', '.520_state', 'last_report.json')
+        if not os.path.isfile(p):
+            lines.append('⚠ 本机从无进度上报记录：首次交付前先报一次')
+        else:
+            at = _j.load(open(p, encoding='utf-8')).get('at', '')
+            stamp = _t.mktime(_t.strptime(at, '%Y-%m-%dT%H:%M:%SZ')) + 8 * 3600
+            if _t.time() - stamp > 1800:
+                lines.append('⚠ 最近进度上报已超 30 分钟：收工前补一次 report')
+    except Exception:
+        lines.append('⚠ 进度上报状态无法判定（凭据损坏）')
+    return '\n'.join(lines)
 
 
 def _sync_brief(cb=None):
@@ -461,8 +483,11 @@ def main():
             msg += '\n' + '\n'.join(_sync_brief())
         except Exception:
             pass  # 永不拦截：摘要失败不影响主锚点
-        # 全局进度能力宣告（B-20）：静态、零联网，永不拦截。
-        msg += '\n' + PROGRESS_BRIEF
+        # 全局进度能力宣告 + 催报（B-20/B5）：只读本地凭据、零联网，永不拦截。
+        try:
+            msg += '\n' + _progress_brief()
+        except Exception:
+            msg += '\n' + PROGRESS_BRIEF
         # 环境身份锚：报家门 + last_repo 回退显式标未对齐（不再静默串仓）。
         _ea = env_anchor(root)
         if _ea:

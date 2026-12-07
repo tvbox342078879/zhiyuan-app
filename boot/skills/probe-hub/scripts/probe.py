@@ -2012,17 +2012,28 @@ def _platform_meta(platform, owner, repo, branch, host=''):
     else:
         st3, tree = _api_get(base, f'/repos/{owner}/{repo}/git/trees/{branch}?recursive=1',
                              headers=_hs)
+    # ★ S235：目录树顺手留下 (path, blob sha) —— 指纹兜底的原始料，零额外请求。
+    #   原先只留 path 丢了 sha，导致「主配置猜名失败就没有指纹」时只能再翻一次树。
+    out['tree_pairs'] = []
+    out['tree_state'] = st3
     if st3 == 'ok' and isinstance(tree, list):
         # GitLab tree 返回 list（每项含 path）；GitHub/Gitea 返回 {'tree':[...]}
-        paths = [x.get('path', '') for x in tree if isinstance(x, dict)]
+        _items = [x for x in tree if isinstance(x, dict)]
+    elif st3 == 'ok' and isinstance(tree, dict):
+        _items = [x for x in tree.get('tree', []) if isinstance(x, dict)]
+    else:
+        _items = []
+    if _items:
+        paths = [x.get('path', '') for x in _items]
         if paths:
             out['dirs'] = sorted(p for p in paths if p)
             out['n_files'] = len(out['dirs'])
-    elif st3 == 'ok' and isinstance(tree, dict):
-        paths = [x.get('path', '') for x in tree.get('tree', []) if isinstance(x, dict)]
-        if out['dirs'] or paths:
-            out['dirs'] = sorted(p for p in paths if p)
-            out['n_files'] = len(out['dirs'])
+        # 只收文件节点（GitHub 树里目录也有 sha，但其 sha 即树 sha，含进去会让
+        # "仅目录结构变化"与"内容变化"混为一谈；判据保持＝文件集合+文件内容）
+        out['tree_pairs'] = sorted(
+            (x.get('path', ''), x.get('sha', ''))
+            for x in _items
+            if x.get('path') and x.get('sha') and x.get('type', 'blob') == 'blob')
 
     # ③ 近 30 天提交（GitLab 用 ref_name，其余用 sha）
     if platform == 'GitLab':
@@ -2213,6 +2224,25 @@ def _probe_repo(t):
         raw_base, cands = _find_config_path(owner, repo, branch, platform, host)
         cand_list = [cfg] if cfg else cands
         _cfg_try = []
+        # ★ S235：4 个约定名猜不到就翻目录树里根级的 .json（S148「猜不到≠没有」）。
+        #   原实现只试 config/tvbox/box/api.json —— 实测 30 个 TVBox 上游仓库里
+        #   27 个主配置叫别的名（aa.json / fun.json / 仓库名.json），于是指纹全空，
+        #   「作者更新了什么」这条核心命题直接废掉。raw 抓取不占 API 配额，
+        #   这里限 3 个候选（够覆盖绝大多数根级主配置，且不让单仓探测变慢）。
+        if not cfg:
+            _skip = ('package.json', 'package-lock.json', 'tsconfig.json',
+                     'manifest.json', 'renovate.json', '.eslintrc.json')
+            _root_json = [p for p in (meta.get('dirs') or [])
+                          if '/' not in p and p.lower().endswith('.json')
+                          and p.lower() not in _skip
+                          and not p.startswith('.')]
+            # 越像主配置越靠前：名字含 tvbox/box/config/api/json 的优先，
+            # 其余按字母序（保持确定性，别让两次运行试不同文件）
+            def _rank(p):
+                n = p.lower()
+                pri = 0 if ('tvbox' in n or 'box' in n) else (1 if ('config' in n or 'api' in n) else 2)
+                return (pri, n)
+            cand_list = cand_list + sorted(_root_json, key=_rank)[:3]
         for c in cand_list:
             st, txt = _fetch(raw_base + c)
             _cfg_try.append(f'{c}={st}')
@@ -2221,8 +2251,23 @@ def _probe_repo(t):
                 rec['config_path'] = c
                 break
         if not rec['content_sha']:
-            rec['note'] = (rec.get('note') or '') + \
-                f'；内容指纹未取到（试过 {", ".join(_cfg_try[:4])}）'
+            # ★ S235 兜底：主配置一个都没验到 ≠ 无指纹可算。目录树（上面已经取过，
+            #   零额外请求）里每个文件的 blob sha 就是内容本身，摘要成指纹即可感知
+            #   「新增文件 / 删文件 / 改内容」——这正是监测要的三类信号。
+            #   口径写清楚：指纹来源=目录树摘要，不等于主配置正文指纹，别混用。
+            _pairs = meta.get('tree_pairs') or []
+            if _pairs:
+                rec['content_sha'] = _content_sha(
+                    '\n'.join(f'{p}@{s}' for p, s in _pairs))
+                rec['config_path'] = '(目录树摘要)'
+                rec['note'] = (rec.get('note') or '') + \
+                    (f'；内容指纹=目录树摘要（{len(_pairs)} 文件，含增删改）；'
+                     f'未验到主配置（试过 {", ".join(_cfg_try[:4])}）')
+            else:
+                _ts = meta.get('tree_state') or 'unknown'
+                rec['note'] = (rec.get('note') or '') + \
+                    (f'；内容指纹未取到（试过 {", ".join(_cfg_try[:4])}；'
+                     f'目录树={_ts}，无 sha 可摘要）')
 
     return rec
 

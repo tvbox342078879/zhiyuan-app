@@ -7,7 +7,7 @@
   "waived_until": "豁免期限 YYYY-MM-DD，到期自动转 open"
  },
  "version": "1.0.0",
- "updated": "2026-12-06",
+ "updated": "2026-12-07",
  "thresholds": {
   "red_age_commits": 3,
   "waive_max_days": 90
@@ -3572,6 +3572,24 @@
    "age_commits": 0,
    "first_seen": "2026-11-26",
    "closed_by": "archive 容器根进度锚定位方法论_b1db724.md @b1db724 @ 2026-11-26",
+   "waived_until": "",
+   "note": "机器核销：ledger 回执已现"
+  },
+  {
+   "id": "D-498645a-F02",
+   "flow": "F02",
+   "folder": "🧬 520进化论/01-方法论",
+   "commit": "498645a",
+   "commit_date": "2026-12-07",
+   "parent": "bdeff60",
+   "target_version": "",
+   "title": "feat(520): 跨模型接手三件套——首屏版本注入+manifest口径自洽 (v0.8.89)",
+   "expect": "方法论条目（形态+修法+实例坐标）",
+   "evidence": "Lesson: cacert.pem 被G5(*.pem)拦不破例外；manifest count=8而git跟踪7恒红比缺件更坏——改口径到7并登记missing；pre-c",
+   "status": "closed",
+   "age_commits": 0,
+   "first_seen": "2026-12-07",
+   "closed_by": "archive 方法论_首屏版本注入与manifest口径自洽_498645a.md @498645a @ 2026-12-07",
    "waived_until": "",
    "note": "机器核销：ledger 回执已现"
   }

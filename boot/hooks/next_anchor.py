@@ -56,6 +56,18 @@ EMPTY = {'repos': {}, 'last_repo': '', 'probe': {}, 'probe_by_event': {}, 'infli
 ENV_ID_FILE = 'ENV_ID.json'
 
 
+# impl: B-20 S4   ← 首屏注入全局进度能力宣告（S4=规则注入；report/list 实体在 zhiyuan-app signer_fn）
+# 全局进度能力宣告（B-20）：静态一行、零联网。让任何会话第一屏就知道
+# 「查项目进度」的响应方式——不必等用户翻文档。地址为公网只读，非凭证。
+# M5 变更连带：改地址须同步 docs/全局进度中枢.md 与 core-8.md#B-20。
+PROGRESS_BRIEF = (
+    '📊 全局进度：听到「查项目进度/各项目进展」→ '
+    'curl -sG "https://1540733190-ft53p2ehtn.ap-guangzhou.tencentscf.com" '
+    '--data-urlencode action=progress --data-urlencode op=list 拉全部项目卡片；'
+    '收工须 op=report 推本人项目卡片（一项目一卡片，见 core-8.md B-20）'
+)
+
+
 def _sync_brief(cb=None):
     """读 STATE.json + remote.cache.json，生成 2 行版本/同步摘要，缺件降级「无法判定」（B-02）。
     纯函数、只读、零联网（手机沙箱网络不可靠）；单次读两个本地 json < 5ms。
@@ -449,6 +461,8 @@ def main():
             msg += '\n' + '\n'.join(_sync_brief())
         except Exception:
             pass  # 永不拦截：摘要失败不影响主锚点
+        # 全局进度能力宣告（B-20）：静态、零联网，永不拦截。
+        msg += '\n' + PROGRESS_BRIEF
         # 环境身份锚：报家门 + last_repo 回退显式标未对齐（不再静默串仓）。
         _ea = env_anchor(root)
         if _ea:

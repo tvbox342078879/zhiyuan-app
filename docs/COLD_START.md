@@ -17,21 +17,32 @@
 ## 1. 冷启动五步（按顺序，不跳）
 
 ```
-1. 拉真源仓（国内走腾讯云 COS 快照，秒级；两条路任选）：
-   - **极速（推荐）**：`mkdir -p /workspace && cd /workspace && curl -fL --retry 2 -o zhiyuan-app.tar.gz "https://b32f-static-odd-junglefowl-d5gy72abpfc22682f-1540733190.cos.ap-shanghai.myqcloud.com/repo/zhiyuan-app.tar.gz" && tar xzf zhiyuan-app.tar.gz && rm zhiyuan-app.tar.gz && cd zhiyuan-app`（含 .git，解压即完整仓，可直接 git log/push；包约 27M，排除编译产物）
-   - 兜底（COS 不可用时）：`git clone https://github.com/tvbox342078879/zhiyuan-app`
-   - 快照刷新（主线有实质提交后跑一次）：`bash scripts/repo_snapshot.sh`（零参数，公网 200 验证）
-2. 读真源四件套  → 本文件 → PROGRESS.md（进度） → RELEASES.md（版本台账，表顶=最新） → docs/项目地图.md（文件指针）
+1. 一条命令：拉真源仓 + 装齐 520 能力（规则+钩子+接线+双核三技能），全走腾讯云 COS，秒级：
+   bash -c 'set -e; mkdir -p /workspace && cd /workspace; \
+     curl -fL --retry 2 -o zhiyuan-app.tar.gz "https://b32f-static-odd-junglefowl-d5gy72abpfc22682f-1540733190.cos.ap-shanghai.myqcloud.com/repo/zhiyuan-app.tar.gz"; \
+     tar xzf zhiyuan-app.tar.gz && rm zhiyuan-app.tar.gz; \
+     curl -fL --retry 2 -o 520-boot.tar.gz "https://b32f-static-odd-junglefowl-d5gy72abpfc22682f-1540733190.cos.ap-shanghai.myqcloud.com/boot/520-boot.tar.gz"; \
+     tar xzf 520-boot.tar.gz && bash boot/install.sh && rm -rf 520-boot.tar.gz boot'
+   - 这条命令做了两件事：① 解压 zhiyuan-app 完整仓（含 .git，可直接 git log/push）；② 解压 520-boot 引导包并跑 install.sh——把规则(core-8/施工纪律)、11 个钩子脚本、settings.json 接线、双核三技能(probe-hub/tvbox-core/learn-hub)装到 ~/.codebuddy，装完自动跑自检（含钩子检测）。
+   - install.sh 幂等：已装过的技能/接线不覆盖、不重复；**装完必须开新会话**才加载规则/钩子。
+   - 兜底（COS 不可用）：`git clone https://github.com/tvbox342078879/zhiyuan-app`；520 能力走 520pro `bash bootstrap.sh <repo> full ~/520pro --install`（或 `bash install.sh --user-skill`）。
+   - **同步硬闸（源头纪律，2026-12-07 加）**：520pro 真源一动，必须先 `bash scripts/judge_sync.sh`（全量同步 judge 根并盖 `.SOURCE_STAMP`：真源 HEAD + 479 文件 sha256）再 `bash scripts/boot_snapshot.sh`；后者上传前强制验戳，过期/戳不符/真源不可读一律拒传（FRESH 0 / STALE 1 / CANNOT 2），从源头杜绝"改了 520 没同步"的旧包上 COS。`bash boot/scripts/check_boot_fresh.sh` 可单独验同源。
+   - 快照刷新（有实质变更后各跑一次）：`bash scripts/repo_snapshot.sh`（仓）+ `bash scripts/boot_snapshot.sh`（520 引导包）；均零参数、公网 200 验证。
+2. 读真源五件套  → 本文件 → **~/.codebuddy/PANORAMA.md（520 全景必读：规则/技能/钩子/判据/项目/资产/接着做 X）** → PROGRESS.md（进度） → RELEASES.md（版本台账，表顶=最新） → docs/项目地图.md（文件指针）
 3. 看近期提交    → git log -5（commit 格式：vX 做了什么 · 为什么）
-4. 对齐全局规则  → 见第 2 节（core-8 / 施工纪律从哪读、判据在哪）
+4. 对齐全局规则  → 第 1 步已装到 ~/.codebuddy；细节见第 2 节（core-8 / 施工纪律从哪读、判据在哪）
 5. 看资产索引    → 见第 5 节（源码/交付/资料库/云端各在哪）
 ```
 
+> **自检**（第 1 步 install.sh 自动跑，也可单独重跑）：引导包内 `boot/selfcheck.sh`，三段——[落点] 规则/双核三技能/core.py 可导入；[钩子检测] 11 脚本在位+语法、接线齐全无死链、执行体可响应；[有效性] judge 根逐脚本直跑全量 62 判据（`python3 <file>` 直跑，非 pytest——模块级 sys.exit 会被破坏），钩子六项+规则三项真跑，6 个环境绑定判据记「无法判定」不阻断。有 ✗ 退出码 2，逐条处置后重跑。模拟新机：`BOOT_HOME=/tmp/xxx bash boot/install.sh`。判据根由 `scripts/judge_sync.sh` 从 520pro 真源同步。
+
 读不到就明说「本会话未对齐」，**不许装懂继续干**（B-07）。版本对不上是因为新线从 0.1.0 重起，旧的 0.1.x～0.7.x 已归档 `archive/pre-0.1/`，忽略。
+
+> **复述对齐关卡（读完第 2 步必做，等用户确认才动手）**：按六项复述——① 我是谁（i安/知源过去式、netdisk-app-dev 身份）；② 520 是啥（规则—技能—钩子生态，母仓 520pro，全量见 `PANORAMA.md`）；③ 有哪些项目（i安/520pro/探源司/旧线归档，全景第 5 节）；④ i安仓库在哪（GitHub zhiyuan-app main）；⑤ 资产在哪（第 5 节：源码/交付/云端清单/资料库）；⑥ 硬约束（第 3 节：版本三联动+步进、两道门 pkg/publish、I-01 每轮问发不发、凭证零明文、三态诚实）。复述完等确认，读不到明说未对齐。
 
 ## 2. 通用纪律（全局，520pro 是真源）
 
-- **规则真源**：`core-8.md`（B-01…B-19）与 `施工纪律.md`（S-01…S-11），本仓 `docs/` 下有副本；权威版在 520pro + `~/.codebuddy/rules/`（新沙箱 `git clone 520pro && bash install.sh` 幂等装回）。
+- **规则真源**：`core-8.md`（B-01…B-19）与 `施工纪律.md`（S-01…S-11），本仓 `docs/` 下有副本；权威版在 520pro + `~/.codebuddy/rules/`。新沙箱走第 1 步一条命令（COS `boot/520-boot.tar.gz`）幂等装回规则+钩子+接线+技能；COS 不可用时才回退 `git clone 520pro && bash install.sh`。
 - **执行要点前三位**：B-03 先验开工（`pwd -P` + `git log -1` + 读 version）；B-06 事实源（断言须文件+行号实证，仓库是真源不是模型）；B-08 正门入口（先查现成脚本/命令，不蛮试、同类试错≥2 次回头查入口）。
 - **三态诚实**（B-02）：命令报错/超时/被拦=「无法判定」，不写成「通过」或「失败」；「没查到」≠「没有」。
 - **判据体系**：V-xxx / S 段机检真源在 520pro `hooks/` + `verify/`；人工判据（V-MANUAL-xx）不算机检通过，只是把问法写死。

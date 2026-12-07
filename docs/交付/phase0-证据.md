@@ -138,6 +138,21 @@ $ stat -c '%a %n' /etc/hosts /root/.codebuddy/hosts.bak.1796662291
 ```
 verdict: PASS — 证书 CN/SAN=github.com 匹配、不加 -k 的 curl HTTP200 且 SSLVERIFY=0（正判据绿）、权限 0600。"加 -k 才通→红"未触发（不加 -k 已通）。注：备份保留未改回（改回即恢复劫持到 43.139.79.195，push 将再次 502），是否回填待用户拍板。
 
+### 6. 风险3：boot/judge/install.sh 不得在 iAn 仓使用（跨仓污染）
+```
+$ bash boot/judge/install.sh --dry-run 2>&1 | grep -E '通用层/rules/core-8.md|通用层/rules/施工纪律.md'
+  [dry-run] .../通用层/rules/core-8.md  ->  /root/.codebuddy/rules/core-8.md
+  [dry-run] .../通用层/rules/施工纪律.md  ->  /root/.codebuddy/rules/施工纪律.md
+DRY_RC=0
+$ ls -ld /workspace/zhiyuan-app/boot/judge/.git
+ls: cannot access '.../boot/judge/.git': No such file or directory (rc=2)
+$ grep -n 'ROOT/.git/hooks' boot/judge/install.sh | head -1
+377: $ROOT/.git/hooks   ← ROOT=脚本所在目录 boot/judge/，非仓根
+$ grep -n 'B-20\|B-21' boot/judge/通用层/rules/core-8.md | head -3   # 520 侧编号
+（520 的 B-20/B-21 若覆盖进 iAn 会话，与 iAn 草案 B-20 不推即欠账 / B-21 改动必可回退编号打架）
+```
+verdict: BLOCK — install.sh 按自身目录算 `.git/hooks`（指向不存在的 boot/judge/.git/hooks，rc=2），且默认 user-skill 会写两项目共用的 `/root/.codebuddy/rules/core-8.md`（DRY_RC=0 证实覆盖路径存在），一跑即把 520 的编号覆盖进 iAn 会话造成 B-20/B-21 打架。本仓禁用 install.sh（未跑）；钩子改为直接装 v2.1 包内模板 `/tmp/push-v2/hooks/{commit-msg,pre-push}` 到 `.git/hooks/`（实装 2 个，见推闸台账）。
+
 ## 二 规则补丁（R1/R2/R3）
 
 phase0 阶段未落规则真源——按用户拍板，规则走 Phase 1（S1 草案 → S2 试跑 → S3 确认后提交）。本段仅登记占位与落点。

@@ -630,6 +630,38 @@ def c35(root):
     return out
 
 
+def c36(root):
+    """v0.2.58：二级全屏页（i Music）必须在 AppShell 滚动 Column 之外渲染——根治第二次同栈崩溃。
+
+    真根因：AppShell:714 的 Column(verticalScroll(pageScroll)) 给所有非首页 tab 施加 infinite max
+    height；旧实现 musicOpen 埋在 PipelineScreen（工坊 tab）内，`if(musicOpen){MusicScreen();return}`
+    的内部 return 切不断宿主 Column 的布局约束，MusicScreen 根 LazyColumn(fillMaxSize) 拿 infinity
+    必崩。v0.2.57 改展开态 verticalScroll 完全不在这条链上（第二次崩溃实证）。
+    修法：musicFullscreen 状态提升到 AppShell，MusicScreen 作为 Box(fillMaxSize) 直接子级、
+    与滚动 Column 平级互斥渲染；PipelineScreen 收 onOpenMusic 回调，不再自己渲染 MusicScreen。
+    """
+    main = os.path.join(root, FILES[6])  # MainActivity.kt
+    s = open(main, encoding="utf-8").read() if os.path.isfile(main) else ""
+    out = []
+    for a in ("var musicFullscreen by remember { mutableStateOf(false) }",
+              "if (musicFullscreen) {\n                MusicScreen(deviceId) { musicFullscreen = false }",
+              "onOpenMusic: () -> Unit",
+              "onOpenMusic = { musicFullscreen = true }",
+              "\"i Music\" -> onOpenMusic()"):
+        if a not in s:
+            out.append(f"全屏早退架构缺锚点: {a}")
+    # 旧病根必须消失：PipelineScreen 内不得再持有 musicOpen 或直接渲染 MusicScreen
+    # （抓「fun PipelineScreen(...){ ... 到 PageNavBack」段）
+    m = re.search(r'fun PipelineScreen\(.*?\)\s*\{(.*?)\n    PageNavBack', s, re.S)
+    seg = m.group(1) if m else ""
+    if not seg:
+        out.append("未定位 PipelineScreen 函数体（判据失效）")
+    for old in ("var musicOpen by remember", "MusicScreen(deviceId)"):
+        if old in seg:
+            out.append(f"PipelineScreen 内旧全屏写法残留: {old}")
+    return out
+
+
 def selftest():
     import tempfile, shutil
     d = tempfile.mkdtemp()
@@ -882,7 +914,7 @@ def main():
                            (29, c29, "可增线路"), (30, c30, "音源登录入口"),
                            (31, c31, "播客第二批"), (32, c32, "体验修复四合一"),
                            (33, c33, "展开态无内部滚动"), (34, c34, "架构级根治列表不显示"),
-                           (35, c35, "infinity崩溃根治")):
+                           (35, c35, "infinity崩溃根治"), (36, c36, "全屏页脱离滚动Column")):
         b = fn(ROOT)
         if b:
             fails.append(f"C{num} {label}未落地: " + "; ".join(b))
@@ -890,7 +922,7 @@ def main():
         print("[ui-word] FAIL")
         for x in fails: print("  -", x)
         return 1
-    print("[ui-word] PASS C1零内置/C2播放态去重/C3方向盘/C4去米白底/C5副标题去重/C6删空态/C7搜索双入口/C8切换chip删/C9灵动岛删/C10后端门面/C11六平台/C12榜池保留/C13Popup删/C14后端六源兜底/C15矢量图标/C16待机删/C17默认SP删/C18切换UI删/C19随机活榜/C20曲目行去按钮/C21大框真功能/C22有效线路/C23顶部榜单区/C24点整行选中/C25常驻播放态/C26歌曲电台同页切换/C27ANR根治懒加载/C28黑名单过滤/C29可增线路/C30音源登录入口/C31播客第二批/C32体验修复四合一/C33展开态无内部滚动/C34架构级根治列表不显示/C35infinity崩溃根治")
+    print("[ui-word] PASS C1零内置/C2播放态去重/C3方向盘/C4去米白底/C5副标题去重/C6删空态/C7搜索双入口/C8切换chip删/C9灵动岛删/C10后端门面/C11六平台/C12榜池保留/C13Popup删/C14后端六源兜底/C15矢量图标/C16待机删/C17默认SP删/C18切换UI删/C19随机活榜/C20曲目行去按钮/C21大框真功能/C22有效线路/C23顶部榜单区/C24点整行选中/C25常驻播放态/C26歌曲电台同页切换/C27ANR根治懒加载/C28黑名单过滤/C29可增线路/C30音源登录入口/C31播客第二批/C32体验修复四合一/C33展开态无内部滚动/C34架构级根治列表不显示/C35infinity崩溃根治/C36全屏页脱离滚动Column")
     return 0
 
 

@@ -44,7 +44,7 @@ ALLOW = {
     ('MainActivity.kt', 'InviteCenterDialog'): (1, 'Dialog 独立窗口'),
     ('ImLivePanel.kt', 'ImLivePanel'):         (1, '首页 tab 内 LazyColumn 自持滚动，首页不套外层 pageScroll'),
     ('DiagCenter.kt', 'DiagCenterScreen'):     (2, '两处 Box(height=200/220.dp) 有界滚动，maxHeight 有限：诊断包预览 + i Music 诊断结果'),
-    ('MusicScreen.kt', 'MusicScreen'):         (5, 'ANR 根治：本页 if(musicOpen){MusicScreen();return} 独立全屏早退、不嵌 AppShell 外层 pageScroll；外层 Box(fillMaxSize)+Column(fillMaxSize) 给有限屏高，v0.2.56 架构级根治后全页单一 LazyColumn(fillMaxSize)+顶部区 item{}+三态 itemsIndexed 同槽（消除 weight 高度竞争）；队列与播客剧集 ModalBottomSheet 内 heightIn(max=420.dp) 有界；v0.2.57 移除展开态播放框内部 verticalScroll（根 LazyColumn item{} 是 infinite 高约束，嵌套滚动崩溃），展开态改普通 Column 随页面整体滚动'),
+    ('MusicScreen.kt', 'MusicScreen'):         (3, 'v0.2.58 架构根治：musicFullscreen 状态提升到 AppShell，MusicScreen 在滚动 Column 之外与 Box(fillMaxSize) 直接子级渲染、拿有限屏高（旧注释声称「本页 if(musicOpen){MusicScreen();return} 不嵌外层」是错误断言——内部 return 切不断宿主 verticalScroll 的 infinite 约束，两次真机崩溃实证）。本页全页单一 LazyColumn(fillMaxSize)+顶部区 item{}+三态 itemsIndexed 同槽（消除 weight 高度竞争）；队列与播客剧集 ModalBottomSheet 内 heightIn(max=420.dp) 有界；v0.2.57 移除展开态播放框内部 verticalScroll，展开态改普通 Column 随页面整体滚动'),
 }
 
 SCROLL_RE = re.compile(r'(verticalScroll|LazyColumn|LazyRow)\s*\(')

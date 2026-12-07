@@ -1,5 +1,6 @@
 package com.netdisk.app.ui
 
+import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
@@ -7,7 +8,9 @@ import android.os.Looper
 import android.widget.ImageView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.app.AlertDialog
 import com.netdisk.app.R
+import com.netdisk.app.control.ShellGuard
 
 /**
  * 启动页（开屏）：整图铺满显示 i安 品牌开屏（资料库方案二：粉底白盾 + i安 + 有爱·又安全），约 1.5s 后进入主界面。
@@ -23,6 +26,17 @@ class SplashActivity : ComponentActivity() {
 
     private val handler = Handler(Looper.getMainLooper())
     private val goMain = Runnable {
+        // C53 壳验签：签名指纹/版本/dex 任一不符即锁在开屏，不进主界面（fail-closed）。
+        val gate = ShellGuard.verifyIntegrity(this@SplashActivity)
+        if (!gate.ok) {
+            AlertDialog.Builder(this@SplashActivity)
+                .setTitle("安全校验未通过")
+                .setMessage("应用完整性校验失败（${gate.reason}）。请从官方渠道重新安装，勿使用修改版。")
+                .setCancelable(false)
+                .setPositiveButton("退出") { _, _ -> finish() }
+                .show()
+            return@Runnable
+        }
         startActivity(Intent(this@SplashActivity, MainActivity::class.java))
         overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
         finish()

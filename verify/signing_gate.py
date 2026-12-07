@@ -24,9 +24,20 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-KS = ROOT / "signing" / "debug.keystore"
-STOREPASS = "android"          # Android 标准公开调试密钥默认口令，非业务凭证（B-05 例外）
-KEYALIAS = "androiddebugkey"
+# 2026-12-08 换私有 release key：私钥出库、0600 落本机安全目录，不进版本库。
+# 密码从本机 0600 文件读（B-05：零明文凭证），缺失即 fail-closed。
+KEY_DIR = Path.home() / ".codebuddy" / "security" / "irelease-key"
+KS = KEY_DIR / "irelease.jks"
+KEYALIAS = "irelease"
+
+
+def _storepass() -> str:
+    p = KEY_DIR / "store.pass"
+    if not p.is_file():
+        raise RuntimeError(f"缺私有签名口令 {p}（0600，禁止入库）")
+    return p.read_text(encoding="utf-8").strip()
+
+
 HOME_KS = Path.home() / ".android" / "debug.keystore"
 APKSIGNER = Path("/root/android-sdk/build-tools/35.0.0/apksigner")
 GRADLE = Path("/opt/gradle813/gradle-8.13/bin/gradle")
@@ -51,7 +62,7 @@ def keystore_fp() -> str:
     if not KS.is_file():
         raise RuntimeError(f"缺项目签名密钥 {KS}")
     out = subprocess.check_output(
-        ["keytool", "-list", "-v", "-keystore", str(KS), "-storepass", STOREPASS],
+        ["keytool", "-list", "-v", "-keystore", str(KS), "-storepass", _storepass()],
         stderr=subprocess.STDOUT, text=True,
     )
     m = re.search(r"SHA256:\s*([0-9A-Fa-f:]{40,})", out)

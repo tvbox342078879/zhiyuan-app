@@ -171,7 +171,7 @@ ANCHORS = {
         'val tileLocked = t.rightKey.isNotBlank() && !RightsTable.can(role, t.rightKey)',
         'if (curLocked) {',
         'DataRecoveryScreen(ctx, deviceId, RightsTable.can(role, "数据找回"))',
-        'fun PipelineScreen(deviceId: String, role: Role) {',
+        'fun PipelineScreen(deviceId: String, role: Role, onOpenMusic: () -> Unit) {',
         'PipelineGrid(ctx, role) { name ->',
         '"宝藏" -> TreasureScreen(activeRole)',
     ]),

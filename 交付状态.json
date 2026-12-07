@@ -1,11 +1,11 @@
 {
-  "ver": "0.2.57",
-  "code": 50,
-  "apk_path": "/workspace/交付/i安-v0.2.57-infinity崩溃根治-debug.apk",
-  "md5": "ce72dd1a965d0bf1357568e032818cff",
+  "ver": "0.2.58",
+  "code": 51,
+  "apk_path": "/workspace/交付/i安-v0.2.58-infinity架构根治-debug.apk",
+  "md5": "8687743fba3635fe6c701374e0b6fe96",
   "size": 75811153,
   "ship_state": "COMPLETE",
   "可交付": true,
   "note": "机检通过，机器凭据 COMPLETE，可交付已验证",
-  "updated_at": 1796632876
+  "updated_at": 1796636929
 }

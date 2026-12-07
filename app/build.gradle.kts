@@ -20,16 +20,19 @@ android {
     namespace = "com.netdisk.app"
     compileSdk = 35
 
-    // 签名真源固定（S-02 机制根治，2026-12-06）：debug key 纳入项目 signing/debug.keystore，
-    // 不再依赖 ~/.android/debug.keystore——后者在环境重置/换机时会重新随机生成，
-    // 导致覆盖安装报「签名不一致」。这是 Android 标准公开调试密钥
-    // （storepass=android, keyAlias=androiddebugkey, CN=Android Debug），非业务凭证（B-05 例外登记）。
+    // 签名真源（S-02 机制根治，2026-12-08 换私有 key）：私钥出库、落本机 0600 安全目录，
+    // 不进版本库——否则任何人 clone 到 keystore 即可用同款私钥重签，壳签名指纹校验形同虚设。
+    // 密码运行时从本机 0600 文件读（B-05：不写进版本库/不回显）。
+    // fail-closed：私有 key 缺失直接构建失败，严禁回退到公开 debug key。
     signingConfigs {
         getByName("debug") {
-            storeFile = rootProject.file("signing/debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+            val keyDir = File(System.getProperty("user.home"), ".codebuddy/security/irelease-key")
+            val ksFile = File(keyDir, "irelease.jks")
+            if (!ksFile.isFile) error("缺私有签名密钥 $ksFile——禁止回退到公开 debug key（C53 壳验签前提）")
+            storeFile = ksFile
+            storePassword = File(keyDir, "store.pass").readText().trim()
+            keyAlias = "irelease"
+            keyPassword = File(keyDir, "key.pass").readText().trim()
         }
     }
 
@@ -41,6 +44,17 @@ android {
         versionName = versionProps["versionName"]!!
         buildConfigField("String", "AUTHOR_ROLE", "\"author\"")
         buildConfigField("String", "APP_VERSION", "\"${versionProps["versionName"]}\"")
+        // C53 壳验签：期望签名指纹编译期从本机私有 key 算，源码不硬编码（换 key 自动同步）。
+        // keytool 输出 SHA256: xx:xx... 去冒号转小写即 apksigner 的证书摘要。
+        val certFp = providers.exec {
+            commandLine("keytool", "-list", "-v", "-keystore",
+                File(System.getProperty("user.home"), ".codebuddy/security/irelease-key/irelease.jks").absolutePath,
+                "-storepass", File(System.getProperty("user.home"), ".codebuddy/security/irelease-key/store.pass").readText().trim())
+        }.standardOutput.asText.get().let { out ->
+            Regex("SHA256:\\s*([0-9A-Fa-f:]{40,})").find(out)?.groupValues?.get(1)?.replace(":", "")?.lowercase() ?: ""
+        }
+        if (certFp.isEmpty()) error("C53 无法从私有 key 读取证书指纹")
+        buildConfigField("String", "EXPECTED_CERT_FP", "\"$certFp\"")
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }

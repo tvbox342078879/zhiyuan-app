@@ -1,0 +1,27 @@
+{
+  "version": "v0.2.58",
+  "desc": "infinity 第二次同栈崩溃架构根治：musicFullscreen 状态提升到 AppShell 顶层，MusicScreen 在滚动 Column 之外与 Box(fillMaxSize) 直接子级渲染、拿有限屏高。PipelineScreen 收 onOpenMusic 回调不再自己渲染 MusicScreen。判据 C1-C36",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.58/code51 + RELEASES 表顶占位行",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.58"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=51"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.58 | 51 |"}
+      ]
+    },
+    {
+      "id": "C36",
+      "desc": "二级全屏页脱离滚动 Column——musicFullscreen 提升 AppShell，PipelineScreen 内旧写法消失",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "var musicFullscreen by remember { mutableStateOf(false) }"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "onOpenMusic: () -> Unit"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "\"i Music\" -> onOpenMusic()"},
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "var musicOpen by remember"}
+      ]
+    }
+  ],
+  "boundary": "纯 UI 布局架构级修复，无后端/线路/榜单能力变更。第二次同栈崩溃实证：用户真机 2026-12-07 17:10 再报 java.lang.IllegalStateException: Vertically scrollable component was measured with an infinity maximum height constraints（栈 CheckScrollableContainerConstraints.kt:35 → LazyList.measure，最近慢操作 board.POST 4691ms）。判模式（B-15）：v0.2.57 改展开态播放框内 verticalScroll 完全不在这条崩溃链上——栈里崩的是根 LazyColumn 自身被 infinite 测量，modifier 链 fillMaxSize+padding。真根因：AppShell(MainActivity.kt:714-715) 给所有非首页 tab 套 Column(verticalScroll(pageScroll))，施加 infinite max height；musicOpen 埋在工坊 tab 的 PipelineScreen 内，`if(musicOpen){MusicScreen();return}` 的内部 return 切不断宿主 Column 布局约束（return 只退出 PipelineScreen 组合，MusicScreen 仍在该 Column 子树内），根 LazyColumn(fillMaxSize) 拿 infinity 必崩。机检假绿根因（病15）：check_scroll.py MusicScreen 白名单理由错误断言『独立全屏早退、不嵌 AppShell 外层 pageScroll』，把坏实现当安全理由放行。修法（S-02 机制级）：①musicFullscreen 状态提升到 AppShell 顶层；②MusicScreen 作为 Box(fillMaxSize) 直接子级、与滚动 Column 平级互斥渲染，拿有限屏高；③PipelineScreen 收 onOpenMusic 回调，删内部 musicOpen 状态与 MusicScreen 早退块；④check_scroll 白名单理由纠正 + 登记 5→3（精确化），新增 C36 锁死架构约束。v0.2.52-57 全部能力（黑名单/登录/线路/播客/体验修复/列表架构/展开态无内部滚动）保持。",
+  "previous": "v0.2.57"
+}

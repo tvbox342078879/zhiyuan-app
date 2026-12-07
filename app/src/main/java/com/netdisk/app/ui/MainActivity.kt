@@ -616,6 +616,11 @@ fun AppShell(baseRole: Role, license: LicenseInfo = LicenseInfo(), deviceId: Str
     val navOrder = remember { OrderStore.read(navCtx, "nav", listOf("首页", "云盘", "工坊", "中台", "权益", "宝藏")) }
     fun OrderStore.saveNav() = OrderStore.write(navCtx, "nav", navOrder)
     var tab by remember { mutableIntStateOf(0) }
+    // v0.2.58 架构根治：i Music 二级全屏页状态提升到 AppShell 顶层——渲染在 AppShell 滚动 Column
+    // 之外，直接拿 Box(fillMaxSize) 的有限屏高。旧实现把 musicOpen 埋在 PipelineScreen 内，
+    // 内部 return 切不断外层 Column(verticalScroll) 的 infinite max height 约束 → 根 LazyColumn
+    // 拿 infinity 必崩（两次真机未捕获崩溃实证，CheckScrollableContainerConstraints.kt:35）。
+    var musicFullscreen by remember { mutableStateOf(false) }
     // 浏览器式 tab 历史栈：◀ 回退 / ▶ 前进（主页↔云盘↔中台↔宝藏…都入栈）
     var tabHistory by remember { mutableStateOf(listOf(0)) }
     var tabCursor by remember { mutableIntStateOf(0) }
@@ -711,20 +716,30 @@ fun AppShell(baseRole: Role, license: LicenseInfo = LicenseInfo(), deviceId: Str
                 forward = { tabForward() },
             ))
 
-            Column(Modifier.padding(pad).fillMaxSize()
-                .then(if (tabs.getOrNull(tab) == "首页") Modifier else Modifier.verticalScroll(pageScroll))) {
-                when (tabs.getOrNull(tab)) {
-                    "首页" -> HomeScreen(deviceId, license,
-                        onGoPipeline = { goTab(tabs.indexOf("工坊")) },
-                        onGoProfile = { goTab(tabs.indexOf("权益")) },
-                        accountAuthor = accountAuthor, activeRole = activeRole)
-                    "云盘" -> NetDiskScreen(activeRole, deviceId)
-                    "工坊" -> PipelineScreen(deviceId, activeRole)
-                    "中台" -> ConsoleScreen(deviceId, activeRole, isAuthor)
-                    "权益" -> ProfileScreen(activeRole, license, deviceId, onLicense, authorBaseline, accountRole, displayRole,
-                        onTierChanged = { activeRole = roleOfTier(it) ?: baseRole },
-                        onRestoreAuthor = { activeRole = Role.AUTHOR })
-                    "宝藏" -> TreasureScreen(activeRole)
+            // v0.2.58 架构根治：i Music 二级全屏页在滚动 Column 之外渲染——
+            // 原实现嵌在工坊 tab 的 Column(verticalScroll) 内（PipelineScreen 内部 return 切不断宿主约束），
+            // 根 LazyColumn(fillMaxSize) 拿到 infinite max height → 真机崩溃两次。
+            // 这里把 musicFullscreen 分支提到 Box(fillMaxSize) 直接子级、与滚动 Column 平级互斥，
+            // MusicScreen 拿到 Box 的有限屏高；其余 tab 维持原 verticalScroll 结构不变。
+            if (musicFullscreen) {
+                MusicScreen(deviceId) { musicFullscreen = false }
+            } else {
+                Column(Modifier.padding(pad).fillMaxSize()
+                    .then(if (tabs.getOrNull(tab) == "首页") Modifier else Modifier.verticalScroll(pageScroll))) {
+                    when (tabs.getOrNull(tab)) {
+                        "首页" -> HomeScreen(deviceId, license,
+                            onGoPipeline = { goTab(tabs.indexOf("工坊")) },
+                            onGoProfile = { goTab(tabs.indexOf("权益")) },
+                            accountAuthor = accountAuthor, activeRole = activeRole)
+                        "云盘" -> NetDiskScreen(activeRole, deviceId)
+                        "工坊" -> PipelineScreen(deviceId, activeRole,
+                            onOpenMusic = { musicFullscreen = true })
+                        "中台" -> ConsoleScreen(deviceId, activeRole, isAuthor)
+                        "权益" -> ProfileScreen(activeRole, license, deviceId, onLicense, authorBaseline, accountRole, displayRole,
+                            onTierChanged = { activeRole = roleOfTier(it) ?: baseRole },
+                            onRestoreAuthor = { activeRole = Role.AUTHOR })
+                        "宝藏" -> TreasureScreen(activeRole)
+                    }
                 }
             }
             // v0.2.40 统一入口：悬浮操作说明——固定底栏上方、六板块共用，向上展开
@@ -4682,12 +4697,13 @@ private fun PipelineGrid(ctx: Context, role: Role, onOpen: (String) -> Unit) {
 }
 
 @Composable
-fun PipelineScreen(deviceId: String, role: Role) {
+fun PipelineScreen(deviceId: String, role: Role, onOpenMusic: () -> Unit) {
     var purifyOpen by remember { mutableStateOf(false) }   // 一级宫格 / 二级云盘净化步骤页
     var linkDownloadOpen by remember { mutableStateOf(false) } // P0 二级「链接下载」技能页（参考实现同源六环）
     var wordCheckOpen by remember { mutableStateOf(false) } // 二级违禁词检测页
     var harvestOpen by remember { mutableStateOf(false) }   // 二级源头采料页
-    var musicOpen by remember { mutableStateOf(false) }     // 二级音乐搜索页（七源内核）
+    // v0.2.58：musicOpen 状态提升到 AppShell 顶层（onOpenMusic 回调），本页不再持有——
+    // 根因：本页嵌在 AppShell 滚动 Column 内，内部渲染 MusicScreen 拿 infinite 高必崩。
     var link by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<StepResult>>(emptyList()) }
     var busy by remember { mutableStateOf(false) }
@@ -5020,7 +5036,7 @@ fun PipelineScreen(deviceId: String, role: Role) {
         if (autoLoadList && !busy) { autoLoadList = false; loadClean() }
     }
 
-    if (!purifyOpen && !linkDownloadOpen && !wordCheckOpen && !harvestOpen && !musicOpen) {
+    if (!purifyOpen && !linkDownloadOpen && !wordCheckOpen && !harvestOpen) {
         PipelineGrid(ctx, role) { name ->
             // v0.7.64 工坊入口全员可见，按矩阵锁定：链接下载/源头采料钻石+、违禁词黄金+、云盘净化全员
             val rk = pipelineRightKey(name)
@@ -5033,7 +5049,7 @@ fun PipelineScreen(deviceId: String, role: Role) {
                 "链接下载" -> linkDownloadOpen = true
                 "违禁词检测" -> wordCheckOpen = true
                 "源头采料" -> harvestOpen = true
-                "i Music" -> musicOpen = true
+                "i Music" -> onOpenMusic()   // v0.2.58：提到 AppShell 顶层全屏渲染，脱离滚动 Column
                 else -> purifyOpen = true
             }
         }
@@ -5051,10 +5067,8 @@ fun PipelineScreen(deviceId: String, role: Role) {
         SourceHarvestScreen { harvestOpen = false }
         return
     }
-    if (musicOpen) {
-        MusicScreen(deviceId) { musicOpen = false }
-        return
-    }
+    // v0.2.58：原 `if (musicOpen) { MusicScreen(); return }` 早退块删除——
+    // musicOpen 已提升到 AppShell，在本滚动 Column 之外渲染（内部 return 无法解除宿主 infinite 约束）。
     PageNavBack { purifyOpen = false }
     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {

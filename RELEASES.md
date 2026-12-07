@@ -5,6 +5,7 @@
 
 | 版本 | code | 日期 | 做了什么 · 为什么 | APK | md5 | 机检 |
 |---|---|---|---|---|---|---|
+| 0.2.58 | 51 | 2026-12-07 | infinity 第二次同栈崩溃架构根治：musicFullscreen 提升到 AppShell 顶层，MusicScreen 在滚动 Column 之外渲染拿有限屏高（旧实现埋在工坊 tab 的 verticalScroll 内，内部 return 切不断 infinite 约束）。判据C1-C36 | i安-v0.2.58-infinity架构根治-debug.apk | 8687743fba3635fe6c701374e0b6fe96 | ⏳ |
 | 0.2.57 | 50 | 2026-12-07 | infinity 崩溃根治：移除展开态播放框内部 verticalScroll，改普通 Column 随根 LazyColumn 整体滚动。判据C1-C35 | i安-v0.2.57-infinity崩溃根治-debug.apk | ce72dd1a965d0bf1357568e032818cff | ✅全绿 |
 | 0.2.56 | 49 | 2026-12-07 | 列表不显示架构级根治：根布局改单一 LazyColumn——顶部固定区包成 item{}、三态列表 itemsIndexed 同槽，去掉列表 weight(1f)/heightIn(min) 高度竞争（真机视频1000021061：折叠态也空白、状态条显示命中123首，证v0.2.55展开态限高非全因）。判据C1-C34自检34/34 | i安-v0.2.56-列表架构级修复-debug.apk | 89c9723199a9b168a88a8ec2987b9408 | ✅全绿 |
 | 0.2.55 | 48 | 2026-12-07 | 列表出不来根治：展开态播放框限高200dp+内部有界滚动，不再把下方曲目列表 weight(1f) 挤到0（真机视频实证：状态条显示30首但列表空白）。判据C1-C33自检33/33 | i安-v0.2.55-列表修复-debug.apk | 4e2ff6faa37fa232767aceb70bc29ab6 | ✅全绿 |

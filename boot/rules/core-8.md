@@ -19,12 +19,9 @@ enabled: true
 - **M1 真源登记**：每类事实只在一个文件权威定义。项目应维护一份「唯一真源登记表」；本文件是通用铁律条文的真源，用户级副本是安装副本、非真源（Git 永久历史为真源）。
 - **M2 引用不复制**：非真源处只写「文件 + §小节 / 编号」指针，不复制条款全文与数字；需强调就写"见 X §Y"。
 - **M3 受控词表**：近义/易混概念各登记**唯一所指**，禁的是跨层误用，不是消灭词本身（例：规则层称「基座」、技能层称「基建」、平台层称「底座」，三者分层并存）。**交付动作受控词（2026-12-08 修订，作废原"必须二选一明确问、分别点头"）**
-  - 推代码（默认必做，不问人）：commit/push 自己仓 main + hub inbox/iAn。未推 = 未交付。
-  - 发线上（自动，受闸）：publish.sh 门2（COS / GH Release / 更新清单）；须 deliver_gate rc=0 且 版本·清单·md5 三值一致，不符即 BLOCK，不问人。
-  - 推仓库（自动，受闸）：APK zip → WorkBuddy「资料库」→「我的资料」→「i安」→「APK」夹；
-      parent=7VFU0secUZrWXqsCtjUgqc  space=dPQlQDHy2BUBWH2Zecy8Kd  工具=宿主 LibraryUpload；
-      回执必带 node_id + parent_id，缺一按未交付。
-      不是百度网盘/bdpan/COS/GitHub；不是你 App 里的「云盘」「网盘转存」页；也不是豆包资料库。
+  - 推代码（默认必做，不问人）：commit/push 自己仓 `tvbox342078879/zhiyuan-app` 的 main + hub `inbox/iAn`。未推 = 未交付（D-01）。
+  - 发线上（自动，受闸）：`publish.sh` 门2（COS / GH Release / 更新清单）；须 `deliver_gate rc=0` 且 版本·清单·md5 三值一致，不符即 BLOCK，不问人。
+  - 推仓库（自动，受闸）：包/APK → WorkBuddy「资料库」→「我的资料」→「i安」夹；`parent=7VFU0secUZrWXqsCtjUgqc`、`space=dPQlQDHy2BUBWH2Zecy8Kd`，工具=宿主 `LibraryUpload`；回执必带 `node_id` + `parent_id`，缺一按未交付。不是百度网盘/bdpan/COS/GitHub；不是各仓 App 内的「云盘」「网盘转存」页；也不是豆包资料库。
   - 「推」单字仍禁用；判据不是"人点头"，是上面三条各自过闸。
 - **M4 编号命名空间**：`B-01…B-20`（基座）/ `V-xxx`（规则验证判据，见本文件各条尾注）/ `M-R###`（旧生态只读参照）/ `§x`（文件内小节）/ `第 x 章`·`20.x.y`（SOP）/ `M1…M7`（本元规则），各管一段，不跨用、不重号、不跳号。
 - **M5 变更连带 + 机检**：改真源后同步所有指针点；项目提供口径机检脚本时，**跑通才算完成**（断链 / 词表误用 / 编号越界 / 复制条款四类须全绿）。

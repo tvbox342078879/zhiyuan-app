@@ -56,6 +56,38 @@ EMPTY = {'repos': {}, 'last_repo': '', 'probe': {}, 'probe_by_event': {}, 'infli
 ENV_ID_FILE = 'ENV_ID.json'
 
 
+def _sync_brief(cb=None):
+    """读 STATE.json + remote.cache.json，生成 2 行版本/同步摘要，缺件降级「无法判定」（B-02）。
+    纯函数、只读、零联网（手机沙箱网络不可靠）；单次读两个本地 json < 5ms。
+    """
+    import json as _j
+    cb = cb or os.path.join(os.path.expanduser('~'), '.codebuddy')
+    st_p = os.path.join(cb, '.520_state', 'STATE.json')
+    ca_p = os.path.join(cb, '.520_state', 'remote.cache.json')
+    if not os.path.isfile(st_p):
+        return ['能力版本：无法判定（缺 STATE.json，装一次 install.sh 即生成）']
+    try:
+        st = _j.load(open(st_p, encoding='utf-8'))
+    except Exception:
+        return ['能力版本：无法判定（STATE.json 损坏）']
+    lines = ['能力版本：%s / commit %s / skills %d 个 / 装于 %s' % (
+        st.get('version') or '?', (st.get('commit') or '?')[:12],
+        (st.get('skills') or {}).get('count', 0), st.get('installed_at', '?'))]
+    rh = ''
+    if os.path.isfile(ca_p):
+        try:
+            rh = _j.load(open(ca_p, encoding='utf-8')).get('remote_head', '')
+        except Exception:
+            pass
+    if not rh:
+        lines.append('真源状态：无法判定（未跑 check_remote.sh）')
+    elif rh == st.get('commit'):
+        lines.append('真源状态：同版 ✓')
+    else:
+        lines.append('真源状态：落后 ⚠（远端 %s，处置见 check_remote.sh）' % rh[:12])
+    return lines
+
+
 def env_anchor(root):
     """读仓库根 ENV_ID.json，返回身份自报字段 dict；缺失/损坏/字段不全返回 None。
     判据对象=真函数读真文件；不查源码字符串存在（病15 识别范围=对象范围）。
@@ -412,6 +444,11 @@ def main():
         d['last_repo'] = root
         _save(d, probe, hit=True)
         msg = '⏭ 上一轮定的下一步（%s）：%s' % (os.path.basename(root), nxt[:400])
+        # 版本/同步摘要（跨模型接手第一屏即知装的是哪版、落没落后；缺件标无法判定，不编造）
+        try:
+            msg += '\n' + '\n'.join(_sync_brief())
+        except Exception:
+            pass  # 永不拦截：摘要失败不影响主锚点
         # 环境身份锚：报家门 + last_repo 回退显式标未对齐（不再静默串仓）。
         _ea = env_anchor(root)
         if _ea:

@@ -53,7 +53,7 @@ TOKENS_COUNT = 65       # source_deep.json 63 域 tool_tokens 去重实测数
 # W8-D：frida-server + linux-tools arm64 上游只读二进制实体（保真归档，非本仓运行时）
 RUNTIME_DIR = os.path.join(ASSETS_DIR, 'runtime_assets')
 RUNTIME_MANIFEST = os.path.join(ASSETS_DIR, 'runtime_assets_manifest.json')
-RUNTIME_COUNT = 8       # 同一 APK 解出的实体文件数（唯一真源，manifest 自洽校验）
+RUNTIME_COUNT = 7       # git 实际跟踪的实体数（cacert.pem 被 *.pem 规则有意排除，见 manifest.missing；W8 口径自洽）
 
 # 26 个工具名：tools/list 实测顺序（唯一真源，不复制文档枚举）
 TOOLS_26 = [

@@ -27,7 +27,8 @@
    - install.sh 幂等：已装过的技能/接线不覆盖、不重复；**装完必须开新会话**才加载规则/钩子。
    - 兜底（COS 不可用）：`git clone https://github.com/tvbox342078879/zhiyuan-app`；520 能力走 520pro `bash bootstrap.sh <repo> full ~/520pro --install`（或 `bash install.sh --user-skill`）。
    - **同步硬闸（源头纪律，2026-12-07 加）**：520pro 真源一动，必须先 `bash scripts/judge_sync.sh`（全量同步 judge 根并盖 `.SOURCE_STAMP`：真源 HEAD + 479 文件 sha256）再 `bash scripts/boot_snapshot.sh`；后者上传前强制验戳，过期/戳不符/真源不可读一律拒传（FRESH 0 / STALE 1 / CANNOT 2），从源头杜绝"改了 520 没同步"的旧包上 COS。`bash boot/scripts/check_boot_fresh.sh` 可单独验同源。
-   - 快照刷新（有实质变更后各跑一次）：`bash scripts/repo_snapshot.sh`（仓）+ `bash scripts/boot_snapshot.sh`（520 引导包）；均零参数、公网 200 验证。
+   - 快照刷新（有实质变更后各跑一次）：`bash scripts/repo_snapshot.sh`（仓）+ `bash scripts/boot_snapshot.sh`（520 引导包）；均零参数、公网 200 验证。上传正门会生成包内 `BOOT_MANIFEST.json`+`SHA256SUMS` 并旁挂 `.sha256`（公共读），下载后 `sha256sum -c` 自证；回写 `docs/deployments.md` + 打 tag `520/vX`。
+   - **跨模型接手四值（2026-12-07 加）**：装完 `~/.codebuddy/.520_state/STATE.json` 自动写版本/commit/包sha/刷包时间/skills 摘要；首屏 `next_anchor` 注入「能力版本 / 真源状态」，缺件标「无法判定」不编造。新会话第一步必跑 `bash ~/.codebuddy/scripts/check_remote.sh`（0 SYNCED / 1 BEHIND / 2 CANNOT），BEHIND 按上条同步链处置。交付前置检查 `bash ~/.codebuddy/scripts/preflight.sh`（7 项三态，只报告不改环境）；加固部署用 `~/.codebuddy/scripts/deploy.sh`（幂等/校sha/不覆盖未提交）。完整细化方案见 `docs/施工_跨模型同步交接.md`。
 2. 读真源五件套  → 本文件 → **~/.codebuddy/PANORAMA.md（520 全景必读：规则/技能/钩子/判据/项目/资产/接着做 X）** → PROGRESS.md（进度） → RELEASES.md（版本台账，表顶=最新） → docs/项目地图.md（文件指针）
 3. 看近期提交    → git log -5（commit 格式：vX 做了什么 · 为什么）
 4. 对齐全局规则  → 第 1 步已装到 ~/.codebuddy；细节见第 2 节（core-8 / 施工纪律从哪读、判据在哪）

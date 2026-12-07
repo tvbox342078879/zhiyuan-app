@@ -48,7 +48,8 @@ _n=$(ls -1 "$CB"/hooks/*.py 2>/dev/null | wc -l | tr -d ' ')
 echo "  ✓ 钩子脚本 $_n 个（覆盖为包内版本，均 chmod +x）"
 
 echo
-echo "[3/5] 双核三技能 → $CB/skills（B-16：缺一即崩，幂等补装）"
+echo "[3/5] 全量技能 → $CB/skills（B-16：双核三技能硬依赖；其余从 judge 树补装，零联网）"
+# 3a 三件套（硬依赖，包内 skills/ 直接带）
 for s in probe-hub tvbox-core learn-hub; do
   if [ -d "$CB/skills/$s" ]; then
     echo "  · $s 已存在，跳过（保护现场运行时数据）"
@@ -57,6 +58,7 @@ for s in probe-hub tvbox-core learn-hub; do
     echo "  ✓ $s 已装"
   fi
 done
+echo "  · 技能总数：$(find "$CB/skills" -maxdepth 1 -type d | wc -l | tr -d ' ')（judge 补装见 [4.6/5]）"
 
 echo
 echo "[4/5] 全景导览 → $CB/PANORAMA.md（新会话必读：520 全生态 + 三类活入口）"
@@ -85,15 +87,41 @@ if [ ! -d "$CB/judge/.git" ]; then
 fi
 echo "  ✓ judge 根已装（hooks/verify/docs/规则/技能执行体）"
 
-# 同源硬闸执行体：自检/上传靠它判包是否等于 520pro 真源 commit（改了没同步就现形）
-mkdir -p "$CB/scripts"
-cp "$PKG/scripts/check_boot_fresh.sh" "$CB/scripts/check_boot_fresh.sh"
-chmod +x "$CB/scripts/check_boot_fresh.sh"
-echo "  ✓ 同源校验脚本已装 → scripts/check_boot_fresh.sh"
+# [4.6/5] judge 树补装全量技能（必须在 judge 落盘之后——首跑曾把补装放在 [3/5] 致 judge 尚不存在、全跳过）
+# 通用层 18 + 能力层 3，已存在一律跳过，绝不覆盖现场运行时数据（幂等）。
+SKIPPED=""
+_installed=0
+for d in "$CB"/judge/通用层/skills/* "$CB"/judge/能力层/tvbox/skills/*; do
+  [ -d "$d" ] || continue
+  s="$(basename "$d")"
+  case "$s" in probe-hub|tvbox-core|learn-hub) continue ;; esac
+  if [ -d "$CB/skills/$s" ]; then SKIPPED="$SKIPPED $s"; continue; fi
+  mkdir -p "$CB/skills/$s"
+  cp -r "$d/." "$CB/skills/$s/"
+  _installed=$((_installed+1))
+  echo "  ✓ $s（judge 树补装）"
+done
+[ -n "$SKIPPED" ] && echo "  · 已存在跳过：$SKIPPED"
+echo "  · 补装 $_installed 个，技能总数：$(find "$CB/skills" -maxdepth 1 -type d | wc -l | tr -d ' ')"
 
-# probe-hub 的 probe.py 硬编码从 ~/.codebuddy/skills/{space-hub,inspect-hub}/scripts import
-# （生态联动门面 file_to_janitor/register_monitor）。judge 判据要跑通、探源司联动要生效，
-# 这两个共享库必须在安装根就位——从 judge 内已带的完整技能树拷，零联网。
+# agents/commands/tvbox 正门注册（有则装、无则明示跳过——真源无 tvbox/ 目录）
+for spec in "agents:能力层/tvbox/agents" "commands:能力层/tvbox/commands"; do
+  dst="${spec%%:*}"; rel="${spec#*:}"
+  if [ -d "$CB/judge/$rel" ]; then
+    mkdir -p "$CB/$dst"
+    cp -f "$CB/judge/$rel"/* "$CB/$dst"/ 2>/dev/null
+    echo "  ✓ $dst 已装（$(ls -1 "$CB/$dst" | wc -l | tr -d ' ') 项）"
+  else
+    echo "  · $dst 无源（judge/$rel 不存在），跳过"
+  fi
+done
+if [ -d "$CB/judge/能力层/tvbox/tvbox" ]; then
+  mkdir -p "$CB/tvbox" && cp -rf "$CB/judge/能力层/tvbox/tvbox/." "$CB/tvbox/" && echo "  ✓ tvbox 已装"
+else
+  echo "  · tvbox 无源（真源未带该目录），跳过"
+fi
+
+# 联动库 space-hub/inspect-hub（probe.py import 依赖，原位置在 judge 之后）
 for lib in space-hub inspect-hub; do
   if [ -d "$CB/judge/通用层/skills/$lib/scripts" ] && [ ! -d "$CB/skills/$lib" ]; then
     mkdir -p "$CB/skills/$lib"
@@ -101,6 +129,22 @@ for lib in space-hub inspect-hub; do
     echo "  ✓ 联动库 $lib 已装（probe.py import 依赖）"
   fi
 done
+
+# 同步工具链执行体：同源校验 + 四值对账 + 前置检查 + 部署态写入（让下个模型开机即知版本）
+mkdir -p "$CB/scripts"
+for tool in check_boot_fresh.sh check_remote.sh preflight.sh deploy.sh emit_state.py; do
+  if [ -f "$PKG/scripts/$tool" ]; then
+    cp "$PKG/scripts/$tool" "$CB/scripts/$tool"
+    chmod +x "$CB/scripts/$tool"
+    echo "  ✓ 工具已装 → scripts/$tool"
+  fi
+done
+# 包身份 manifest 落到安装根，供 emit_state/check_remote 读取（commit 即包对应真源）
+[ -f "$PKG/BOOT_MANIFEST.json" ] && cp "$PKG/BOOT_MANIFEST.json" "$CB/BOOT_MANIFEST.json"
+# 部署态 STATE.json：版本/commit/包sha/刷包时间/skills 摘要（四值机器可读，W1）
+python3 "$CB/scripts/emit_state.py" "$CB" "" 2>/dev/null \
+  && echo "  ✓ 部署态 STATE.json 已写" \
+  || echo "  · 部署态写入 CANNOT（不阻断能力安装）"
 
 echo
 echo "[5/5] 钩子接线 → $CB/settings.json（幂等，按 事件+matcher+command 去重）"

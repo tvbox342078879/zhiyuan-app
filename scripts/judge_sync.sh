@@ -35,6 +35,15 @@ def nocache(base):
 for name in ('hooks', 'verify', 'docs'):
     fresh(os.path.join(src, name), os.path.join(dst, name))
 
+# 1b. 包内 hooks/ 同步（install.sh 从这里装钩子到 ~/.codebuddy/hooks，
+#     与 judge/hooks 是两份用途不同的副本——漏同步会让首屏版本注入等改动只进 judge 不进安装）。
+#     排除 __pycache__，保留包内特有脚本不覆盖（只覆盖真源同名的 .py）。
+_hooks = os.path.join(os.path.dirname(dst), 'hooks')
+os.makedirs(_hooks, exist_ok=True)
+for f in os.listdir(os.path.join(src, 'hooks')):
+    if f.endswith('.py'):
+        shutil.copy2(os.path.join(src, 'hooks', f), os.path.join(_hooks, f))
+
 # 2. 根级文件：判据/安装/配置依赖
 for f in ('MANIFEST.json','secret_scan.py','experience_recurrence.json','install.sh',
           'verify.sh','bootstrap.sh','sync_phone_directive.py','pack_skills.py',
@@ -53,6 +62,13 @@ c = os.path.join(src,'能力层','tvbox','CODEBUDDY.md')
 if os.path.isfile(c): shutil.copy2(c, os.path.join(dst,'能力层','tvbox','CODEBUDDY.md'))
 for f in os.listdir(os.path.join(src,'能力层','tvbox','rules')):
     shutil.copy2(os.path.join(src,'能力层','tvbox','rules',f), os.path.join(dst,'能力层','tvbox','rules',f))
+
+# 3b. 能力层 agents/commands（tvbox 正门注册，W6 补装依赖）
+# 真源位置：能力层/tvbox/{agents,commands}，装到 judge 同名路径供 boot/install.sh 取用。
+for sub in ('agents','commands'):
+    s = os.path.join(src,'能力层','tvbox',sub)
+    if os.path.isdir(s):
+        fresh(s, os.path.join(dst,'能力层','tvbox',sub))
 
 # 4. 技能树完整（唯一排除：foundry-core/assets 232M 大材料，判据不用）
 for srcroot, dstroot in ((os.path.join(src,'通用层','skills'), os.path.join(dst,'通用层','skills')),

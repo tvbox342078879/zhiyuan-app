@@ -1,0 +1,21 @@
+{
+  "schema": "520-boot-manifest/1",
+  "version": "0.8.89",
+  "commit": "498645aa23f880a80cd2b7176866d047b7607fab",
+  "built_at": "2026-12-07T03:12:56Z",
+  "payload": {
+    "files": 672,
+    "sha256": "c6b371fbe0137b40c471afe722a4a343c25280897f9696c972e3e267e4c6e385"
+  },
+  "counts": {
+    "skills": 3,
+    "hooks": 11,
+    "rules": 2,
+    "judge_tests": 62
+  },
+  "skills": [
+    "learn-hub",
+    "probe-hub",
+    "tvbox-core"
+  ]
+}

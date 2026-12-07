@@ -25,10 +25,14 @@ def fresh(s, d):
     if os.path.isdir(d): shutil.rmtree(d)
     shutil.copytree(s, d)
 
+# 运行时现场数据（本机写、git 跟踪 0）：不随判据镜像进包，否则每次自检生成新快照
+# 让包/工作区 perpetual 脏、戳随每次跑动漂移。与 install.sh 的 RUNTIME_DIRS 纪律同源。
+RUNTIME_DIRS = ('__pycache__', 'snapshots', 'cache', 'logs', '.cache')
+
 def nocache(base):
     for root, dirs, files in os.walk(base):
         for x in list(dirs):
-            if x == '__pycache__':
+            if x in RUNTIME_DIRS:
                 shutil.rmtree(os.path.join(root, x)); dirs.remove(x)
 
 # 1. 目录级全量：hooks / verify / docs
@@ -105,7 +109,7 @@ import subprocess, hashlib
 head = subprocess.check_output(['git','-C',src,'rev-parse','HEAD'], text=True).strip()
 entries = []
 for root, dirs, fs in os.walk(dst):
-    dirs[:] = [d for d in dirs if d not in ('.git','__pycache__')]
+    dirs[:] = [d for d in dirs if d not in ('.git',) + RUNTIME_DIRS]
     for f in fs:
         p = os.path.join(root, f)
         rel = os.path.relpath(p, dst)

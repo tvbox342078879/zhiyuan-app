@@ -1,6 +1,6 @@
 {
-  "plan_version": "v1.1",
-  "updated_at": "2026-12-08T04:40+08:00",
+  "plan_version": "v1.2",
+  "updated_at": "2026-12-08T05:40+08:00",
   "updated_by": "",
   "items": {
     "R-1": {
@@ -10,10 +10,10 @@
       "at": "2026-12-08T04:36+08:00"
     },
     "R-2": {
-      "status": "TODO",
-      "evidence": "",
-      "by": "",
-      "at": ""
+      "status": "PASS",
+      "evidence": "file:verify/handoff_ledger.py:1",
+      "by": "iAn",
+      "at": "2026-12-08T05:40+08:00"
     },
     "R-3": {
       "status": "TODO",

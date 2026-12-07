@@ -146,6 +146,54 @@ python3 "$CB/scripts/emit_state.py" "$CB" "" 2>/dev/null \
   && echo "  ✓ 部署态 STATE.json 已写" \
   || echo "  · 部署态写入 CANNOT（不阻断能力安装）"
 
+# ★ v4 S4-B3（2026-12-07）：安装期印记 ENV_ID.json + cat-file 验戳 + ls-remote 落后黄。
+#   反判据：把包内 commit 改成 deadbeef → 有仓可验时必须非 0 退出（exit 3）。
+#   无 git 仓（纯引导包单独解压）→ 记「无法判定」黄，不阻断，不假装可追溯。
+python3 - "$PKG" "$CB" <<'PY' 2>/dev/null
+import json, os, sys, datetime, subprocess
+pkg, cb = sys.argv[1:3]
+man_p = os.path.join(pkg, 'BOOT_MANIFEST.json')
+try:
+    man = json.load(open(man_p, encoding='utf-8'))
+except Exception:
+    man = {}
+commit = man.get('commit') or ''
+version = man.get('version') or ''
+env = {'boot_commit': commit, 'boot_version': version,
+       'pkg_sha256': (man.get('payload') or {}).get('sha256') or '',
+       'installed_at': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')}
+json.dump(env, open(os.path.join(cb, 'ENV_ID.json'), 'w'), ensure_ascii=False, indent=1)
+print('  ✓ ENV_ID.json 已写（boot_commit=%s）' % (commit[:12] or '空'))
+# 验戳仓候选：显式 REPO_FOR_STAMP > 包同级解压仓 > cwd
+cands = [os.environ.get('REPO_FOR_STAMP'), os.path.dirname(pkg), os.getcwd()]
+repo = next((c for c in cands if c and os.path.isdir(os.path.join(c, '.git'))), None)
+if not repo:
+    print('  ⚠ 印记可追溯性无法判定（无 git 仓可验），不阻断')
+elif not commit:
+    print('  ⚠ 包内无 commit 印记，无法判定，不阻断')
+else:
+    r = subprocess.run(['git', '-C', repo, 'cat-file', '-e', commit + '^{commit}'],
+                       capture_output=True)
+    if r.returncode != 0:
+        print('  ✗ 包不可追溯：commit %s 在 %s 解析不到' % (commit[:12], repo))
+        sys.exit(3)
+    print('  ✓ 印记 commit %s 可在仓内解析' % commit[:12])
+    # ls-remote 落后黄（超时/不可达不阻断）
+    try:
+        rr = subprocess.run(['git', '-C', repo, 'ls-remote', 'origin', 'refs/heads/main'],
+                            capture_output=True, text=True, timeout=12)
+        remote = (rr.stdout.split() or [''])[0]
+        if remote and remote != commit:
+            cnt = subprocess.run(['git', '-C', repo, 'rev-list', '--count',
+                                  commit + '..' + remote], capture_output=True, text=True)
+            n = cnt.stdout.strip()
+            print('  ⚠ 包印记落后远端 %s 个 commit（黄，不阻断）' % (n or '?'))
+    except Exception:
+        print('  · 远端比对无法判定（超时/不可达），不阻断')
+PY
+_stamp_rc=$?
+[ "$_stamp_rc" -eq 3 ] && { echo "✗ 安装中止：包不可追溯（B3 验戳 exit 3）"; exit 3; }
+
 echo
 echo "[5/5] 钩子接线 → $CB/settings.json（幂等，按 事件+matcher+command 去重）"
 python3 - "$PKG/settings.hooks.json" "$CB/settings.json" "$CB" <<'PY' 2>/dev/null

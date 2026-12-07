@@ -33,6 +33,22 @@ for f in install.sh selfcheck.sh settings.hooks.json rules/core-8.md rules/施�
 done
 echo "  ✓ 关键件齐全"
 
+# A3+D2：规则副本同源硬断言——boot/rules/* 必须与 judge/通用层/rules/* 逐字相同。
+# 手改 boot/rules 一个空格即 FAIL 拒绝上传，从源头堵"改副本不改真源"的假闭环。
+python3 - "$SRC" <<'PY'
+import hashlib, os, sys
+root = sys.argv[1]
+for f in ('core-8.md', '施工纪律.md'):
+    a = os.path.join(root, 'rules', f)
+    b = os.path.join(root, 'judge', '通用层', 'rules', f)
+    ha = hashlib.sha256(open(a,'rb').read()).hexdigest()
+    hb = hashlib.sha256(open(b,'rb').read()).hexdigest()
+    if ha != hb:
+        print('FAIL|规则副本分叉：%s (%s != %s)——先跑 judge_sync.sh 从真源覆盖' % (f, ha[:12], hb[:12]))
+        sys.exit(1)
+print('  ✓ 规则副本同源（boot/rules == judge/通用层/rules）')
+PY
+
 echo "=== [2/6] 包内 SHA256SUMS + BOOT_MANIFEST.json（身份可追溯）==="
 python3 - "$SRC" <<'PY'
 import hashlib, json, os, subprocess, sys, datetime
@@ -55,7 +71,14 @@ if os.path.isfile(stamp):
     head = open(stamp).readline().strip().split('=',1)[-1]
 def cnt(pred): return sum(1 for l in lines if pred(l.split('  ',1)[-1].replace(os.sep,'/')))
 skills_dir = os.path.join(root,'skills')
-skills = sorted(os.listdir(skills_dir)) if os.path.isdir(skills_dir) else []
+skills = sorted(n for n in os.listdir(skills_dir)
+                if os.path.isdir(os.path.join(skills_dir,n))) if os.path.isdir(skills_dir) else []
+# C2：包内实装数与装完后可达数分字段，不再用 skills 一个词同时表达两件事
+jg = os.path.join(root,'judge','通用层','skills')
+jc = os.path.join(root,'judge','能力层','tvbox','skills')
+judge_generic = sorted(n for n in os.listdir(jg) if os.path.isdir(os.path.join(jg,n))) if os.path.isdir(jg) else []
+judge_cap = sorted(n for n in os.listdir(jc) if os.path.isdir(os.path.join(jc,n))) if os.path.isdir(jc) else []
+installed_after = sorted(set(skills) | set(judge_generic) | set(judge_cap))
 man = {
   'schema': '520-boot-manifest/1',
   'version': open(os.path.join(root,'judge','VERSION'), encoding='utf-8').read().strip()
@@ -64,14 +87,22 @@ man = {
   'built_at': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
   'payload': {'files': len(lines),
               'sha256': hashlib.sha256('\n'.join(lines).encode()).hexdigest()},
-  'counts': {'skills': len(skills), 'hooks': cnt(lambda r: r.startswith('hooks/') and r.endswith('.py')),
-             'rules': cnt(lambda r: r.startswith('rules/')),
-             'judge_tests': cnt(lambda r: '/verify/tests/test_' in r and r.endswith('.py'))},
+  'counts': {
+    'pack_skills': len(skills),
+    'judge_generic_skills': len(judge_generic),
+    'judge_capability_skills': len(judge_cap),
+    'installed_after_install': len(installed_after),
+    'hooks': cnt(lambda r: r.startswith('hooks/') and r.endswith('.py')),
+    'rules': cnt(lambda r: r.startswith('rules/')),
+    'judge_tests': cnt(lambda r: '/verify/tests/test_' in r and r.endswith('.py')),
+  },
   'skills': skills,
+  'skills_after_install': installed_after,
 }
 json.dump(man, open(os.path.join(root,'BOOT_MANIFEST.json'),'w'), ensure_ascii=False, indent=2)
-print('MANIFEST_OK commit=%s files=%d hooks=%d judge_tests=%d' %
-      (head[:12], len(lines), man['counts']['hooks'], man['counts']['judge_tests']))
+print('MANIFEST_OK commit=%s files=%d hooks=%d judge_tests=%d pack_skills=%d installed=%d' %
+      (head[:12], len(lines), man['counts']['hooks'], man['counts']['judge_tests'],
+       man['counts']['pack_skills'], man['counts']['installed_after_install']))
 PY
 
 echo "=== [3/6] 打包（boot/ 为顶层目录）==="

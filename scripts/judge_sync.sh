@@ -125,7 +125,24 @@ for root, dirs, fs in os.walk(dst):
         entries.append('%s %s' % (rel, hashlib.sha256(open(p,'rb').read()).hexdigest()))
 with open(os.path.join(dst, '.SOURCE_STAMP'), 'w') as fh:
     fh.write('git_head=%s\nfiles=%s\n' % (head, ','.join(entries)))
-print(f'JUDGE_SYNC_OK tests={n} git_head={head[:12]} stamped_files={len(entries)}')
+
+# 6. A3+C2：规则副本同源——boot/rules/* 由真源单向覆盖（禁止手改），并与 judge 副本 sha 断言一致。
+#    两本 core-8 若不同源，boot_snapshot.sh 的 [1/6] 闸会 FAIL 拒绝上传（见该脚本同源断言）。
+_boot = os.path.dirname(dst)                       # zhiyuan-app/boot
+_boot_rules = os.path.join(_boot, 'rules')
+os.makedirs(_boot_rules, exist_ok=True)
+for f in ('core-8.md', '施工纪律.md'):
+    _s = os.path.join(src, '通用层', 'rules', f)
+    if not os.path.isfile(_s):
+        print('FAIL|真源缺规则 %s' % _s); sys.exit(1)
+    shutil.copy2(_s, os.path.join(_boot_rules, f))   # 单向覆盖：副本只读，改真源
+    _a = os.path.join(_boot_rules, f)
+    _b = os.path.join(dst, '通用层', 'rules', f)
+    ha = hashlib.sha256(open(_a, 'rb').read()).hexdigest()
+    hb = hashlib.sha256(open(_b, 'rb').read()).hexdigest()
+    if ha != hb:
+        print('FAIL|规则副本分叉：%s (%s != %s)' % (f, ha[:12], hb[:12])); sys.exit(1)
+print(f'JUDGE_SYNC_OK tests={n} git_head={head[:12]} stamped_files={len(entries)} rules_synced=2')
 PY
 
 echo "=== judge 体积 ==="

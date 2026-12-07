@@ -1,0 +1,47 @@
+{
+  "schema": "520-boot-manifest/1",
+  "version": "0.8.89",
+  "commit": "a458842678ca56689af26d378795736f516d360b",
+  "built_at": "2026-12-07T09:51:33Z",
+  "payload": {
+    "files": 678,
+    "sha256": "2fc38d0a113d6ab9aa9293d378a85c27fb16f4055c40f68ab1c25d75c29b1880"
+  },
+  "counts": {
+    "pack_skills": 3,
+    "judge_generic_skills": 18,
+    "judge_capability_skills": 3,
+    "installed_after_install": 21,
+    "hooks": 11,
+    "rules": 2,
+    "judge_tests": 63
+  },
+  "skills": [
+    "learn-hub",
+    "probe-hub",
+    "tvbox-core"
+  ],
+  "skills_after_install": [
+    "ad-audit",
+    "artifact-store",
+    "cred-vault",
+    "diag-ops",
+    "download-probe",
+    "foundry",
+    "foundry-core",
+    "inspect-hub",
+    "learn-hub",
+    "machine-bootstrap",
+    "market-verify",
+    "pan-registry",
+    "probe-hub",
+    "push-safe",
+    "seagull-pentest",
+    "share-parser",
+    "skill-sync-check",
+    "space-hub",
+    "transfer-poll",
+    "tvbox-core",
+    "tvbox-pipeline"
+  ]
+}

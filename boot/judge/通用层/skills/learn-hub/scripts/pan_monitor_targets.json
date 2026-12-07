@@ -1,0 +1,14 @@
+{
+ "version": 1,
+ "targets": [
+  {
+   "url": "https://pan.baidu.com/s/1gxx4dLYNgdd1tDrdTxzvQQ?pwd=1234",
+   "passcode": "1234",
+   "cadence": "每周",
+   "next_due": "2026-11-25T01:13:25Z",
+   "last_fingerprint": "",
+   "known_fids": [],
+   "status": "new"
+  }
+ ]
+}

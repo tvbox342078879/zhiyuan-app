@@ -1,0 +1,31 @@
+{
+  "version": "v0.2.53",
+  "desc": "播客第二批：第三态 🎙播客（标题后切换条，不新增卡片）+ 真中文精简库 3145 档 + RSS 剧集门面。判据 C1-C31 自检 31/31",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.53/code46 + RELEASES 表顶占位行",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.53"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=46"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.53 | 46 |"}
+      ]
+    },
+    {
+      "id": "C31",
+      "desc": "播客第二批：第三态 topTab==2 + 精简库 + RSS 剧集门面 + 真中文过滤",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "🎙播客"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "topTab == 2"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "itemsIndexed(podcastList)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "cmd_music_podcast_episodes"},
+        {"type": "exists", "file": "app/src/main/java/com/netdisk/app/control/PodcastRepo.kt"},
+        {"type": "exists", "file": "app/src/main/assets/podcast_rank.json"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "def podcast_episodes"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "def cmd_music_podcast_episodes"}
+      ]
+    }
+  ],
+  "boundary": "播客第二批：radiohub.db podcasts 表全为 iTunes 美国区快照(country=USA)，无「中国区」字段；真中文用「含汉字且无日语假名」严格筛 3145 档（原始 5 万档里含汉字 3822 档，排除日语节目后 3189，去重 feed 后 3145），六分类为音乐/新闻/文化/商业/科技/生活，未登记 genre 归生活（不设「其他/未分类」）。封面 URL 不入 assets（运行时色块替代）以压体积至 439KB。剧集直链由 Python xml.etree 解析 RSS item>enclosure，真机实测喜马拉雅 album feed 12/12 全 HTTP 200、解析出 2000 items 的 m4a 直链（ExoPlayer 支持）；RTHK/Anchor 部分源本机 TLS 失败(IP/握手级)三态如实报 UNKNOWN，不伪造。播客库本地只读不联网，剧集拉取走 IO 线程，播放复用宿主 ExoPlayer 不新增卡片。feed 为 7 周前快照，部分流可能失效，端侧点击时拉最新 RSS 即为活链；三态诚实：feed 不可达/非 XML/无音频剧集均如实报。真机链（播客点击拉剧集起播）需用户配合验证。未推仓库/未推远端。",
+  "previous": "v0.2.52"
+}

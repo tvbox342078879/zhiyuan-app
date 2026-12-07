@@ -1,0 +1,50 @@
+{
+  "version": "v0.2.50",
+  "desc": "榜单不可用修复：pickAliveBoard 有效组合过滤条件反转（只把榜支持的平台加入试拉队列）、去 take(12) 全量试拉避免网易429挤占队列、首曲取链失败自动续播3次；同步判据锚点 C19/C25",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.50/code43 + RELEASES 占位行",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.50"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=43"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.50 | 43 |"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "榜单组合过滤修复：不支持的平台不再入队（修 [ACG榜]暂无该平台榜刷屏）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "if (!b.support(pid)) return@forEach   // 只把该榜真正支持的平台加入试拉队列"},
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "if (b.support(pid) && selPlatform.isNotBlank()"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "全量试拉：去掉 take(12)，网易429快速失败不阻塞其余活榜",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "for ((pid, b) in combos) {"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "网易 429 快速失败不阻塞"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "进页即在播：自动起播首曲取链失败续试下一首（上限3次），手点歌不续播",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "playTrack(0, autoNext = 3)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "autoNext: Int = 0"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "自动续试下一首"}
+      ]
+    },
+    {
+      "id": "C5",
+      "desc": "判据锚点同步（M5连带）：C19锁全量试拉、C25锁自动续播，selftest 25/25",
+      "checks": [
+        {"type": "contains", "file": "verify/ui_word_check.py", "needle": "for ((pid, b) in combos)"},
+        {"type": "contains", "file": "verify/ui_word_check.py", "needle": "playTrack(0, autoNext ="}
+      ]
+    }
+  ],
+  "boundary": "未真机验证：修复后榜单真能拉到、进页即在播/失败续播待装包确认。线路测活结论（本轮真机实测非空判定）：榜单 QQ/酷狗/酷我/汽水/抖音 5平台 ok|30 全活；网易60s榜 429 为本机IP级限流（主域/备用域/换UA均429），非代码坏、真机未必；取链 migu/kuwo/5sing/gray 全活、kugou部分付费但有OK链兜底、qq只搜不取（设计如此已沉底）；netease搜索 weapi 返回空body（自研AES/RSA无cookie被风控），属长期不可用源，url_best 已有多源兜底、状态机已令其沉底，本轮不强修。未改取链引擎/后端shim。G9占位行按ship.sh:64正解写。",
+  "previous": "v0.2.49"
+}

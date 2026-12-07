@@ -1,0 +1,58 @@
+{
+  "version": "v0.2.46",
+  "desc": "i Music 三修：灵动岛归位(窗口级Popup)+榜单扩到38个(六平台)+酷我/汽水真榜(抖音*同源)",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.46/code39",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.46"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=39"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.46 | 39 |"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "灵动岛归位：弃用嵌滚动容器的 Box(fillMaxSize)+TopCenter，改窗口级 Popup 固定屏幕顶部",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "import androidx.compose.ui.window.Popup"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "alignment = Alignment.TopCenter"},
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter)"},
+        {"type": "contains", "file": "verify/ui_word_check.py", "needle": "C13灵动岛归位"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "六平台 chip：网易云/QQ/酷狗/酷我/汽水/抖音*(汽水同源)",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "\"douyin\", \"抖音*\""},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "汽水同源"},
+        {"type": "contains", "file": "verify/ui_word_check.py", "needle": "C11六平台"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "榜单扩到38个 + 横滑 + 按平台 ID 映射 + 无对应榜诚实提示",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "horizontalScroll(rememberScrollState())"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "fun support(p: String)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "换榜单或平台"},
+        {"type": "contains", "file": "verify/ui_word_check.py", "needle": "C12几十榜"}
+      ]
+    },
+    {
+      "id": "C5",
+      "desc": "后端六源榜(+汽水/酷我/抖音alias) + 字节系曲目 best 兜底取链",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "def _rank_qishui"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "def _rank_kuwo"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "kbangserver.kuwo.cn/ksong.s"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "api.qishui.com/luna/pc/charts"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/MusicRepo.kt", "needle": "best(track.name, track.artist)"},
+        {"type": "contains", "file": "verify/ui_word_check.py", "needle": "C14后端六源兜底"}
+      ]
+    }
+  ],
+  "boundary": "未真机验证：灵动岛 Popup 顶部落点/拖动/展开 morph 视觉待装包确认；榜单接口依赖外网，六源本沙箱实测各30首，真机出口 IP 若被风控会走 ERR/UNKNOWN 明示不伪造；抖音官方榜接口不可用，抖音*以汽水同源替代(字节 track_id 通用)；字节系曲目(qishui/抖音*)取链走 best 全网搜歌兜底，非字节官方直链；历史解锁/播放/数据契约未改",
+  "previous": "v0.2.45"
+}

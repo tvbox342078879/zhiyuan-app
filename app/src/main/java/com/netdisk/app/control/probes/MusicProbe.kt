@@ -11,18 +11,18 @@ import com.netdisk.app.core.OpResult
 import org.json.JSONObject
 
 /**
- * i Music 内置七源探针（v0.2.34）：接入诊断中心，用户一键自检即可看到「为什么内置播不了」。
+ * i Music 曲库探针（v0.2.34）：接入诊断中心，用户一键自检即可看到「为什么曲库播不了」。
  *
  * 只读本机（诊断中心定位：不联网、不改数据）：
  *  - 权限三态拆解：作者 / 存量（有码或已登录）/ 已解锁 / 纯新装锁定——lockedReason 给具体原因。
  *  - 源健康台账：经 pan_shim.cmd_music_health 读 Python 内存态，看真机哪些源被熔断（不联网）。
- *  - LX 插件数：启用插件数（插件通道与内置权限独立，便于判「新装用户插件是否被锁」）。
+ *  - LX 插件数：启用插件数（插件通道与曲库权限独立，便于判「新装用户插件是否被锁」）。
  *
  * 具体的「取链失败死因」由 MusicScreen 在播放失败时写 TraceLog/DiagLog（本探针不跑慢网络），
  * 诊断包【操作轨迹】段自动带出——两段合起来即可自诊，不必用户描述。
  *
  * 三态诚实（B-02）：
- *  - PASS：内置可用（作者/存量/解锁），detail 带权限来源 + 源健康 + 插件数。
+ *  - PASS：曲库可用（作者/存量/解锁），detail 带权限来源 + 源健康 + 插件数。
  *  - SKIP：纯新装锁定（这是设计如此、非故障），detail 带 lockedReason 解锁指引 + 插件数。
  *  - FAIL：Python 内核不可用 / 门面异常（真阴性，不假绿）。
  */
@@ -38,7 +38,7 @@ class MusicProbe : DiagProbe {
         val source = when {
             author -> "作者号"
             legacy -> "存量豁免(有码/已登录)"
-            unlocked -> "内置解锁码"
+            unlocked -> "曲库解锁码"
             else -> "纯新装(锁定)"
         }
         val enabledPlugins = try {

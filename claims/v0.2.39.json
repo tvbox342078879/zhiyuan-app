@@ -1,0 +1,41 @@
+{
+  "version": "v0.2.39",
+  "desc": "统一入口页面布局：删全局顶栏i安、宫格从顶部铺、删更多网盘、六板块操作说明对齐云盘折叠",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.39/code32",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.39"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=32"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.39 | 32 |"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "删全局顶栏「i安」+ 统一入口定义指针修正",
+      "checks": [
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "Text(\"i安\", fontWeight = FontWeight.Bold)"},
+        {"type": "contains", "file": "docs/COLD_START.md", "needle": "`PROGRESS.md:85`"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "删「更多网盘」占位格 + 工坊/中台/SOP 去大标题宫格上提",
+      "checks": [
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "更多网盘后续接入"},
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "Text(\"工坊\", style = MaterialTheme.typography.titleLarge"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "v0.2.39 统一入口：去角色大标题与常驻说明"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "六板块操作说明统一「▸ 操作说明」折叠（首页/云盘/工坊/中台/权益/SOP）",
+      "checks": [
+        {"type": "count", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "▸ 操作说明", "min": 5},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/TreasureScreen.kt", "needle": "▸ 操作说明"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "var helpExpanded by remember { mutableStateOf(false) }"}
+      ]
+    }
+  ]
+}

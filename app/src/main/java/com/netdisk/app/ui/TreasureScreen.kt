@@ -724,15 +724,15 @@ private val AUTH_SOPS = listOf(
         "一键换机",
     ),
     SopEntry(
-        "AU-04", "授权", "内置解锁", "builtin 码独立标志：不写 license.code 不改角色，通用入口拒收",
-        "内置解锁码贴到通用「授权码升级」入口会提权改等级，或写进 license 覆盖真码。",
-        "builtin 与普通授权码共用落库通道后 plan 信息丢失；改为 plan=builtin 独立解锁种类，只写音乐内置解锁标志，通用入口收到直接拒收。",
+        "AU-04", "授权", "曲库解锁", "builtin 码独立标志：不写 license.code 不改角色，通用入口拒收",
+        "曲库解锁码贴到通用「授权码升级」入口会提权改等级，或写进 license 覆盖真码。",
+        "builtin 与普通授权码共用落库通道后 plan 信息丢失；改为 plan=builtin 独立解锁种类，只写音乐曲库解锁标志，通用入口收到直接拒收。",
         listOf(
             SopStep("plan=builtin 独立标志：仅 builtin 套餐写独立解锁标志，不写 license.code、不改 role（MusicScreen.kt:400）", expect = ""),
-            SopStep("通用入口收到 VALID+builtin → 返回 INVALID+引导文案「内置解锁码请到 i Music 页右上角『内置解锁』使用」，不落角色不落盘（MainActivity.kt:211-215）", expect = ""),
+            SopStep("通用入口收到 VALID+builtin → 返回 INVALID+引导文案「曲库解锁码请到 i Music 页右上角『曲库解锁』使用」，不落角色不落盘（MainActivity.kt:211-215）", expect = ""),
             SopStep("贴 builtin 码仍强制联网验注册+未封禁，与普通贴码同规（MusicScreen.kt:369）", expect = ""),
         ),
-        listOf("info.plan == \"builtin\"", "内置解锁码请到 i Music 页右上角", "仅 builtin 套餐写独立解锁标志", "强制联网验注册+未封禁"),
+        listOf("info.plan == \"builtin\"", "曲库解锁码请到 i Music 页右上角", "仅 builtin 套餐写独立解锁标志", "强制联网验注册+未封禁"),
         "MainActivity.kt:209-215 · MusicScreen.kt:369/400 · PROGRESS.md:28/29(v0.2.1/2.2)",
         "v0.2.2",
     ),
@@ -1497,12 +1497,7 @@ private fun TreasureHome(onOpen: (String) -> Unit) {
     // 宝藏板块显示顺序：order 存板块名；业务打开按 label 原样传，重排不错位
     val treasureOrder = remember(VaultState.hiddenVersion) { OrderStore.read(ctx, "treasure", ALL_BOARDS) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
-        Text("SOP · 知识库", style = MaterialTheme.typography.headlineSmall, color = T_PRIMARY)
-        Spacer(Modifier.height(4.dp))
-        Text("做 app 全过程留痕：症状/根因 → 步骤 → 脚本 → 验证 → 证据，可自查、可照抄、可溯源",
-            style = MaterialTheme.typography.bodySmall, color = T_GRAY)
-        Spacer(Modifier.height(16.dp))
-
+        // v0.2.39 统一入口：去板块大标题与常驻说明，宫格从顶部铺；说明收进底部折叠
         val tiles = listOf(
             Triple("☁", "云盘", ALL_CLOUD_SOPS.size),
             Triple("👤", "账号", ACCOUNT_SOPS.size), Triple("👑", "会员", MEMBER_SOPS.size),
@@ -1530,10 +1525,7 @@ private fun TreasureHome(onOpen: (String) -> Unit) {
             }
             Spacer(Modifier.height(12.dp))
         }
-        Spacer(Modifier.height(6.dp))
-        val total = tiles.sumOf { it.third }
-        Text("说明：全流程 $total 条 SOP 已入库——云盘(五态分类)/账号/会员/下载/授权/工坊/规范/更多；每条含操作步骤、一键脚本与验证断言。规范板块可整条复制发给新模型。",
-            style = MaterialTheme.typography.bodySmall, color = T_GRAY)
+        // v0.2.40 说明已提到 AppShell 悬浮 HelpFold，本页不再内联
     }
 }
 

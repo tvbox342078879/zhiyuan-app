@@ -1,0 +1,43 @@
+{
+  "version": "v0.2.42",
+  "desc": "分享胶囊测活判据对齐工坊云盘净化——端侧 probe_alive.batch_judge 单一真源，百度免登录快检，停用云端 probe_engine 老判据",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.42/code35",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.42"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=35"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.42 | 35 |"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "分享胶囊测活走端侧判据单一真源（百度免登录快检）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/LedgerStore.kt", "needle": "PythonBridge.call(\"probe_alive\", \"batch_judge\""},
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/control/LedgerStore.kt", "needle": "BoardClient.probe("},
+        {"type": "contains", "file": "app/src/main/python/probe_alive.py", "needle": "def _baidu_fast(sid):"},
+        {"type": "contains", "file": "app/src/main/python/probe_alive.py", "needle": "分享存在（免登录确认，未验提取码）"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "破端侧单批 30 条上限：分批跑，不留 unknown 空洞",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/LedgerStore.kt", "needle": "chunked(30)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/LedgerStore.kt", "needle": "judgeOk = posts.isEmpty()"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "新增判据对齐机检闸 + 三态诚实审计留痕",
+      "checks": [
+        {"type": "contains", "file": "verify/probe_align_check.py", "needle": "C1b 破 30 条上限"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/LedgerStore.kt", "needle": "judge=端侧probe_alive.batch_judge"}
+      ]
+    }
+  ],
+  "boundary": "未真机验证：完整短码的判活结果待真机确认；本轮只改判据逻辑，仿真用截图链接补后缀判 dead，非完整短码",
+  "previous": "v0.2.41"
+}

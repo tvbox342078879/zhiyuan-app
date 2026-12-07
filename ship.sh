@@ -155,7 +155,7 @@ cp app/build/outputs/apk/debug/app-debug.apk "$OUT"
 MD5="$(md5sum "$OUT" | awk '{print $1}')"
 SIZE="$(stat -c%s "$OUT")"
 python3 - "$APKNAME" "$MD5" <<'PY'
-import sys, re
+import sys, re, os
 p = 'RELEASES.md'
 s = open(p, encoding='utf-8').read()
 name, md5 = sys.argv[1], sys.argv[2]
@@ -178,8 +178,13 @@ for i, line in enumerate(lines):
         cols[6] = ' ' + md5 + ' '
         lines[i] = '|'.join(cols) + ('\n' if line.endswith('\n') else '')
         break
-open(p, 'w', encoding='utf-8').write(''.join(lines))
-print('RELEASES md5 回填 OK')
+# v0.2.43 根治破坏性 bug：旧版 open(p,'w') 先清空再写，任何写盘异常都留 0 字节台账（本轮实测撞闸）。
+# 改为原子写：先落 .tmp 再 os.replace，异常时原台账完好无损。
+tmp = p + '.tmp'
+with open(tmp, 'w', encoding='utf-8') as f:
+    f.write(''.join(lines))
+os.replace(tmp, p)
+print('RELEASES md5 回填 OK（原子写）')
 PY
 
 # v0.7.85 交付前置：APK 产出即写「可交付(待验证)」状态并发信号，主会话收到即可交付实物。

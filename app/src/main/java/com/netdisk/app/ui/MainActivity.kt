@@ -200,7 +200,7 @@ class MainActivity : ComponentActivity() {
         DiagRegistry.register(NetDiskProbe())
         DiagRegistry.register(QuickJsProbe())
         DiagRegistry.register(LxPluginProbe())
-        DiagRegistry.register(MusicProbe())   // v0.2.34：i Music 内置链接入诊断中心
+        DiagRegistry.register(MusicProbe())   // v0.2.34：i Music 曲库接入诊断中心
         DiagRegistry.register(HistoryProbe())   // v0.2.37：留痕数据库（浏览/下载/操作/审计/轨迹）接入诊断
         DiagRegistry.register(ShareCleanProbe()) // v0.2.37：云盘净化判据健康度接入诊断
         TraceLog.trace(this, "启动", "App", "打开App")
@@ -212,11 +212,11 @@ class MainActivity : ComponentActivity() {
             CrystalTheme {
                 AppShell(role, license, deviceId, onLicense = { code ->
                     val info = lm.checkCode(deviceId, code.trim())
-                    // v0.2.2：builtin 是独立解锁种类、只解 i Music 内置七源、不提权不改等级。
-                    // 通用「授权码升级」入口拒绝落角色/不落盘，引导去 i Music「内置解锁」（该链路只写独立标志）。
+                    // v0.2.2：builtin 是独立解锁种类、只解 i Music 曲库、不提权不改等级。
+                    // 通用「授权码升级」入口拒绝落角色/不落盘，引导去 i Music「曲库解锁」（该链路只写独立标志）。
                     if (info.status == LicenseStatus.VALID && info.plan == "builtin") {
                         LicenseInfo(LicenseStatus.INVALID,
-                            detail = "内置解锁码请到 i Music 页右上角「内置解锁」使用，不提升等级")
+                            detail = "曲库解锁码请到 i Music 页右上角「曲库解锁」使用，不提升等级")
                     } else if (info.status == LicenseStatus.VALID) {
                         lm.saveCode(code.trim())
                         license = info
@@ -303,8 +303,9 @@ private val READ_PALETTES = listOf(
 // ── 水晶主题：单一真源，全 6 页统一配色（影视水晶版皮肤）──────────────────
 private val CRYSTAL_PRIMARY = Color(0xFF6D5BD0)
 private val CRYSTAL_PRIMARY_LIGHT = Color(0xFF9B8AE8)
-private val CRYSTAL_BG_TOP = Color(0xFFEAF6EE)   // 淡绿
-private val CRYSTAL_BG_BOTTOM = Color(0xFFE4F0F7) // 浅青
+private val CRYSTAL_BG_TOP = Color(0xFFF5C5C3)   // v0.2.40 启动页配色：顶 粉
+private val CRYSTAL_BG_MID = Color(0xFFFBB1B6)    // 中 粉红
+private val CRYSTAL_BG_BOTTOM = Color(0xFFF5E7CE) // 底 米色
 private val CRYSTAL_GLASS = Color(0xCCFFFFFF)     // 白玻璃
 private val CRYSTAL_STROKE = Color(0x99FFFFFF)    // 白描边
 // 知源首页黄底主题（稿 v13：采样自用户 App 图标底色）
@@ -336,8 +337,42 @@ fun CrystalTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = CrystalColors, content = content)
 }
 
-/** 渐变背景：淡绿→浅青，全 App 统一水晶底 */
-private val CrystalBgBrush = Brush.verticalGradient(listOf(CRYSTAL_BG_TOP, CRYSTAL_BG_BOTTOM))
+/** v0.2.40 渐变背景：启动页配色 顶粉→中粉红→底米，全 App 统一品牌底 */
+private val CrystalBgBrush = Brush.verticalGradient(listOf(CRYSTAL_BG_TOP, CRYSTAL_BG_MID, CRYSTAL_BG_BOTTOM))
+
+/** v0.2.40 统一入口：六板块操作说明按 tab 生成（集中单一真源，悬浮 HelpFold 用） */
+private fun helpTextOf(tabName: String, role: Role, accountAuthor: Boolean): String = when (tabName) {
+    "首页" -> "公告看通知、资源贴链接提交与搜索、群聊互通、知源看权益；资源支持粘贴净化+测活，坏链自动换源。"
+    "云盘" -> "点未绑定图标登录、已绑定图标进目录；长按拖动排序、拖到顶部移入密码箱。绑定后点文件即预览，下载点文件右侧「⋯」。"
+    "工坊" -> "点图标进具体操作；云盘净化全员可用，链接下载/源头采料需钻石+、违禁词需黄金+，🔒项到权益升级；长按可拖动排序。"
+    "中台" -> if (RoleGate.canEditRules(role) || accountAuthor)
+        "作者可签发授权码/改规则/查台账；规则读自 assets/rules，审计为本地真实日志、看板为公网统计。🔒项到权益升级。"
+    else "只读号可看规则/审计/看板/需求/签发台账，不能签发或改规则；🔒项到权益升级。"
+    "权益" -> "点方块查看该项细则，长按可拖动排序；授权码离线验签（无服务器），cookie 只存本机；浏览/下载/操作三卡为本地留痕。"
+    "宝藏" -> "按板块选教程：云盘/账号/会员/下载/授权/工坊/规范/更多；每条含症状→根因→步骤→脚本→验证，可照抄可溯源。"
+    else -> ""
+}
+
+/**
+ * v0.2.40 统一入口：悬浮操作说明——固定在底栏上方、向上展开（内容在按钮上方）。
+ * 六板块共用一份，位置/方向一次定死；用户点按钮内容向上冒出，底栏与页面滚动不受影响。
+ */
+@Composable
+private fun HelpFold(text: String, modifier: Modifier = Modifier) {
+    var expanded by remember { mutableStateOf(false) }
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        if (expanded && text.isNotBlank())
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                .background(Color(0xEEFFFDF5)).border(1.dp, BOX_LINE, RoundedCornerShape(10.dp))
+                .padding(horizontal = 10.dp, vertical = 8.dp)) {
+                Text(text, fontSize = 11.sp, color = Color(0xFF8B8470), lineHeight = 16.sp)
+            }
+        TextButton(onClick = { expanded = !expanded }) {
+            Text(if (expanded) "▾ 收起操作说明" else "▸ 操作说明",
+                fontSize = 11.sp, color = Color(0xFF8B8470))
+        }
+    }
+}
 
 /** v0.4.0 水晶面板统一方格：一种样式走到底，细线图标 14px + 文字 11sp 居中，无大小/颜色差异 */
 @Composable
@@ -615,9 +650,6 @@ fun AppShell(baseRole: Role, license: LicenseInfo = LicenseInfo(), deviceId: Str
 
     Scaffold(
         containerColor = Color.Transparent,
-        topBar = { TopAppBar(title = {
-            Text("i安", fontWeight = FontWeight.Bold)
-        }, colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)) },
         bottomBar = {
             // 悬浮水晶胶囊底栏：圆形图标 + 小字，选中紫蓝渐变高亮（照视频样式）
             Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
@@ -694,6 +726,10 @@ fun AppShell(baseRole: Role, license: LicenseInfo = LicenseInfo(), deviceId: Str
                         onRestoreAuthor = { activeRole = Role.AUTHOR })
                     "宝藏" -> TreasureScreen(activeRole)
                 }
+            }
+            // v0.2.40 统一入口：悬浮操作说明——固定底栏上方、六板块共用，向上展开
+            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 92.dp, start = 16.dp, end = 16.dp)) {
+                HelpFold(helpTextOf(tabs.getOrNull(tab) ?: "", activeRole, isAuthor))
             }
             // P0.66 左边缘右滑返回（同视频"后退"）：贴左边缘 22dp 起手向右滑 → 消费二级页返回栈。
             // 点击不 consume 可穿透；栈空 popIfPresent 返回 false，不误退 tab；方向盘 z 更高不受影响。
@@ -872,6 +908,7 @@ fun HomeScreen(deviceId: String, license: LicenseInfo = LicenseInfo(), onGoPipel
     var chatSearchMsg by remember { mutableStateOf("") }
     // 首页「公告」入口内三胶囊：0公告 / 1搜索(居中,固定默认) / 2反馈
     var noticeTab by remember { mutableIntStateOf(0) }   // 公告 tab：0公告 / 1反馈；搜索已统一到资源 tab
+    var noticeCapsExpanded by remember { mutableStateOf(false) } // v0.2.40 公告/反馈胶囊默认折叠（同操作说明）
     var publishOpen by remember { mutableStateOf(false) }   // v0.7.17 发布表单折叠，默认收起、数据区置顶
     // 「资源」统一提交：类型胶囊 0网盘(OPEN_PAN) / 1书签(OPEN_SITE) / 2官池(OFFICIAL)
     var submitKind by remember { mutableIntStateOf(0) }
@@ -922,7 +959,7 @@ fun HomeScreen(deviceId: String, license: LicenseInfo = LicenseInfo(), onGoPipel
     fun runProbeAll() {
         // v0.7.69 逻辑双闸：星耀 或 作者号豁免（服务端 whoami 真值）；绕过 UI 直调也拦
         if (!canProbeNow()) {
-            msg = "🔒 一键测活仅星耀/作者号可用，到「权益」页授权码升级"
+            msg = "🔒 测活仅星耀/作者号可用，到「权益」页授权码升级"
             return
         }
         if (probeBusy) return
@@ -1319,7 +1356,8 @@ fun HomeScreen(deviceId: String, license: LicenseInfo = LicenseInfo(), onGoPipel
     }
 
     @Composable
-    fun PoolCard(title: String, desc: String, status: String = "", statusOk: Boolean = false, content: @Composable () -> Unit) {
+    fun PoolCard(title: String, desc: String, status: String = "", statusOk: Boolean = false,
+                 actions: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
         // v13 定稿：黄底统一面板内直接排布，不再套独立白卡
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1327,6 +1365,8 @@ fun HomeScreen(deviceId: String, license: LicenseInfo = LicenseInfo(), onGoPipel
                 if (desc.isNotBlank())
                     Text(desc, style = MaterialTheme.typography.labelSmall, color = Color(0xFF6B6552),
                         modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(BOX_LAV).padding(horizontal = 8.dp, vertical = 2.dp))
+                // v0.2.41 标题行追加操作胶囊（测活/刷新），与 desc 同款样式
+                if (actions != null) actions()
                 // 连接状态紧跟"无限畅聊"同一行
                 if (status.isNotBlank()) {
                     Text(status, style = MaterialTheme.typography.labelSmall,
@@ -1417,26 +1457,33 @@ fun HomeScreen(deviceId: String, license: LicenseInfo = LicenseInfo(), onGoPipel
                 when (sub) {
                     // 0 公告入口：三胶囊 公告｜搜索(居中,固定默认)｜反馈；搜索页只含搜索功能，不含公告/反馈
                     0 -> {
-                        // 三胶囊入口行：选中实底白字，参照首页六入口/云盘三胶囊统一语言
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            val noticeCaps = listOf("公告", "反馈")
-                            noticeCaps.forEachIndexed { ci, cap ->
-                                val sel = noticeTab == ci
-                                Box(Modifier.weight(1f).clip(RoundedCornerShape(999.dp))
-                                    .background(if (sel) CRYSTAL_PRIMARY else BOX_INNER)
-                                    .border(1.dp, if (sel) CRYSTAL_PRIMARY else BOX_LINE, RoundedCornerShape(999.dp))
-                                    .clickable { noticeTab = ci }
-                                    .padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                                    Text(cap, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                                        color = if (sel) Color.White else Color(0xFF6B6552))
+                        // v0.2.40 公告/反馈胶囊改可折叠（同操作说明：默认收起、点开向上出、选中自动收起）
+                        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                            if (noticeCapsExpanded) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    val noticeCaps = listOf("公告", "反馈")
+                                    noticeCaps.forEachIndexed { ci, cap ->
+                                        val sel = noticeTab == ci
+                                        Box(Modifier.weight(1f).clip(RoundedCornerShape(999.dp))
+                                            .background(if (sel) CRYSTAL_PRIMARY else BOX_INNER)
+                                            .border(1.dp, if (sel) CRYSTAL_PRIMARY else BOX_LINE, RoundedCornerShape(999.dp))
+                                            .clickable { noticeTab = ci; noticeCapsExpanded = false }
+                                            .padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                                            Text(cap, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                                                color = if (sel) Color.White else Color(0xFF6B6552))
+                                        }
+                                    }
                                 }
+                            }
+                            TextButton(onClick = { noticeCapsExpanded = !noticeCapsExpanded }) {
+                                Text(if (noticeCapsExpanded) "▾ 收起" else "▸ 公告 / 反馈${if (noticeTab == 1) "（反馈）" else ""}",
+                                    fontSize = 11.sp, color = Color(0xFF8B8470))
                             }
                         }
                         when (noticeTab) {
                             // 公告：温馨提示（种子码发布卡已撤，注册走好友邀请码）
                             0 -> Column(Modifier.fillMaxWidth()) {
-                                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                                    .background(BOX_INNER).padding(horizontal = 12.dp, vertical = 9.dp)) {
+                                Column(Modifier.fillMaxWidth()) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text("温馨提示", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2F2B3A))
                                         Spacer(Modifier.width(7.dp))
@@ -1484,7 +1531,29 @@ fun HomeScreen(deviceId: String, license: LicenseInfo = LicenseInfo(), onGoPipel
                             1 -> FeedbackCard()
                         }
                     }
-                    1 -> PoolCard(subLabel("资源"), "统一提交") {
+                    1 -> PoolCard(subLabel("资源"), "统一提交", actions = {
+                        // v0.2.41 测活/刷新从表单底部挪到标题行「统一提交」后，同款小胶囊、搜索态常驻
+                        val probeLocked = !canProbeNow()
+                        Text(if (probeBusy) "测活中 $probeProgress" else if (probeLocked) "🔒 测活" else "测活",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (probeLocked) Color.Gray else CRYSTAL_PRIMARY,
+                            modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(BOX_LAV)
+                                .clickable(enabled = !probeBusy) {
+                                    if (probeLocked) Toast.makeText(ctx,
+                                        "🔒「测活」仅星耀或作者号可用，到「权益」页授权码升级", Toast.LENGTH_SHORT).show()
+                                    else runProbeAll()
+                                }.padding(horizontal = 8.dp, vertical = 2.dp))
+                        Spacer(Modifier.width(2.dp))
+                        Text("↻ 刷新", style = MaterialTheme.typography.labelSmall, color = CRYSTAL_PRIMARY,
+                            modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(BOX_LAV)
+                                .clickable(enabled = !probeBusy) {
+                                    scope.launch {
+                                        val r = withContext(Dispatchers.IO) { runCatching { ledger.loadPosts() } }
+                                        if (r.isSuccess) posts = r.getOrThrow()
+                                        historyErr = r.exceptionOrNull()?.message ?: ""
+                                    }
+                                }.padding(horizontal = 8.dp, vertical = 2.dp))
+                    }) {
                         // v0.7.66 搜索态：关键词非空切纯结果视图，管理动作整段隐藏，✕ 清空即恢复（状态变量不丢）
                         val searching = query.isNotBlank()
                         // v0.7.15 常驻搜索卡（v15 效果稿）：搜索资源与群聊 + 范围切换，输入即过滤下方列表。
@@ -1507,8 +1576,7 @@ fun HomeScreen(deviceId: String, license: LicenseInfo = LicenseInfo(), onGoPipel
                             })
                         // v0.7.16 群聊搜索接入资源 tab：范围含群聊且关键词非空，展示云端账本真实命中
                         if (query.isNotBlank() && searchScope in setOf("全部", "群聊")) {
-                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(PanelTokens.RADIUS_DP.dp)).background(PanelTokens.BG)
-                                .border(1.dp, PanelTokens.STROKE, RoundedCornerShape(PanelTokens.RADIUS_DP.dp)).padding(10.dp),
+                            Column(Modifier.fillMaxWidth(),
                                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text("群聊 · ${chatHits.size} 条", style = MaterialTheme.typography.labelSmall, color = CRYSTAL_PRIMARY)
                                 if (chatSearchMsg.isNotBlank()) Text(chatSearchMsg, style = MaterialTheme.typography.bodySmall, color = WARN)
@@ -1607,36 +1675,11 @@ fun HomeScreen(deviceId: String, license: LicenseInfo = LicenseInfo(), onGoPipel
                         if (submitKind == 2 && activeRole != Role.AUTHOR)
                             Text("仅作者可发布到官池", style = MaterialTheme.typography.bodySmall, color = Color(0xFF8B8470))
                         }
-                        // P2/P3：一键测活 + 手动刷新（进入本 tab 已自动刷新）
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            // v0.7.69 一键测活仅星耀/作者号：按钮全员可见，无权灰显🔒+点击引导；门禁读真源
-                            val probeLocked = !canProbeNow()
-                            Button(onClick = {
-                                if (probeLocked) {
-                                    Toast.makeText(ctx, "🔒「一键测活」仅星耀或作者号可用，到「权益」页授权码升级", Toast.LENGTH_SHORT).show()
-                                } else runProbeAll()
-                            }, enabled = !probeBusy,
-                                modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (probeLocked) Color.Gray else MaterialTheme.colorScheme.primary)) {
-                                Text(if (probeBusy) "测活中 $probeProgress"
-                                     else if (probeLocked) "🔒 一键测活（星耀/作者）" else "一键测活（全部资源）",
-                                    style = MaterialTheme.typography.labelSmall)
-                            }
-                            OutlinedButton(onClick = {
-                                scope.launch {
-                                    val r = withContext(Dispatchers.IO) { runCatching { ledger.loadPosts() } }
-                                    if (r.isSuccess) posts = r.getOrThrow()   // v0.7.17 失败保留，不清 0
-                                    historyErr = r.exceptionOrNull()?.message ?: ""
-                                }
-                            }, enabled = !probeBusy, modifier = Modifier.weight(1f)) {
-                                Text("↻ 刷新", style = MaterialTheme.typography.labelSmall)
-                            }
-                        }
+                        // v0.2.41 测活/刷新已挪至标题行；此处只留操作结果反馈
                         if (probeMsg.isNotBlank())
                             Text(probeMsg, style = MaterialTheme.typography.bodySmall,
                                 color = if (probeMsg.startsWith("测活失败")) Color(0xFFB00020) else Color(0xFF6B6552))
-                        } // v0.7.66 !searching 发布+测活段结束
+                        } // v0.7.66 !searching 发布表单段结束
 
 
                         // 三类数据混排：网盘保留指纹去重取最新，网站/官池原样并入；每条带类型徽章
@@ -1756,6 +1799,7 @@ fun HomeScreen(deviceId: String, license: LicenseInfo = LicenseInfo(), onGoPipel
                     }
                 }
                 if (msg.isNotBlank()) Text(msg, style = MaterialTheme.typography.bodySmall, color = CRYSTAL_PRIMARY)
+                // v0.2.40 说明已提到 AppShell 悬浮 HelpFold，本页不再内联
             }
         }
     }
@@ -1832,7 +1876,6 @@ fun NetDiskScreen(role: Role, deviceId: String) {
     var cloudIndexInfo by remember { mutableStateOf(cloudIndex.summary()) }
     // P0.103 主次重设计：状态明细/操作说明默认折叠，避免顶部一大坨灰字挤占主体
     var diagExpanded by remember { mutableStateOf(false) }
-    var helpExpanded by remember { mutableStateOf(false) }
     // P0.104 三胶囊：网盘/索引/同步分屏，主次靠切换解决
     var cloudTab by remember { mutableIntStateOf(0) }  // 0 网盘 1 索引 2 同步
     var current: String? by remember { mutableStateOf(null) }
@@ -2654,19 +2697,7 @@ fun NetDiskScreen(role: Role, deviceId: String) {
                                 }
                                 Spacer(Modifier.height(10.dp))
                             }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                repeat(3) { Spacer(Modifier.weight(1f)) }
-                                PanelCard(Modifier.weight(1f).height(84.dp).clickable {
-                                    Toast.makeText(ctx, "更多网盘后续接入", Toast.LENGTH_SHORT).show()
-                                }) {
-                                    CloudPlatformTile("more", "更多网盘", false, true, showStatus = false)
-                                }
-                            }
-                            TextButton(onClick = { helpExpanded = !helpExpanded }) {
-                                Text(if (helpExpanded) "▾ 收起操作说明" else "▸ 操作说明", fontSize = 11.sp, color = Color(0xFF8B8470))
-                            }
-                            if (helpExpanded)
-                                InfoHint("真实网盘 · 点未绑定图标登录、已绑定图标进目录；长按图标拖动排序、拖到顶部移入密码箱。绑定后点文件即预览，下载点文件右侧「⋯」")
+                            // v0.2.39 删「更多网盘」占位格；v0.2.40 说明已提到 AppShell 悬浮 HelpFold
                         }
                         // 1 索引：搜索 + 命中结果
                         1 -> {
@@ -4621,8 +4652,7 @@ private fun PipelineGrid(ctx: Context, role: Role, onOpen: (String) -> Unit) {
     val order = remember(VaultState.hiddenVersion) { OrderStore.read(ctx, "pipeline", items) }
     val list = orderedBy(order, items, { it }, OrderStore.hiddenIds(ctx, "pipeline"))
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("工坊", style = MaterialTheme.typography.titleLarge, color = CRYSTAL_PRIMARY)
-        InfoHint("图标宫格 · 长按可拖动排序；点图标进入具体操作")
+        // v0.2.39 统一入口：去板块大标题与常驻说明，宫格从顶部铺；说明收进底部折叠
         list.chunked(4).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 row.forEach { name ->
@@ -4630,7 +4660,7 @@ private fun PipelineGrid(ctx: Context, role: Role, onOpen: (String) -> Unit) {
                         "链接下载" -> "⬇️"
                         "违禁词检测" -> "🛡️"
                         "源头采料" -> "🧭"
-                        "i Music" -> "🎵"
+                        "i Music" -> "🎵"  // v0.2.47 走矢量 IMusicLogo（下方 customIcon），emoji 仅占位兜底
                         else -> "🧹"
                     }
                     // v0.7.64 工坊上锁标志：无权项图标带🔒角标，但保留原色（不标灰）；点击仍弹升级引导
@@ -4639,12 +4669,15 @@ private fun PipelineGrid(ctx: Context, role: Role, onOpen: (String) -> Unit) {
                     PanelCard(Modifier.weight(1f).height(84.dp)
                         .reorderDrag(name, order, { OrderStore.write(ctx, "pipeline", order) }, columns = 4, cellDp = 84, ns = "pipeline")
                         .clickable(onClick = { onOpen(name) })) {
-                        IconTile(icon, if (locked) "$name 🔒" else name, CRYSTAL_PRIMARY, heightDp = 84)
+                        // v0.2.47 方案C：i Music 入口改专属矢量图标（与其他 emoji 宫格区分），其余不变
+                        IconTile(icon, if (locked) "$name 🔒" else name, CRYSTAL_PRIMARY, heightDp = 84,
+                            customIcon = if (name == "i Music") {{ IMusicLogo(size = 40.dp) }} else null)
                     }
                 }
                 repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
+        // v0.2.40 说明已提到 AppShell 悬浮 HelpFold，本页不再内联
     }
 }
 
@@ -6377,11 +6410,7 @@ fun ConsoleScreen(deviceId: String, role: Role = Role.AUTHOR, accountAuthor: Boo
 
     if (open == null) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            InfoHint(if (RoleGate.canEditRules(role) || accountAuthor)
-                "作者中台 · 可签发授权码 / 查台账；规则读自 assets/rules；审计为本地真实日志；看板为公网真实统计"
-                else "钻石只读中台 · 可查看规则/审计/看板/需求与签发台账，但不能签发授权码或修改规则")
-            Text(if (RoleGate.canEditRules(role) || accountAuthor) "作者中台" else "中台（只读）",
-                style = MaterialTheme.typography.headlineSmall)
+            // v0.2.39 统一入口：去角色大标题与常驻说明，宫格从顶部铺；说明收进底部折叠
             tileList.chunked(4).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     row.forEach { t ->
@@ -6398,6 +6427,7 @@ fun ConsoleScreen(deviceId: String, role: Role = Role.AUTHOR, accountAuthor: Boo
                 }
                 Spacer(Modifier.height(10.dp))
             }
+            // v0.2.40 说明已提到 AppShell 悬浮 HelpFold，本页不再内联
         }
         return
     }
@@ -6739,7 +6769,7 @@ private fun SignCard(ctx: android.content.Context, selfDevice: String) {
     var result by remember { mutableStateOf("") }
     var issued by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
-    val plans = listOf("month" to "月卡", "quarter" to "季卡", "year" to "年卡", "permanent" to "永久卡", "trial" to "体验24h", "builtin" to "内置解锁码")
+    val plans = listOf("month" to "月卡", "quarter" to "季卡", "year" to "年卡", "permanent" to "永久卡", "trial" to "体验24h", "builtin" to "曲库解锁码")
     fun copy(text: String, label: String) {
         val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
         cm?.setPrimaryClip(android.content.ClipData.newPlainText(label, text))
@@ -6825,8 +6855,7 @@ private fun FeedbackCard() {
         cm?.setPrimaryClip(android.content.ClipData.newPlainText(label, value))
         Toast.makeText(ctx, "$label 已复制", Toast.LENGTH_SHORT).show()
     }
-    PanelCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("反馈通道", style = MaterialTheme.typography.titleSmall)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -6851,8 +6880,7 @@ private fun FeedbackCard() {
                 }
                 TextButton(onClick = { openOfficial(ctx) }) { Text("去关注 →") }
             }
-            Text("问题反馈、续费授权、版本更新都可在此联系", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
-        }
+        Text("问题反馈、续费授权、版本更新都可在此联系", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
     }
 }
 
@@ -6920,7 +6948,7 @@ private fun RightsGrid(ctx: Context, onOpen: (String) -> Unit) {
     val fixed = setOf("密码箱", "诊断中心", "数据找回", "检查更新")   // 不可隐藏入口
     val list = orderedBy(order, items, { it }, OrderStore.hiddenIds(ctx, "profile") - fixed)
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        InfoHint("权益直达 · 点方块查看该项细则；长按方块可拖动排序")
+        // v0.2.39 统一入口：去常驻说明，宫格从顶部铺；说明收进底部折叠
         list.chunked(4).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 row.forEach { name ->
@@ -6934,6 +6962,7 @@ private fun RightsGrid(ctx: Context, onOpen: (String) -> Unit) {
                 repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
+        // v0.2.40 说明已提到 AppShell 悬浮 HelpFold，本页不再内联
     }
 }
 

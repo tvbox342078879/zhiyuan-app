@@ -216,7 +216,7 @@ ANCHORS = {
     "G20_工坊锁标志": (APP, [
         'private fun pipelineRightKey(name: String) = when (name)',
         'val locked = !RightsTable.can(role, rk)',
-        'IconTile(icon, if (locked) "$name 🔒" else name, CRYSTAL_PRIMARY, heightDp = 84)',
+        'IconTile(icon, if (locked) "$name 🔒" else name, CRYSTAL_PRIMARY, heightDp = 84,',
     ]),
     # G20b 改名显示层：内部 id 不动（OrderStore 持久化不迁移），仅渲染层映射
     "G20b_改名显示": (APP, [
@@ -240,7 +240,7 @@ ANCHORS = {
     "G22_搜索态隐藏": (APP, [
         'val searching = query.isNotBlank()',
         'if (!searching) {',
-        '} // v0.7.66 !searching 发布+测活段结束',
+        '} // v0.7.66 !searching 发布表单段结束',
         '} // v0.7.66 !searching 筛选+异常段结束',
         '.clickable { query = "" }',
         'val filtered = if (searching || probeFilter.isBlank()) merged else merged.filter { stateOf(it.id) == probeFilter }',
@@ -297,8 +297,8 @@ ANCHORS = {
         'fun canProbeNow(): Boolean = RoleGate.canProbe(activeRole ?: Role.GUEST) || accountAuthor',
         'if (!canProbeNow()) {',
         'val probeLocked = !canProbeNow()',
-        '"🔒 一键测活（星耀/作者）" else "一键测活（全部资源）"',
-        '"🔒「一键测活」仅星耀或作者号可用，到「权益」页授权码升级"',
+        '"🔒 测活" else "测活"',
+        '"🔒「测活」仅星耀或作者号可用，到「权益」页授权码升级"',
     ]),
     "G26b_RoleGate真源": (ROLE_GATE, [
         'fun canProbe(role: Role) = RightsTable.can(role, "一键测活")',
@@ -405,12 +405,14 @@ def run(content_override=None):
     m = re.search(r"if \(rightsOpen == null\) \{(.{0,400}?)\n    \}", appc, re.S)
     if m and "AccountCard(" in m.group(1):
         fails.append("G8 首屏仍常驻账号卡，应收成宫格入口")
-    # G21b 发布块位置：必须紧跟搜索框之后、在测活按钮之前（v0.7.65「发布资源移到搜索下面」）
+    # G21b 发布块位置：必须在搜索框之后（v0.7.65「发布资源移到搜索下面」）
+    # v0.2.41 测活/刷新已挪到标题行（在搜索框之前），故不再用测活作后置参照，
+    # 改以「筛选+异常段」注释作后置锚点，确保发布块仍在搜索框之后、数据区之前。
     i_query = appc.find("OutlinedTextField(value = query, onValueChange = { query = it },")
     i_pub = appc.find("＋ 发布资源（网盘 / 书签 / 官池）")
-    i_probe = appc.find("一键测活（全部资源）")
-    if not (0 <= i_query < i_pub < i_probe):
-        fails.append("G21b 发布块不在搜索框之后/测活之前，位置回退")
+    i_after = appc.find("} // v0.7.66 !searching 筛选+异常段结束")
+    if not (0 <= i_query < i_pub < i_after):
+        fails.append("G21b 发布块不在搜索框之后/数据区之前，位置回退")
     # G22b 搜索态结构：两处 !searching 门控必须都在（发布段+筛选段），且 searching 声明在群聊命中之前
     i_decl = appc.find("val searching = query.isNotBlank()")
     i_chat = appc.find("群聊 · ${chatHits.size} 条")
@@ -439,8 +441,8 @@ def selftest():
     ok4, f4 = run({str(APP): d})
     assert not ok4 and any("G7" in x for x in f4), "变异4 应 G7 红"
     # 变异5：抹掉宫格「账号系统」入口 → G8 红（专锁"没做成同层入口"）
-    e = txt(APP).replace('val items = listOf("账号系统", "我的等级", "每日签到", "授权码升级", "下载线程") +',
-                         'val items = listOf("我的等级", "每日签到", "授权码升级", "下载线程") +')
+    e = txt(APP).replace('val items = listOf("账号系统", "权益速览", "每日签到", "授权码升级", "下载线程") +',
+                         'val items = listOf("权益速览", "每日签到", "授权码升级", "下载线程") +')
     ok5, f5 = run({str(APP): e})
     assert not ok5 and any("G8" in x for x in f5), "变异5 应 G8 红"
     # 变异6：恢复账号卡 5 项权限清单 → 回归红（专锁"②块回退"）
@@ -505,8 +507,8 @@ def selftest():
     ok19, f19 = run({str(PREFS): u})
     assert not ok19 and any("G19" in x for x in f19), "变异19 应 G19 红"
     # 变异20：工坊🔒角标抹掉 → G20 红（专锁"上锁没标志"）
-    v = txt(APP).replace('IconTile(icon, if (locked) "$name 🔒" else name, CRYSTAL_PRIMARY, heightDp = 84)',
-                         'IconTile(icon, name, CRYSTAL_PRIMARY, heightDp = 84)')
+    v = txt(APP).replace('IconTile(icon, if (locked) "$name 🔒" else name, CRYSTAL_PRIMARY, heightDp = 84,',
+                         'IconTile(icon, name, CRYSTAL_PRIMARY, heightDp = 84,')
     ok20, f20 = run({str(APP): v})
     assert not ok20 and any("G20" in x for x in f20), "变异20 应 G20 红"
     # 变异21：改名显示映射回退 → G20b 红（专锁"首页/i安→教程/知源"）
@@ -523,15 +525,17 @@ def selftest():
                          'val parsed = PanDownload.parse(p.link)\n    // v0.7.65 分享页统一下载/卡片下载入口已移除')
     ok23, f23 = run({str(APP): y})
     assert not ok23 and any("回归旧写法" in x for x in f23), "变异23 应红"
-    # 变异24：发布块挪回测活之后 → G21b 红（专锁「发布资源移到搜索下面」）
+    # 变异24：发布块挪到数据区之后 → G21b 红（专锁「发布资源移到搜索下面」）
+    # v0.2.41 测活已挪到标题行，后置参照改「筛选+异常段结束」注释
     z = txt(APP)
     pub_marker = 'Button(onClick = { publishOpen = !publishOpen }, modifier = Modifier.fillMaxWidth()) {'
     pz = z.index(pub_marker)
     pe = z.index('if (publishOpen) {', pz)
     pub_btn = z[pz:pe]
     z2 = z[:pz] + z[pe:]                       # 先从搜索下面摘掉按钮
-    probe_end = z2.index('一键测活（全部资源）') + len('一键测活（全部资源）')
-    z2 = z2[:probe_end] + pub_btn + z2[probe_end:]   # 插到测活之后（回退成底部发布）
+    anchor = '} // v0.7.66 !searching 筛选+异常段结束'
+    after = z2.index(anchor) + len(anchor)
+    z2 = z2[:after] + pub_btn + z2[after:]     # 插到数据区之后（回退成底部发布）
     ok24, f24 = run({str(APP): z2})
     assert not ok24 and any("G21b" in x for x in f24), "变异24 应 G21b 红"
     # 变异25：搜索态门控抹掉一整段 → G22 红（专锁「搜索结果页隐藏管理动作」）

@@ -1,0 +1,43 @@
+{
+  "version": "v0.2.38",
+  "desc": "诊断中心布局重设计：授权折叠成一行 + 深诊结论卡片化/原文折叠 + 主操作置顶",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.38/code31",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.38"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=31"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.38 | 31 |"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "授权区折叠为一行（默认收起，点兑换码才展开）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/DiagCenter.kt", "needle": "authExpanded by remember { mutableStateOf(false) }"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/DiagCenter.kt", "needle": "兑换码"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/DiagCenter.kt", "needle": "if (authExpanded && !authState.isAuthor && !authState.authorized)"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "深诊结论卡片化置顶 + 原始 JSON 默认折叠",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/DiagCenter.kt", "needle": "rawExpanded by remember { mutableStateOf(false) }"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/DiagCenter.kt", "needle": "查看原文"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/DiagCenter.kt", "needle": "结论主卡：状态大字"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/DiagCenter.kt", "needle": "if (rawExpanded)"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "一键快诊置顶为唯一主按钮 + 作者发码默认折叠",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/DiagCenter.kt", "needle": "① 一键快诊 · 全板块秒级体检（不联网）"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/DiagCenter.kt", "needle": "authorExpanded by remember { mutableStateOf(false) }"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/DiagCenter.kt", "needle": "if (authorExpanded)"}
+      ]
+    }
+  ]
+}

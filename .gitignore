@@ -8,6 +8,7 @@ local.properties
 __pycache__/
 *.pyc
 .DS_Store
+.pkg_*.log
 # npm 临时构建依赖（esbuild 打包 vendor 用，打包产物在 assets/lx/vendor/ 入库，源码不入库）
 node_modules/
 package-lock.json

@@ -4239,12 +4239,99 @@ def _music_link(addr):
     return 'LINK|' + _b64.b64encode(raw).decode('ascii')
 
 
+def cmd_music_cookie_set(plat='', cookie=''):
+    """P2 v0.2.52：保存音乐平台登录 Cookie 到独立凭证库（600，不回显明文），并注入 shim 内存。"""
+    try:
+        import music_cookie_store as _cs
+        r = _cs.save(plat, cookie)
+        if r.startswith('ok|'):
+            import music_shim as _m
+            _m.set_music_cookie(plat, (cookie or '').strip())
+        return r
+    except Exception as _e:                              # noqa: BLE001
+        return 'ERR|保存登录态失败: %s' % str(_e)[:80]
+
+
+def cmd_music_cookie_get(plat=''):
+    """查询是否已绑定（yes/no，绝不回显明文）。供 UI 回显「已绑定」。"""
+    try:
+        import music_cookie_store as _cs
+        return _cs.has(plat)
+    except Exception:
+        return 'no'
+
+
+def cmd_music_cookie_list():
+    """列出各平台绑定状态（platform|yes|no）。"""
+    try:
+        import music_cookie_store as _cs
+        return 'OK|' + _cs.list_all()
+    except Exception as _e:                              # noqa: BLE001
+        return 'ERR|%s' % str(_e)[:80]
+
+
+def cmd_music_cookie_clear(plat=''):
+    """清除某平台登录态，回落匿名。"""
+    try:
+        import music_cookie_store as _cs
+        r = _cs.clear(plat)
+        import music_shim as _m
+        _m.set_music_cookie(plat, '')
+        return r
+    except Exception as _e:                              # noqa: BLE001
+        return 'ERR|%s' % str(_e)[:80]
+
+
+def cmd_music_cookie_load():
+    """进程启动时把已保存的 Cookie 载入 shim 内存（不回显）。"""
+    try:
+        import music_cookie_store as _cs
+        import music_shim as _m
+        n = 0
+        for p in ('netease', 'qq', 'kugou', 'kuwo', 'migu'):
+            c = _cs.get(p)
+            if c:
+                _m.set_music_cookie(p, c)
+                n += 1
+        return 'OK|已载入 %d 个平台登录态' % n
+    except Exception as _e:                              # noqa: BLE001
+        return 'ERR|%s' % str(_e)[:80]
+
+
+def cmd_music_blacklist_set(user_json=''):
+    """P0 v0.2.52：注入用户自定义黑名单规则 JSON（端侧 SP 传来）。返回 OK|。
+       规则只在本进程内存生效，不落盘、不回显明文；坏 JSON 由过滤模块回落内置。"""
+    m, err = _music_mod()
+    if err:
+        return 'ERR|' + err
+    m.set_blacklist_rules(user_json or '')
+    return 'OK|黑名单规则已更新'
+
+
+def cmd_music_blacklist_rules():
+    """读内置默认规则 JSON（供 UI 展示/用户参考）。"""
+    try:
+        import music_blacklist as _bl
+        return 'OK|' + json.dumps(_bl.default_rules(), ensure_ascii=False)
+    except Exception as _e:                              # noqa: BLE001
+        return 'ERR|读规则失败: %s' % str(_e)[:80]
+
+
 def cmd_music_search(kw):
-    """七源聚合搜歌 -> TSV（首行 ok|N，后续 row|platform|name|artist|songid|...）。"""
+    """七源聚合搜歌 -> TSV（首行 ok|N，filter|N 计数行，后续 row|...）。"""
     m, err = _music_mod()
     if err:
         return 'ERR|' + err
     return m.search_all(kw or '')
+
+
+def cmd_music_rank(platform, board):
+    """官方榜单门面：platform(netease/qq/kugou) + 榜ID -> 与 search_all 同构 TSV。
+    Kotlin parseTracks/playTrack 零改动，榜单曲点歌走现成 url_auto 取链。"""
+    m, err = _music_mod()
+    if err:
+        return 'ERR|' + err
+    return m.rank(platform, board)
 
 
 def cmd_music_url(platform, songid, copyright_id='', resource_type='2', album_id='', tone='PQ'):
@@ -4273,6 +4360,19 @@ def cmd_music_lyrics(name, artist=''):
     if err:
         return 'ERR|' + err
     return m.lyrics(name or '', artist or '')
+
+
+def cmd_music_podcast_episodes(feed_url, limit='30'):
+    """播客 RSS 门面（v0.2.53）：feedUrl -> ok|N\\nEP|标题|直链|时长|日期...
+    透传 music_shim.podcast_episodes，三态诚实，不写文件、不碰凭证。"""
+    m, err = _music_mod()
+    if err:
+        return 'ERR|' + err
+    try:
+        n = int(limit)
+    except (ValueError, TypeError):
+        n = 30
+    return m.podcast_episodes(feed_url or '', n)
 
 
 def cmd_music_verify(url, ref=''):
@@ -5554,9 +5654,12 @@ def self_check():
         if not callable(globals().get(fn)):
             return 'FAIL|shim 缺统一下载门面能力: ' + fn
     # 音乐门面（P1 接线）：三 cmd 必须就位，且 LINK 协议适配正确（离线纯函数验证）
-    for fn in ('cmd_music_search', 'cmd_music_url', 'cmd_music_best', 'cmd_music_lyrics', '_music_link'):
+    for fn in ('cmd_music_search', 'cmd_music_url', 'cmd_music_best', 'cmd_music_lyrics', 'cmd_music_rank', '_music_link'):
         if not callable(globals().get(fn)):
             return 'FAIL|shim 缺音乐门面: ' + fn
+    # v0.2.45 榜单门面：离线校验契约（rank 空榜 ID 必 ERR，不假绿）
+    if not cmd_music_rank('netease', '').startswith('ERR|'):
+        return 'FAIL|cmd_music_rank 空榜 ID 未 fail-closed'
     if not _music_link('ok|https://cdn.example.com/a.mp3').startswith('LINK|'):
         return 'FAIL|音乐 LINK 协议适配失败'
     if not _music_link('ERR|test').startswith('ERR|'):

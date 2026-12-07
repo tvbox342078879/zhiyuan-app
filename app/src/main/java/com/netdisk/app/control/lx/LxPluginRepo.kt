@@ -190,7 +190,7 @@ object LxPluginRepo {
             for (q in LxProtocol.attemptQualities(cap, quality).take(2)) {
                 last = when (val r = h.url(key, q, song)) {
                     is OpResult.Ok -> {
-                        // v0.2.31 验活接线：与内置七源共用判据，坏链（假音频/404）换下一个，不进播放器。
+                        // v0.2.31 验活接线：与 i Music 曲库共用判据，坏链（假音频/404）换下一个，不进播放器。
                         // 三态：确认坏链(ERR)→换源；无法判定(UNKNOWN)→放行（保守，避免误杀能播链）。
                         val v = verifyPluginUrl(r.data.url)
                         when (v.state) {

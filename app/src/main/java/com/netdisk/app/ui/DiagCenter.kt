@@ -54,6 +54,9 @@ fun DiagCenterScreen(role: Role, license: com.netdisk.app.core.LicenseInfo, devi
     var deepResult by remember { mutableStateOf<DeepResult?>(null) }       // v0.2.36 当前模块深诊结果
     var deepModule by remember { mutableStateOf("") }                     // 正在深诊的模块名
     var diagQuick by remember { mutableStateOf(true) }   // 默认快速（只搜索），可切全链
+    var authExpanded by remember { mutableStateOf(false) } // v0.2.38：授权区默认收起，主操作优先
+    var rawExpanded by remember { mutableStateOf(false) }  // v0.2.38：原始 JSON 默认折叠
+    var authorExpanded by remember { mutableStateOf(false) } // v0.2.38：作者发码默认收起
     var busy by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf("") }
 
@@ -110,39 +113,13 @@ fun DiagCenterScreen(role: Role, license: com.netdisk.app.core.LicenseInfo, devi
     Column(Modifier.fillMaxWidth().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("🛠 诊断中心", style = MaterialTheme.typography.titleLarge, color = DiagPrimary)
-        DiagInfoHint("全功能通用诊断：当前所有板块 + 以后上架的功能都能查问题。全程本机、脱敏、不联网。")
-        Text("当前位置：${TraceLog.currentModule}${if (TraceLog.currentPage.isNotBlank()) " / ${TraceLog.currentPage}" else ""}",
-            style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+        DiagInfoHint("当前位置：${TraceLog.currentModule}${if (TraceLog.currentPage.isNotBlank()) " / ${TraceLog.currentPage}" else ""} · 本机脱敏不联网")
 
-        // 授权状态
-        PanelCard(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("授权状态", style = MaterialTheme.typography.titleSmall)
-                if (authState.isAuthor) {
-                    Text("作者免码直达 · 无限次使用", color = DiagOK, style = MaterialTheme.typography.bodyMedium)
-                } else if (authState.authorized) {
-                    Text("已授权 · 剩余 ${authState.remain} 次", color = DiagOK, style = MaterialTheme.typography.bodyMedium)
-                } else {
-                    Text("未授权 · 输码后可生成完整诊断包（崩溃栈无需授权）", color = DiagWARN, style = MaterialTheme.typography.bodySmall)
-                    OutlinedTextField(value = codeInput, onValueChange = { codeInput = it },
-                        label = { Text("授权码 ZD-次数-校验") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    Button(onClick = {
-                        val n = DiagAuth.parseTimes(codeInput)
-                        if (n == null) { msg = "授权码格式或校验位不对" } else {
-                            authState = DiagAuth.redeem(ctx, codeInput)
-                            msg = if (authState.authorized) "兑换成功，可用 ${authState.remain} 次" else "兑换失败"
-                            codeInput = ""
-                        }
-                    }, modifier = Modifier.fillMaxWidth()) { Text("兑换授权码") }
-                }
-            }
-        }
-
-        // 主操作（v0.2.36：①快诊总览 → ②深诊下钻 → ③诊断包 → ④崩溃栈，按优先级排）
+        // 主操作置顶（v0.2.38 重排：快诊是主功能，授权不抢占视觉焦点）
         Button(onClick = { runSelfCheck() }, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
-            Text(if (busy) "快诊中…" else "① 一键快诊（全板块 · 秒级不联网）")
+            Text(if (busy) "快诊中…" else "① 一键快诊 · 全板块秒级体检（不联网）")
         }
-        DiagInfoHint("跑注册表全部探针：健康分 + 三态统计 + 按严重程度排序。新模块注册即纳入。")
+        DiagInfoHint("本机跑全部探针 → 健康分 + 三态 + 按严重程度排序；新模块注册即纳入。")
 
         // ① 快诊总览：健康分环 + 三态徽标 + 严重度排序的模块行 + 每行"深诊›"入口
         if (snap != null) {
@@ -183,37 +160,103 @@ fun DiagCenterScreen(role: Role, license: com.netdisk.app.core.LicenseInfo, devi
             }
         }
 
-        // ② 深诊下钻面板：quick/full 切换 + 结构化结论 + 原始报告（点上方"深诊›"才出现）
+        // ② 深诊下钻面板（v0.2.38：结论卡片化置顶，原始 JSON 折叠——不再让一屏 raw 淹没结论）
         if (deepResult != null) {
-            Divider()
-            Text("② 深诊下钻 · $deepModule", style = MaterialTheme.typography.titleSmall, color = DiagPrimary)
-            DiagInfoHint("复用现成诊断判据，只联网读取、不写文件。unknown 不洗绿。")
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                FilterChip(selected = diagQuick, onClick = { diagQuick = !diagQuick },
-                    label = { Text(if (diagQuick) "快速(仅搜索)" else "全链(含取链)") })
-                TextButton(onClick = { runDeep(deepModule) }, enabled = !busy) { Text("重新深诊") }
-            }
             val d = deepResult!!
-            DiagInfoHint("结论：${d.stateZh} · 死因：${d.deathCause.ifBlank { "无" }} · 置信度 ${d.confidence} · 验到 ${d.deepTier} 档")
-            DiagInfoHint("建议：${d.suggest.ifBlank { d.detail }}")
-            Box(Modifier.fillMaxWidth().height(200.dp).background(Color(0xFFF2EFFD), RoundedCornerShape(10.dp))
-                .padding(8.dp).verticalScroll(rememberScrollState())) {
-                Text(d.raw.ifBlank { d.detail }, fontSize = 9.sp, fontFamily = FontFamily.Monospace)
+            val conclusionColor = when (d.state) {
+                "alive" -> DiagOK
+                "dead" -> DiagBAD
+                "skip" -> Color.Gray
+                else -> DiagWARN
             }
-            TextButton(onClick = { copy("$deepModule 深诊结果", d.raw.ifBlank { d.detail }) }) { Text("复制深诊结果") }
+            PanelCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text("② 深诊 · $deepModule", style = MaterialTheme.typography.titleSmall, color = DiagPrimary)
+                        TextButton(onClick = { runDeep(deepModule) }, enabled = !busy) { Text("重诊", fontSize = 11.sp) }
+                    }
+                    // 结论主卡：状态大字 + 死因/置信度/验到档，一眼看懂
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(d.stateZh, color = conclusionColor,
+                            style = MaterialTheme.typography.headlineSmall)
+                        Column(Modifier.weight(1f)) {
+                            Text("死因：${d.deathCause.ifBlank { "无" }}", style = MaterialTheme.typography.bodySmall)
+                            Text("置信度 ${d.confidence} · 验到 ${d.deepTier} 档",
+                                style = MaterialTheme.typography.labelSmall, color = Color.Gray)
+                        }
+                    }
+                    val advice = d.suggest.ifBlank { d.detail }
+                    if (advice.isNotBlank()) {
+                        Text("建议：$advice", style = MaterialTheme.typography.bodyMedium, color = DiagPrimary)
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        FilterChip(selected = diagQuick, onClick = { diagQuick = !diagQuick },
+                            label = { Text(if (diagQuick) "快速" else "全链", fontSize = 11.sp) })
+                        TextButton(onClick = { rawExpanded = !rawExpanded }) {
+                            Text(if (rawExpanded) "收起原文" else "查看原文", fontSize = 11.sp)
+                        }
+                        TextButton(onClick = { copy("$deepModule 深诊结果", d.raw.ifBlank { d.detail }) }) {
+                            Text("复制结果", fontSize = 11.sp)
+                        }
+                    }
+                    if (rawExpanded) {
+                        Box(Modifier.fillMaxWidth().heightIn(max = 180.dp).background(Color(0xFFF6F3E8), RoundedCornerShape(10.dp))
+                            .padding(8.dp).verticalScroll(rememberScrollState())) {
+                            Text(d.raw.ifBlank { d.detail }, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+                        }
+                    }
+                }
+            }
         }
 
+        // ③ 诊断包 + ④ 崩溃栈：次要操作，收敛为并排小按钮（v0.2.38 主次分层）
         Divider()
-        Button(onClick = { genReport() }, modifier = Modifier.fillMaxWidth(), enabled = !busy && authState.authorized) {
-            Text("③ 生成诊断包并复制（自动带当前模块）")
-        }
-        OutlinedButton(onClick = {
-            val crash = CrashCapture.readLast(ctx)
-            if (crash == null) { msg = "暂无崩溃/卡死记录" } else {
-                copy("i安诊断栈", "${crash.tag}\n${crash.stack}")
-                msg = if (crash.isAnr) "卡死记录已复制（免授权）" else "崩溃栈已复制（免授权）"
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { genReport() }, modifier = Modifier.weight(1f), enabled = !busy && authState.authorized) {
+                Text("生成诊断包", fontSize = 12.sp)
             }
-        }, modifier = Modifier.fillMaxWidth()) { Text("④ 复制崩溃/卡死栈（免授权）") }
+            OutlinedButton(onClick = {
+                val crash = CrashCapture.readLast(ctx)
+                if (crash == null) { msg = "暂无崩溃/卡死记录" } else {
+                    copy("i安诊断栈", "${crash.tag}\n${crash.stack}")
+                    msg = if (crash.isAnr) "卡死记录已复制（免授权）" else "崩溃栈已复制（免授权）"
+                }
+            }, modifier = Modifier.weight(1f)) { Text("复制崩溃栈", fontSize = 12.sp) }
+        }
+
+        // 授权区：默认收起为一行状态 + 「兑换/修改」入口，点开才展开输入框（v0.2.38）
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val authText = when {
+                authState.isAuthor -> "作者免码 · 无限次"
+                authState.authorized -> "已授权 · 剩 ${authState.remain} 次"
+                else -> "未授权（诊断包需码，崩溃栈免码）"
+            }
+            Text(authText, style = MaterialTheme.typography.labelSmall,
+                color = if (authState.authorized || authState.isAuthor) DiagOK else DiagWARN,
+                modifier = Modifier.weight(1f))
+            if (!authState.isAuthor && !authState.authorized) {
+                TextButton(onClick = { authExpanded = !authExpanded }) {
+                    Text(if (authExpanded) "收起" else "兑换码", fontSize = 11.sp)
+                }
+            }
+        }
+        if (authExpanded && !authState.isAuthor && !authState.authorized) {
+            OutlinedTextField(value = codeInput, onValueChange = { codeInput = it },
+                label = { Text("授权码 ZD-次数-校验") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            Button(onClick = {
+                val n = DiagAuth.parseTimes(codeInput)
+                if (n == null) { msg = "授权码格式或校验位不对" } else {
+                    authState = DiagAuth.redeem(ctx, codeInput)
+                    msg = if (authState.authorized) "兑换成功，可用 ${authState.remain} 次" else "兑换失败"
+                    codeInput = ""
+                    if (authState.authorized) authExpanded = false
+                }
+            }, modifier = Modifier.fillMaxWidth()) { Text("兑换授权码") }
+        }
 
         if (msg.isNotBlank()) Text(msg, color = DiagPrimary, style = MaterialTheme.typography.bodySmall)
 
@@ -227,14 +270,21 @@ fun DiagCenterScreen(role: Role, license: com.netdisk.app.core.LicenseInfo, devi
             TextButton(onClick = { copy("i安诊断包", report) }) { Text("再次复制诊断包") }
         }
 
-        // 作者发码格：仅作者可见，发码不限次
+        // 作者发码格：仅作者可见，默认折叠为一行（v0.2.38 主次分层）
         if (isAuthor) {
             Divider()
-            PanelCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("🎟 作者发码（仅你可见 · 不限次）", style = MaterialTheme.typography.titleSmall, color = DiagWARN)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("🎟 作者发码（不限次）", style = MaterialTheme.typography.labelSmall, color = DiagWARN,
+                    modifier = Modifier.weight(1f))
+                TextButton(onClick = { authorExpanded = !authorExpanded }) {
+                    Text(if (authorExpanded) "收起" else "展开", fontSize = 11.sp)
+                }
+            }
+            if (authorExpanded) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = genTimes, onValueChange = { genTimes = it },
-                        label = { Text("可用次数 1-99") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        label = { Text("次数 1-99") }, singleLine = true, modifier = Modifier.weight(1f))
                     Button(onClick = {
                         val n = genTimes.toIntOrNull()
                         if (n == null || n < 1 || n > 99) { msg = "次数需 1-99" } else {
@@ -242,12 +292,12 @@ fun DiagCenterScreen(role: Role, license: com.netdisk.app.core.LicenseInfo, devi
                             copy("诊断授权码", code)
                             msg = "已生成并复制：$code（通用码，发用户即可）"
                         }
-                    }, modifier = Modifier.fillMaxWidth()) { Text("生成授权码并复制") }
+                    }) { Text("发码", fontSize = 12.sp) }
                 }
             }
         }
 
-        Text("机制边界：本地计次同码同设备只算一次；卸载清空；新功能上架注册探针即自动纳入诊断。",
+        Text("本机计次同码同设备只算一次 · 卸载清空 · 新功能注册探针即纳入",
             style = MaterialTheme.typography.labelSmall, color = Color.Gray)
     }
 }

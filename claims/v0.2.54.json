@@ -1,0 +1,29 @@
+{
+  "version": "v0.2.54",
+  "desc": "体验修复四合一：①顶部去emoji图标按钮+纯文字三态 ②电台分类弹层去重改↺全部 ③播放方框折叠给列表腾高度 ④选榜/选台不自动起播+轮询降频。判据 C1-C32 自检 32/32",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.54/code47 + RELEASES 表顶占位行",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.54"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=47"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.54 | 47 |"}
+      ]
+    },
+    {
+      "id": "C32",
+      "desc": "体验修复四合一：顶部图标按钮/分类去重/折叠态/不自动起播",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "Text(\"🔑\""},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "\"歌曲\", \"电台\", \"播客\""},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "↺ 全部"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "if (!boxExpanded)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "heightIn(min = 180.dp)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "delay(600)"}
+      ]
+    }
+  ],
+  "boundary": "纯 UI 状态/布局改动，不新增卡片、不新增数据源；v0.2.52 黑名单/登录/线路与 v0.2.53 播客第三态能力保持。根因实证：①顶部为一行的 7 元素混排(MusicScreen.kt:558-601) ②分类▾弹层 RadioRepo.cats() 与顶部胶囊 RadioRepo.CATS 同源重复(:719-737) ③外层固定区挤列表 weight(1f) 至近0高 ④applyAlive:315 playTrack(0,autoNext=3)+pickRadio:396 playRadio(src[0]) 强制起播造成「拉了切歌/串台」。改法：默认折叠播放方框、选榜选台只选中不自动播、轮询400→600ms、控制条⏮⏭加 topTab==0 守卫。取链 best 7s 属 Python 网络层，本机 IP 风控部分三态如实报、不承诺修好，缓存+降频只缓解 UI 卡感不改变线路可用性。未推仓库/未推远端。",
+  "previous": "v0.2.53"
+}

@@ -22,10 +22,12 @@ git -C "$CLEAN_CLONE" cat-file -e "$c^{commit}" 2>/dev/null \
 echo "  ✓ ① commit $c 在干净 clone 可解析"
 
 # ② counts 必须等于实际件数（防 3 vs 21 假数）
+# C2 拆口径后键名 pack_skills（installed_after_install=21 含 judge 树，非包内件数）——
+# 判据须读新键，兼容旧键 skills 仅为历史包回退（病15：判据对象≠实现字段）。
 real=$(ls -1 "$PKG/skills" 2>/dev/null | wc -l)
-man=$(python3 -c "import json;print(json.load(open('$MAN'))['counts']['skills'])" 2>/dev/null)
-[ "$real" = "$man" ] || { echo "✗ counts.skills=$man 实际=$real"; exit 4; }
-echo "  ✓ ② counts.skills=$man == 实际 $real"
+man=$(python3 -c "import json;c=json.load(open('$MAN'))['counts'];print(c.get('pack_skills',c.get('skills','')))" 2>/dev/null)
+[ "$real" = "$man" ] || { echo "✗ counts.pack_skills=$man 实际=$real"; exit 4; }
+echo "  ✓ ② counts.pack_skills=$man == 实际 $real"
 
 # ③ 关键件版本必须等于真源（probe-hub 1.28.13）
 PH="$PKG/skills/probe-hub/SKILL.md"

@@ -124,7 +124,8 @@ def _params(event):
         for k in ("token", "device", "role", "plan", "days", "caller", "action",
                   "op", "account", "pwd", "salt", "invite", "hash", "id", "kind",
                   "text", "link", "status", "devicehash", "fingerprint", "ts", "ids", "tier",
-                  "items", "force", "autoDownload", "updateEnabled", "target", "ttype"):
+                  "items", "force", "autoDownload", "updateEnabled", "target", "ttype",
+                  "project", "version", "status", "next", "evidence", "reporter", "updated_at"):
             if event.get(k) and k not in p:
                 p[k] = event[k]
     return p
@@ -312,6 +313,31 @@ def main_handler(event, context):
                 return _resp(503, "version_unreachable_http_%d" % ex.code)
             except Exception as ex:
                 return _resp(503, "version_unreachable:" + type(ex).__name__)
+
+        # ── 全局项目进度中枢（跨模型/跨沙箱，免鉴权：一项目一卡片 progress/<项目>.json）──
+        # report 推卡片（新项目自动建）、list 聚合全部；读失败一律 503（无法判定），
+        # 绝不返回空数组冒充「没有项目」。触发词写进规则 B-20，任何模型 curl 即报即查。
+        if action == "progress":
+            try:
+                from account_store import GithubLedger
+                from progress_store import ProgressService
+                svc = ProgressService(GithubLedger())
+                op = str(p.get("op", "list")).strip().lower()
+                if op == "report":
+                    card = {k: p.get(k) for k in ("project", "version", "status", "next",
+                                                   "evidence", "reporter", "updated_at")}
+                    return _resp(200, "ok", svc.report(card))
+                if op == "list":
+                    _cards = svc.list()
+                    return _resp(200, "ok", {"projects": _cards, "count": len(_cards)})
+                if op == "one":
+                    d = svc.db.get("progress/" + str(p.get("project", "")).strip() + ".json")
+                    return _resp(200, "ok", d) if d else _resp(404, "无此项目卡片")
+                return _resp(400, "progress op 无效")
+            except ValueError as ex:
+                return _resp(400, "progress_invalid:" + str(ex)[:80])
+            except Exception as ex:
+                return _resp(503, "progress_unreachable:" + type(ex).__name__)
 
         # ── 作者改更新策略（账号+hash 自证，role=AUTHOR，写 git 清单）──
         # force/autoDownload/updateEnabled 三项开关；返回更新后的完整清单供端侧刷新。

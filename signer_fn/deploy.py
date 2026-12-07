@@ -39,6 +39,7 @@ def _code_zip():
         z.writestr('chat_store.py', (HERE/'chat_store.py').read_bytes())
         z.writestr('probe_engine.py', (HERE/'probe_engine.py').read_bytes())
         z.writestr('blacklist_store.py', (HERE/'blacklist_store.py').read_bytes())
+        z.writestr('progress_store.py', (HERE/'progress_store.py').read_bytes())
         for py in glob.glob('/usr/local/lib/python3.12/dist-packages/ecdsa/*.py'):
             z.writestr('ecdsa/'+os.path.basename(py), open(py,'rb').read())
         z.writestr('six.py', open('/usr/lib/python3/dist-packages/six.py','rb').read())

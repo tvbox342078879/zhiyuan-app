@@ -65,7 +65,7 @@ class GithubLedger(Ledger):
 
     def _req(self, method, path, body=None):
         url = self.API + path
-        data = json.dumps(body, ensure_ascii=False).encode() if body is not None else None
+        data = json.dumps(body, ensure_ascii=False).encode('utf-8') if body is not None else None
         req = urllib.request.Request(url, data=data, method=method, headers={
             "Authorization": "Bearer " + self.pat,
             "Accept": "application/vnd.github+json",
@@ -87,7 +87,11 @@ class GithubLedger(Ledger):
         return (d.get("default_branch") or "main") if code == 200 else "main"
 
     def _path(self, p):
-        return "/repos/%s/contents/%s" % (self.repo, p)
+        # 项目名/文件名可含中文（progress/知源网盘.json）；GitHub contents API 路径
+        # 必须 percent-encode，否则 SCF(Py3.9) urlopen 按 ascii 编码抛 UnicodeEncodeError。
+        # safe='/' 保留路径分隔符，只编码段内字符（B-15 模式：board/chat 中文键同受益）。
+        from urllib.parse import quote
+        return "/repos/%s/contents/%s" % (self.repo, quote(p, safe='/'))
 
     def get(self, path):
         code, d = self._req("GET", self._path(path) + "?ref=" + self.branch)
@@ -103,7 +107,7 @@ class GithubLedger(Ledger):
         body = {
             "message": "account ledger upsert " + path,
             "content": base64.b64encode(
-                json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode()).decode(),
+                json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode('utf-8')).decode(),
             "branch": self.branch,
         }
         if path in self._sha and self._sha[path]:

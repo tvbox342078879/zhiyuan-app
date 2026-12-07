@@ -1,6 +1,6 @@
 {
   "plan_version": "v1.2",
-  "updated_at": "2026-12-08T05:44+08:00",
+  "updated_at": "2026-12-08T05:49+08:00",
   "updated_by": "",
   "items": {
     "R-1": {
@@ -22,10 +22,10 @@
       "at": "2026-12-08T05:44+08:00"
     },
     "R-4": {
-      "status": "TODO",
-      "evidence": "",
-      "by": "",
-      "at": ""
+      "status": "PASS",
+      "evidence": "file:verify/rollback_drill.py:2",
+      "by": "iAn",
+      "at": "2026-12-08T05:49+08:00"
     },
     "R-5": {
       "status": "PASS",

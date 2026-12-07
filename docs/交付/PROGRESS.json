@@ -1,6 +1,6 @@
 {
   "plan_version": "v1.2",
-  "updated_at": "2026-12-08T05:49+08:00",
+  "updated_at": "2026-12-08T06:01+08:00",
   "updated_by": "",
   "items": {
     "R-1": {
@@ -40,10 +40,10 @@
       "at": "2026-12-08T04:40+08:00"
     },
     "R-7": {
-      "status": "TODO",
-      "evidence": "",
-      "by": "",
-      "at": ""
+      "status": "PASS",
+      "evidence": "file:docs/交付/R7-私钥备份与恢复演练.md:1",
+      "by": "iAn",
+      "at": "2026-12-08T06:01+08:00"
     },
     "R-8": {
       "status": "TODO",

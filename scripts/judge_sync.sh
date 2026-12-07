@@ -6,14 +6,20 @@
 #  才能跑通 mutants 类判据（它们改临时副本后要跟真仓基线一致）。
 #  2026-12-06 实测踩坑：只拷 scripts/docs 时 39 个判据红；补齐技能
 #  元数据 51、补 bootstrap/skill_contracts 52、完整技能树才 61/62。
-#  真源 /workspace/520pro 全程只读，本脚本只写 boot/judge 副本。
+#  真源（见 SRC，默认 $HOME/520pro）全程只读，本脚本只写 boot/judge 副本。
 #  用法：bash scripts/judge_sync.sh   （零参数；随后跑 boot_snapshot.sh 刷新 COS）
 # ============================================================
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-SRC="/workspace/520pro"
+# A4：真源路径不写死——PRO520_ROOT 优先，其次 $HOME/520pro，再退当前沙箱 /workspace/520pro。
+# /workspace 是易失卷，仅作本机兜底；重建后该目录不存在会自然落到 FAIL，不静默用旧副本。
+SRC="${PRO520_ROOT:-${HOME}/520pro}"
+[ -d "$SRC" ] || SRC="$HOME/workspace/520pro"
+[ -d "$SRC" ] || SRC="/workspace/520pro"
+[ -d "$SRC" ] || { echo "FAIL|缺 520pro 真源（设 PRO520_ROOT 或放 \$HOME/520pro）"; exit 1; }
+git -C "$SRC" rev-parse --git-dir >/dev/null 2>&1 \
+  || { echo "FAIL|真源不在 git 仓内，无法给 git_head：$SRC"; exit 1; }
 DST="$ROOT/boot/judge"
-[ -d "$SRC" ] || { echo "FAIL|缺 520pro 真源 $SRC"; exit 1; }
 mkdir -p "$DST"
 
 python3 - "$SRC" "$DST" <<'PY'
@@ -93,9 +99,11 @@ for srcroot, dstroot in ((os.path.join(src,'通用层','skills'), os.path.join(d
             fresh(s, d)
 
 # 5. 可移植适配：test_guard_cmd 的死代码 sys.path 写死路径（pytest 模式才触发）
+#    A4：匹配源由 src 动态构造，不写死 /workspace——真源用别的根也能适配。
 p = os.path.join(dst,'verify','tests','test_guard_cmd.py')
 t = open(p, encoding='utf-8').read()
-t = t.replace("    import sys\n    sys.path.insert(0, '/workspace/520pro/hooks')\n    import guard_cmd as gc",
+_old = "    import sys\n    sys.path.insert(0, '%s/hooks')\n    import guard_cmd as gc" % src
+t = t.replace(_old,
               "    import sys, os\n    _root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))\n    sys.path.insert(0, os.path.join(_root, 'hooks'))\n    import guard_cmd as gc")
 open(p,'w',encoding='utf-8').write(t)
 

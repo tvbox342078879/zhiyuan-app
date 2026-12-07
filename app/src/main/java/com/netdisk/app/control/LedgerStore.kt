@@ -361,33 +361,49 @@ class LedgerStore(private val ctx: Context, private val deviceId: String = "", p
     }
 
     /**
-     * 一键测活：判活在云端统一注册表（probe_engine）——新增网盘/判据/分类端侧零发版。
-     * 逐条结果写旁路 SP（卡片角标/异常分组读它，不动云端8字段）；FAIL 批量上报归档；UNKNOWN 保留。
-     * 云函数失败 fail-closed：全部判 UNKNOWN 且不改任何资源（绝不因判活失败误删）。
+     * 一键测活：判据走端侧 probe_alive.py（与工坊「云盘净化」单一真源，M1/M2）。
+     * v0.2.42 判据对齐——旧版走云端 probe_engine.py：百度分享页是 HTML 壳，含登录 marker
+     * 即 UNKNOWN「需登录」，而百度早已支持 shorturlinfo 免登录快检（-9 存在/-21 取消/140 无效），
+     * 导致同一链接工坊能判活、分享胶囊却报"需登录"。改用端侧 batch_judge：
+     *   - 百度走免登录快检（贴 cookie 再升验码）、夸克/UC 走游客真取链、其余诚实标注；
+     *   - 三态不折叠，UNKNOWN 保留、绝不折叠成死链；
+     *   - 端侧判据异常 fail-closed：全判 UNKNOWN 且不改任何资源（绝不因判活失败误删）。
+     * 逐条结果写旁路 SP（卡片角标/异常分组读它，不动云端8字段）；FAIL 批量上报归档。
      */
     suspend fun probeAll(onProgress: ((done: Int, total: Int) -> Unit)? = null): ProbeSummary =
         withContext(Dispatchers.IO) {
             val posts = loadPosts()
             val records = mutableMapOf<String, ProbeRecord>()
-            var cloudOk = false
-            var cloudResults: List<BoardClient.ProbeResult> = emptyList()
-            try {
-                cloudResults = BoardClient.probe(ctx, posts.map { it.id to it.link })
-                cloudOk = true
-            } catch (_: Exception) {
-                // 云函数不可用：fail-closed 全判 unknown，绝不误删
+            // 端侧判据：批量跑（内部百度独立快检池 + 其余并发），行按 url 对应。
+            // 端侧 batch_judge 单批上限 30（_BATCH_MAX），资源超 30 必须分批，否则第 31 条起
+            // 没有 row 会被误判 unknown。任一批失败 → fail-closed 全判 unknown，绝不误删。
+            var judgeOk = posts.isEmpty()
+            val rows = mutableListOf<JSONObject>()
+            if (posts.isNotEmpty()) {
+                for (batch in posts.map { it.link }.chunked(30)) {
+                    val links = JSONArray().apply { batch.forEach { put(it) } }
+                    val r = PythonBridge.call("probe_alive", "batch_judge", links.toString(), "3")
+                    val arr = (r as? OpResult.Ok)?.let { JSONObject(it.data).optJSONArray("rows") }
+                    if (arr == null) { judgeOk = false; break }   // 端侧判据不可用/结构异常
+                    rows += (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
+                }
             }
+            val byLink = if (judgeOk) rows.associateBy { it.optString("url") } else emptyMap()
             val deadIds = mutableListOf<String>()
             var alive = 0; var unknown = 0
-            val byId = cloudResults.associateBy { it.id }
             posts.forEachIndexed { i, p ->
                 val st: String; val detail: String; val provider: String; val zh: String
-                if (cloudOk) {
-                    val r = byId[p.id]
-                    st = r?.state ?: "unknown"
-                    detail = r?.detail ?: "判活结果缺失"
-                    provider = r?.provider ?: "unknown"
-                    zh = r?.stateZh ?: "无法判定"
+                val row = byLink[p.link]
+                if (judgeOk && row != null) {
+                    st = row.optString("state").ifBlank { "unknown" }
+                    detail = listOf(row.optString("detail"), row.optString("cause"))
+                        .firstOrNull { it.isNotBlank() } ?: "判活结果缺失"
+                    provider = row.optString("platform").ifBlank { "unknown" }
+                    zh = when (st.lowercase()) {
+                        "alive", "pass" -> "能用"
+                        "dead", "fail" -> "已失效"
+                        else -> "无法判定"
+                    }
                 } else {
                     st = "unknown"; detail = "判活服务不可用"; provider = "unknown"; zh = "无法判定"
                 }
@@ -405,7 +421,7 @@ class LedgerStore(private val ctx: Context, private val deviceId: String = "", p
             runCatching {
                 AuditLog(ctx).append(AuditEvent(
                     event = "统一测活", device = deviceId,
-                    detail = "total=${posts.size} alive=$alive dead=${deadIds.size} unknown=$unknown reported=$reported; " +
+                    detail = "judge=端侧probe_alive.batch_judge; total=${posts.size} alive=$alive dead=${deadIds.size} unknown=$unknown reported=$reported; " +
                         records.entries.joinToString("|") { "${it.key}:${it.value.state}/${it.value.detail}" }))
             }
             ProbeSummary(posts.size, alive, deadIds.size, unknown, reported)

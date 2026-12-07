@@ -21,7 +21,8 @@ object DiagReport {
 
     /** 已声明模块清单（用于检测漏注册）——新功能上架在此加一行，漏注册会在包里暴露。 */
     val DECLARED_MODULES = listOf(
-        "网盘/阿里", "网盘/百度", "网盘/夸克", "密码箱", "签到账本", "授权码", "知识库SOP", "工坊"
+        "网盘/阿里", "网盘/百度", "网盘/夸克", "密码箱", "签到账本", "授权码", "知识库SOP", "工坊", "i Music",
+        "留痕数据库", "云盘净化"
     )
 
     suspend fun build(
@@ -29,6 +30,7 @@ object DiagReport {
         role: Role?,
         deviceId: String,
         auth: DiagAuth.AuthState,
+        deep: DeepResult? = null,          // v0.2.37：本次会话用户点过的深诊结果，按需附上（不默认全跑）
     ): String = withContext(Dispatchers.IO) {
         val sb = StringBuilder()
         val now = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date())
@@ -65,21 +67,56 @@ object DiagReport {
             sb.appendLine("  $t ${s.action} [模块:${s.module}${if (s.page.isNotBlank()) "/${s.page}" else ""}]")
         }
 
+        // 历史证据（v0.2.37）：把四份留痕当"免费数据库"接入——失败原因已埋在 reason 字段，
+        // 不用重新埋点。只出脱敏后的 act/reason/平台/数量，不出文件名/fid/device（B-18 可溯源不外泄）。
+        sb.appendLine("【历史证据·最近失败操作·脱敏】")
+        try {
+            val recentFails = mutableListOf<String>()
+            for (b in ActivityLog.BUCKETS) {
+                ActivityLog.history(ctx, b.key).all().take(8).forEach { h ->
+                    if (h.reason.isNotBlank()) {
+                        recentFails.add("  [${b.label}] ${h.act.ifBlank { "记录" }} · ${DiagLog.mask(h.reason.take(60))} · ${h.platform}")
+                    }
+                }
+            }
+            if (recentFails.isEmpty()) sb.appendLine("  （近期无带失败原因的记录）")
+            else recentFails.take(10).forEach { sb.appendLine(it) }
+            val auditLines = AuditLog(ctx).recent(5)
+            if (auditLines.isNotEmpty()) {
+                sb.appendLine("  【审计·最近5条】")
+                auditLines.forEach { a ->
+                    sb.appendLine("    ${a.event} · ${DiagLog.mask(a.detail.take(60))}")
+                }
+            }
+        } catch (e: Throwable) {
+            sb.appendLine("  ⚠ 历史证据读取异常：${DiagLog.mask(e.toString().take(80))}")
+        }
+
+        // 深诊·按需（v0.2.37）：只附本次会话用户点过深诊的模块，不默认全跑（避免包生成十几秒）
+        if (deep != null) {
+            sb.appendLine("【深诊·按需·${deep.module}】")
+            sb.appendLine("  状态=${deep.state}/${deep.stateZh} | 置信度=${deep.confidence} | 验到=${deep.deepTier} | 判据=${deep.deepProbe}")
+            if (deep.deathCause.isNotBlank()) sb.appendLine("  死因=${DiagLog.mask(deep.deathCause.take(120))}")
+            if (deep.suggest.isNotBlank()) sb.appendLine("  建议=${DiagLog.mask(deep.suggest.take(160))}")
+            if (deep.raw.isNotBlank()) sb.appendLine("  【原始报告·前1500字】\n${DiagLog.mask(deep.raw.take(1500))}")
+        } else {
+            sb.appendLine("【深诊·按需】本次未点深诊（快诊总览每行点「深诊›」可补，不默认联网）")
+        }
+
         // 全模块自检：遍历注册表
         sb.appendLine("【全模块自检·注册表遍历】")
         val probes = DiagRegistry.all()
         if (probes.isEmpty()) {
             sb.appendLine("  ⚠ 注册表为空——探针未注册，检查启动装配")
         } else {
-            val results = probes.map { p ->
-                val r = try { p.probe(ctx) } catch (e: Throwable) {
-                    ProbeResult(p.module, ProbeResult.Status.FAIL, "${p.module.uppercase()}-PROBE-EX", DiagLog.mask(e.toString()))
-                }
-                "  [${r.module}] ${r.status.name}" +
+            // v0.2.36：诊断包与快诊 UI 共用 DiagRegistry.snapshot 口径（健康分+严重度排序），不各自遍历
+            val snap = DiagRegistry.snapshot(ctx)
+            sb.appendLine("  【健康分】${snap.score}/100 · ${snap.fail} 紧急 / ${snap.skip} 待确认 / ${snap.pass} 正常")
+            snap.rows.forEach { r ->
+                sb.appendLine("  [${r.module}] ${r.status.name}" +
                     (if (r.code.isNotBlank()) " ${r.code}" else "") +
-                    (if (r.detail.isNotBlank()) " ${r.detail}" else "")
+                    (if (r.detail.isNotBlank()) " ${r.detail}" else ""))
             }
-            results.forEach { sb.appendLine(it) }
             // 漏注册检测
             val registered = probes.map { it.module }.toSet()
             val missing = DECLARED_MODULES.filter { declared -> registered.none { it.contains(declared) || declared.contains(it) } }

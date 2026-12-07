@@ -125,15 +125,14 @@ fun ImLivePanel(
             LazyColumn(state = listState,
                 modifier = Modifier
                     .then(if (fill) Modifier.weight(1f) else Modifier.height(300.dp))
-                    .fillMaxWidth()
-                    .background(Color(0xFFF5F7FA), RoundedCornerShape(12.dp))) {
+                    .fillMaxWidth()) {
                 items(msgs.takeLast(30)) { m ->
                     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 1.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Text("${if (m.self) "我" else m.from.take(8)}：${m.text}",
                             fontFamily = LiShuFont, fontWeight = FontWeight.Bold,
                             fontSize = 16.sp, lineHeight = 17.sp,
-                            color = Color(0xFF2F2B3A), modifier = Modifier.weight(1f))
+                            color = Color(0xFF1A1726), modifier = Modifier.weight(1f))
                         Text("提需求", fontFamily = LiShuFont, fontWeight = FontWeight.Bold, fontSize = 13.sp,
                             color = Color(0xFF1976D2),
                             modifier = Modifier.clickable { onDemand(m.text) }.padding(start = 4.dp))

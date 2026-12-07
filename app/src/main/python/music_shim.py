@@ -36,6 +36,7 @@ import html as _html
 import time as _time
 import urllib.request
 import urllib.parse
+import xml.etree.ElementTree as _ET
 
 # ---------------------------------------------------------------------------
 # 公共配置
@@ -52,11 +53,43 @@ MIGU_CHANNEL = "0146832"
 MIGU_VERSION = "7.41.13"
 
 
+# ── P2 v0.2.52：音源登录 Cookie 注入（有 Cookie 走登录态、无则回落匿名）────────────
+# 由门面 set_music_cookie() 在进程启动时从 music_cookie_store 注入（Kotlin 不做网络、不回显明文）。
+# 仅按域名白名单注入到对应平台请求头；不落盘、不打印、不改匿名链路。
+_MUSIC_COOKIE = {}                              # platform -> cookie 明文（内存，进程内）
+_COOKIE_DOMAIN = (("music.163.com", "netease"), ("126.net", "netease"),
+                  ("y.qq.com", "qq"), ("qq.com", "qq"),
+                  ("kugou.com", "kugou"), ("kuwo.cn", "kuwo"), ("migu.cn", "migu"))
+
+
+def set_music_cookie(platform="", cookie=""):
+    """注入某平台登录 Cookie（空串=清除该平台回落匿名）。只存内存，不回显。"""
+    p = (platform or "").strip().lower()
+    if not p:
+        return
+    if cookie:
+        _MUSIC_COOKIE[p] = cookie
+    else:
+        _MUSIC_COOKIE.pop(p, None)
+
+
+def _cookie_for(url):
+    """按请求域名取对应平台登录 Cookie（最长域名优先，避免 qq.com 抢 y.qq.com）。"""
+    u = (url or "").lower()
+    for domain, plat in _COOKIE_DOMAIN:          # 元组已按 specificity 从长到短排列
+        if domain in u and _MUSIC_COOKIE.get(plat):
+            return _MUSIC_COOKIE[plat]
+    return ""
+
+
 def _get(url, headers=None, timeout=TIMEOUT):
-    """GET，返回 bytes；失败抛异常。"""
+    """GET，返回 bytes；失败抛异常。P2：按域名注入已登录平台 Cookie。"""
     h = {"User-Agent": UA_WEB}
     if headers:
         h.update(headers)
+    ck = _cookie_for(url)
+    if ck and "Cookie" not in h:                 # 显式传入的 headers 优先，不覆盖
+        h["Cookie"] = ck
     req = urllib.request.Request(url, headers=h)
     return urllib.request.urlopen(req, timeout=timeout).read()
 
@@ -329,11 +362,13 @@ def _kuwo_search(kw, page=1):
 
 
 def _fivesing_search(kw, page=1):
-    """5sing 搜索（search.5sing.kugou.com/home/json）。取链 code=1001，故只搜不取。"""
+    """5sing 单曲搜索（music-lib/fivesing/song.go，2026-12-06 实测）。
+    type=0 是单曲（type=1 是歌单，返回 songListId 无 songid——旧版 bug 根因）。
+    字段：songId/songName/singer/typeEname(yc|fc|bz)，songid 带 '|type' 供取链拆用。"""
     u = "http://search.5sing.kugou.com/home/json?" + urllib.parse.urlencode(
-        {"keyword": kw, "type": 1, "page": page, "pagesize": 20})
+        {"keyword": kw, "sort": "1", "page": str(page), "filter": "0", "type": "0"})
     try:
-        j = _get_json(u)
+        j = _get_json(u, {"User-Agent": UA_WEB})
     except Exception:                                        # noqa: BLE001
         return []
     items = j.get("list") or []
@@ -342,14 +377,15 @@ def _fivesing_search(kw, page=1):
     for it in items:
         if not isinstance(it, dict):
             continue
-        # songid 字段名实测非 id，尝试常见键
-        sid = str(it.get("songid") or it.get("ID") or it.get("SongId") or "").strip()
-        if not sid:
+        sid = str(it.get("songId") or "").strip()
+        if not sid or sid == "0":
             continue
-        title = re.sub(r"<[^>]+>", "", str(it.get("songname") or it.get("title") or ""))
-        out.append({"platform": "5sing", "name": title, "artist": str(it.get("username") or ""),
-                    "songid": sid, "pic": "", "copyrightId": "",
-                    "resourceType": str(it.get("type") or ""), "album_id": ""})
+        stype = str(it.get("typeEname") or "bz").strip()
+        title = re.sub(r"<[^>]+>", "", str(it.get("songName") or ""))
+        artist = re.sub(r"<[^>]+>", "", str(it.get("singer") or ""))
+        out.append({"platform": "5sing", "name": title, "artist": artist,
+                    "songid": sid + "|" + stype, "pic": "", "copyrightId": "",
+                    "resourceType": stype, "album_id": ""})
     return out
 
 
@@ -549,6 +585,10 @@ def _netease_url(songid, level="exhigh"):
     except Exception as e:                                   # noqa: BLE001
         return "UNKNOWN|netease eapi 失败: %s" % str(e)[:70]
     data = (d.get("data") or [{}])[0]
+    import music_doctor as md
+    trial, detail = md.trial_from_meta(data)      # 具体原因：freeTrialInfo=试听片段，拒收
+    if trial:
+        return "ERR|netease %s（非完整音频，换源）" % detail
     link = str(data.get("url") or "")
     if not link.startswith("http"):
         return "ERR|netease 未返回直链(code=%s，多为会员/风控)" % data.get("code")
@@ -584,10 +624,152 @@ def _gray_url(songid, t="", sign=""):
     return url(songid, t, sign, "flac", "2000")
 
 
+def _kuwo_url(songid, want="flac"):
+    """酷我取链（music-lib/kuwo fetchAudioURL，2026-12-06 本沙箱实测匿名 200）。
+    mobi.s + 随机 user + 空 Cookie，按 br 档位循环，取首个 data.url。
+    返回 'ok|直链' / 'ERR|...' / 'UNKNOWN|...'，三态不折叠。"""
+    import random
+    ua = "Mozilla/5.0"
+    user = "C_APK_guanwang_%d%d" % (int(_time.time() * 1000000) % 100000000000, random.randint(0, 999999))
+    order = ["128kmp3", "320kmp3", "flac", "2000kflac"]
+    if want == "320":
+        order = ["320kmp3", "128kmp3", "flac", "2000kflac"]
+    elif want in ("flac", "hifi"):
+        order = ["2000kflac", "flac", "320kmp3", "128kmp3"]
+    last = ""
+    for br in order:
+        q = {"f": "web", "source": "kwplayercar_ar_6.0.0.9_B_jiakong_vh.apk",
+             "from": "PC", "type": "convert_url_with_sign", "br": br,
+             "rid": str(songid), "user": user}
+        u = "https://mobi.kuwo.cn/mobi.s?" + urllib.parse.urlencode(q)
+        try:
+            j = _get_json(u, {"User-Agent": ua})
+        except Exception as e:                               # noqa: BLE001
+            last = "UNKNOWN|kugou mobi.s 请求失败: %s" % str(e)[:60]
+            continue
+        d = j.get("data") or {}
+        link = str(d.get("url") or "")
+        if link.startswith("http"):
+            return "ok|" + link
+        last = "ERR|kuwo %s 未返回直链(code=%s)" % (br, j.get("code"))
+    return last or "UNKNOWN|kuwo 取链无响应"
+
+
+def _fivesing_url(songid, songtype="bz"):
+    """5sing 取链（music-lib/fivesing fetchAudioLinks，2026-12-06 本沙箱实测 code=1000）。
+    mobileapi getSongUrl + 仅 UA 匿名可取 sq/hq/lq 三档，各带 backup 兜底。
+    songid 可从搜索/歌单解析得到；songtype 为 yc/fc/bz。
+    返回 'ok|直链' / 'ERR|...' / 'UNKNOWN|...'。"""
+    u = "http://mobileapi.5sing.kugou.com/song/getSongUrl?" + urllib.parse.urlencode(
+        {"songid": str(songid), "songtype": songtype})
+    try:
+        j = _get_json(u, {"User-Agent": UA_WEB})
+    except Exception as e:                                   # noqa: BLE001
+        return "UNKNOWN|5sing getSongUrl 失败: %s" % str(e)[:60]
+    if j.get("code") != 1000:
+        return "UNKNOWN|5sing code=%s (%s)" % (j.get("code"), str(j.get("message") or "")[:30])
+    d = j.get("data") or {}
+    for k in ("squrl", "squrl_backup", "hqurl", "hqurl_backup", "lqurl", "lqurl_backup"):
+        link = str(d.get(k) or "")
+        if link.startswith("http"):
+            return "ok|" + link
+    return "ERR|5sing code=1000 但无有效 url"
+
+
 # ---------------------------------------------------------------------------
 # 多源聚合入口
 # ---------------------------------------------------------------------------
 _SEARCH_BUDGET_S = 6.0   # 多源聚合总时限：超时用已完成部分返回，不让慢源拖死整体（借鉴采集套件 classTimeoutMs）
+_URL_BEST_FALLBACK_S = 12.0  # url_best 并发试前 3 后端总时限（星兰并发 Fallback，超时收已完成）
+# 取链验活（借鉴 Alger resolver.verifyMediaUrl，99 份语料实测近半源返回失效链）
+_URL_VERIFY_ENABLE = True        # 应急开关：设 False 整体关闭验活，回到旧行为
+_URL_VERIFY_TIMEOUT_S = 6.0      # 单次 Range 探测时限，短于 _URL_BEST_FALLBACK_S
+_URL_VERIFY_RANGE = "bytes=0-8191"
+_URL_CHAIN_BUDGET_S = 30.0       # url_best 整链预算（借鉴 Alger CHAIN_BUDGET_MS），防慢源拖垮取整链
+
+# ---- 源健康台账（运行时自愈，2026-12-06）----
+# 目的：某源接口改版/风控/长期失效时自动降权，用户无感切源；临时故障冷却后自动恢复。
+# 不落盘（shim 边界：只读网络不写文件），进程重启即重置——避免把临时风控固化成永久假死。
+# 三态：熔断=暂时降权（非永久删除）；冷却到期即半开探测；成功清零、失败续熔。
+_URL_SOURCES = ("migu", "kugou", "qianqian", "missevan", "gray", "kuwo", "5sing", "netease")  # 有取链实现的源（P1 +千千/猫耳）
+_SRC_FAIL_THRESHOLD = 3          # 连续失败 N 次 → 熔断降权
+_SRC_COOLDOWN_S = 600.0          # 熔断冷却 10 分钟后自动半开重试
+_SRC_HEALTH = {}                 # src -> {streak, ok, fail, open_until}
+
+def _src_state(src):
+    return _SRC_HEALTH.setdefault(src, {"streak": 0, "ok": 0, "fail": 0, "open_until": 0.0})
+
+def _src_ok(src):
+    s = _src_state(src)
+    s["ok"] += 1
+    s["streak"] = 0
+    s["open_until"] = 0.0
+
+def _src_fail(src):
+    s = _src_state(src)
+    s["fail"] += 1
+    s["streak"] += 1
+    if s["streak"] >= _SRC_FAIL_THRESHOLD:
+        s["open_until"] = _time.time() + _SRC_COOLDOWN_S
+
+def _src_rank(src):
+    """源排序键：只搜不取的源永久排后；熔断源次后；其余按失败数、成功数排（健康优先）。"""
+    s = _src_state(src)
+    if src not in _URL_SOURCES:            # 如 QQ：只搜不取，结果露脸但取链必失败 → 沉底
+        return (3, 0, 0)
+    if s["open_until"] > _time.time():     # 熔断中：降权不删除（全熔断仍可穷尽）
+        return (2, s["streak"], 0)
+    return (0, s["fail"], -s["ok"])
+
+def healthy_order(sources):
+    """按健康度重排源，不删除任何源（避免全熔断死锁）。"""
+    return sorted(sources, key=_src_rank)
+
+
+# ── P1 v0.2.52：可增线路（真机取证，三态诚实）────────────────────────────
+# 千千 qianqian：酷狗同源（本沙箱实测 mobilecdn.kugou.com/api/v3/search HTTP 200）——
+#   搜索复用酷狗接口、platform 标 qianqian，取链走 _kugou_url（hash 同源）。
+# 猫耳 missevan：用户真机此前实测 search 20 条 / 取链 m3u8 OK；本沙箱 DNS 不通
+#   （Name or service not known），无法沙箱复验——函数按公开接口实现，端侧 HLS 验活兜底，
+#   拿不到就 UNKNOWN/ERR，绝不伪造可用。
+def _qianqian_search(kw, page=1):
+    """千千搜索：酷狗同源接口，结果 platform 标 qianqian（与酷狗去重由轮转合并处理）。"""
+    items = _kugou_search(kw, page) or []
+    for it in items:
+        it["platform"] = "qianqian"
+    return items
+
+
+def _missevan_search(kw, page=1):
+    """猫耳 FM 搜索：有声/广播剧/翻唱补量。接口不通→抛异常由 search_all 隔离记 errors。"""
+    u = "https://api.missevan.com/search/searchMusic?" + urllib.parse.urlencode(
+        {"keyword": kw, "page": str(page), "size": "20", "filter": "0"})
+    j = _get_json(u, {"Referer": "https://www.missevan.com/"})
+    out = []
+    for s in (j.get("info") or j.get("data") or []):
+        sid = str(s.get("id") or s.get("sound_id") or "")
+        if not sid:
+            continue
+        out.append({"platform": "missevan", "name": clean(str(s.get("name") or s.get("music_name") or "")),
+                    "artist": clean(str((s.get("user") or {}).get("username") if isinstance(s.get("user"), dict)
+                                        else s.get("artist") or "")),
+                    "songid": sid, "pic": clean(str(s.get("cover") or s.get("image") or ""))})
+    return out
+
+
+def _missevan_url(songid, *args):
+    """猫耳取链：sound/getSound 返回 m3u8/音频直链；端侧 _verify_media_url 已对 m3u8 早退放行。"""
+    u = "https://api.missevan.com/sound/getSound?" + urllib.parse.urlencode({"sound_id": str(songid)})
+    try:
+        j = _get_json(u, {"Referer": "https://www.missevan.com/"})
+    except Exception as e:                               # noqa: BLE001
+        return "UNKNOWN|猫耳取链失败: %s" % str(e)[:70]
+    link = str(j.get("sound") or j.get("url") or "")
+    if link.startswith("//"):
+        link = "https:" + link
+    if not link.startswith("http"):
+        return "ERR|猫耳未返回有效直链（该曲可能仅 APP 可播）"
+    return "ok|" + link
 
 
 def _search_one(src, kw, page):
@@ -596,6 +778,10 @@ def _search_one(src, kw, page):
         return _migu_search(kw, page)
     if src == "kugou":
         return _kugou_search(kw, page)
+    if src == "qianqian":                   # P1：千千=酷狗同源
+        return _qianqian_search(kw, page)
+    if src == "missevan":                   # P1：猫耳有声补量
+        return _missevan_search(kw, page)
     if src == "qq":
         return _qq_search(kw, page)
     if src == "kuwo":
@@ -609,7 +795,199 @@ def _search_one(src, kw, page):
     return []
 
 
-def search_all(kw, page=1, sources=("migu", "kugou", "qq", "kuwo", "netease", "gray", "5sing")):
+# ── 官方榜单（v0.2.45）：拉真实排行榜曲目，输出与 search_all 同构 TSV ─────────────────
+# 契约：与 search_all 一致（ok|N + row|platform|name|artist|songid|pic|copyrightId|resourceType|album_id）
+# 这样 Kotlin parseTracks / playTrack 零改动，榜单曲点歌走现成 url_auto(platform, songid) 取链。
+# 数据源（2026-12-06 本会话 urllib 真机 UA 实测，非文档抄写）：
+#   - 网易云：60s API /v2/ncm-rank/{id}，必须带 UA="60s-v2/1.0 (Android)" + Referer（默认 UA 403）
+#     返回 data[].id(netease songid)/title/artist[].name/album.cover/rank，取链走 _netease_url
+#   - QQ：c.y.qq.com/v8/fcg-bin/fcg_v8_toplist_cp.fcg?topid={id}&format=json
+#     返回 songlist[].data.songname/singer[].name/songmid/albummid，取链走 _qq_search 同系 vkey（可能需登录，失败如实上报）
+#   - 酷狗：mobilecdn.kugou.com/api/v3/rank/song?rankid={id}&page=1&pagesize=N&version=9108（必须 http，https 502）
+#     返回 data.info[].songname/singername/hash/album_id，取链走 _kugou_url
+# 榜单 ID 由前端给定（board 参数为字符串 ID）；platform 显式传入避免猜测。
+# 三态诚实：接口失败/风控/格式异常 → ERR|/UNKNOWN|，绝不伪造榜单曲目。
+_RANK_60S_UA = {"User-Agent": "60s-v2/1.0 (Android)", "Referer": "https://60s.viki.moe/"}
+_RANK_LIMIT = 30   # 榜单最多回传 30 首（够展示 + 减负担，避免 200 首全塞）
+
+
+def _rank_netease(board):
+    """网易云官方榜：60s /v2/ncm-rank/{id} → [{platform,name,artist,songid,pic,...}]。"""
+    u = "https://60s.viki.moe/v2/ncm-rank/" + urllib.parse.quote(str(board))
+    j = _get_json(u, _RANK_60S_UA, timeout=15)
+    if j.get("code") not in (200, None):
+        raise ValueError("榜单接口 code=%s" % j.get("code"))
+    data = j.get("data") or []
+    out = []
+    for x in data[:_RANK_LIMIT]:
+        if not isinstance(x, dict):
+            continue
+        sid = str(x.get("id") or "").strip()
+        name = str(x.get("title") or "").strip()
+        if not sid or not name:
+            continue
+        arts = x.get("artist") or []
+        artist = arts[0].get("name", "") if arts and isinstance(arts[0], dict) else ""
+        alb = x.get("album") or {}
+        pic = alb.get("cover", "") if isinstance(alb, dict) else ""
+        out.append({"platform": "netease", "name": name, "artist": artist,
+                    "songid": sid, "pic": pic, "copyrightId": "",
+                    "resourceType": "", "album_id": str(alb.get("id") or "") if isinstance(alb, dict) else ""})
+    return out
+
+
+def _rank_qq(board):
+    """QQ 官方榜：fcg_v8_toplist_cp.fcg?topid={id} → 同构 list。"""
+    u = "https://c.y.qq.com/v8/fcg-bin/fcg_v8_toplist_cp.fcg?" + urllib.parse.urlencode(
+        {"topid": str(board), "format": "json"})
+    raw = _get(u, {"Referer": "http://y.qq.com/"}, timeout=15).decode("utf-8", "replace")
+    j = json.loads(raw[raw.find("{"):raw.rfind("}") + 1])
+    lst = j.get("songlist") or []
+    out = []
+    for x in lst[:_RANK_LIMIT]:
+        d = x.get("data") or {}
+        mid = str(d.get("songmid") or "").strip()
+        name = str(d.get("songname") or "").strip()
+        if not mid or not name:
+            continue
+        singers = d.get("singer") or []
+        artist = singers[0].get("name", "") if singers and isinstance(singers[0], dict) else ""
+        out.append({"platform": "qq", "name": name, "artist": artist, "songid": mid,
+                    "pic": "", "copyrightId": "", "resourceType": "",
+                    "album_id": str(d.get("albummid") or "")})
+    return out
+
+
+def _rank_kugou(board):
+    """酷狗官方榜：mobilecdn rank/song（http）→ 同构 list。"""
+    u = "http://mobilecdn.kugou.com/api/v3/rank/song?" + urllib.parse.urlencode(
+        {"rankid": str(board), "page": "1", "pagesize": str(_RANK_LIMIT), "version": "9108"})
+    j = _get_json(u, {"User-Agent": UA_WEB}, timeout=15)
+    lst = ((j.get("data") or {}).get("info")) or []
+    out = []
+    for x in lst[:_RANK_LIMIT]:
+        if not isinstance(x, dict):
+            continue
+        h = str(x.get("hash") or "").strip()
+        name = str(x.get("songname") or "").strip()
+        if not h or not name:
+            continue
+        out.append({"platform": "kugou", "name": name, "artist": str(x.get("singername") or ""),
+                    "songid": h, "pic": "", "copyrightId": "", "resourceType": "",
+                    "album_id": str(x.get("album_id") or "")})
+    return out
+
+
+def _rank_qishui(board):
+    """汽水官方榜（字节系，实测 2026-12-06）：api.qishui.com/luna/pc/charts/{id} 免登录。
+    chart.track_ranks[].track = {id,name,artists[{name}],album.url_cover.uri}。
+    抖音官方榜接口全部不可用，抖音榜由汽水同源替代（track_id 即抖音音乐 id）。
+    platform 标 'qishui'（取链无字节源，前端按歌名走 best 兜底，不伪造平台）。"""
+    u = "https://api.qishui.com/luna/pc/charts/" + urllib.parse.quote(str(board)) + "?aid=386088&device_platform=web&channel=pc_web"
+    j = _get_json(u, {"User-Agent": UA_WEB, "Referer": "https://www.qishui.com/"}, timeout=15)
+    chart = j.get("chart") or {}
+    ranks = chart.get("track_ranks") or []
+    out = []
+    for x in ranks[:_RANK_LIMIT]:
+        if not isinstance(x, dict):
+            continue
+        t = x.get("track") or {}
+        sid = str(t.get("id") or "").strip()
+        name = str(t.get("name") or "").strip()
+        if not sid or not name:
+            continue
+        arts = t.get("artists") or []
+        artist = arts[0].get("name", "") if arts and isinstance(arts[0], dict) else ""
+        out.append({"platform": "qishui", "name": name, "artist": artist,
+                    "songid": sid, "pic": "", "copyrightId": "", "resourceType": "",
+                    "album_id": ""})
+    return out
+
+
+def _rank_kuwo(board):
+    """酷我官方榜（实测 2026-12-06）：kbangserver.kuwo.cn/ksong.s 免签名（非 api/www/bang 那套需 CSRF 的端点）。
+    ?from=pc&fmt=json&pn=0&rn=30&type=bang&data=content&id={sid} → musiclist[{id,name,artist,albumid}]。
+    songid=数字 rid，取链走既有 _kuwo_url（mobi.s）。"""
+    u = "http://kbangserver.kuwo.cn/ksong.s?" + urllib.parse.urlencode({
+        "from": "pc", "fmt": "json", "pn": "0", "rn": str(_RANK_LIMIT),
+        "type": "bang", "data": "content", "id": str(board),
+        "show_copyright_off": "1", "pcmp4": "1"})
+    j = _get_json(u, {"User-Agent": UA_WEB, "Referer": "http://www.kuwo.cn/rankList"}, timeout=15)
+    ml = j.get("musiclist") or []
+    out = []
+    for x in ml[:_RANK_LIMIT]:
+        if not isinstance(x, dict):
+            continue
+        sid = str(x.get("id") or "").strip()
+        name = str(x.get("name") or "").strip()
+        if not sid or not name:
+            continue
+        out.append({"platform": "kuwo", "name": name, "artist": str(x.get("artist") or ""),
+                    "songid": sid, "pic": "", "copyrightId": "", "resourceType": "",
+                    "album_id": str(x.get("albumid") or "")})
+    return out
+
+
+# 抖音官方榜接口实测全部不可用（401/502/404），抖音榜以汽水同源替代：
+# 字节系 track_id 通用，UI 标「抖音*」明示，数据取自汽水榜，不冒充抖音官方接口。
+_RANK_FN = {
+    "netease": _rank_netease, "qq": _rank_qq, "kugou": _rank_kugou,
+    "qishui": _rank_qishui, "kuwo": _rank_kuwo, "douyin": _rank_qishui,
+}
+
+
+# ── P0 v0.2.52：入列前黑名单过滤（试听/付费/关键词/平台级）──────────────────
+# 用户规则由门面 set_blacklist_rules(json) 注入（KS 侧 SP 存储），默认空=只用内置保守词表。
+_USER_BLACKLIST_JSON = ""
+
+
+def set_blacklist_rules(user_json=""):
+    """注入用户自定义黑名单规则 JSON（来自端侧 SP）。坏值不崩，过滤模块自身回落内置。"""
+    global _USER_BLACKLIST_JSON
+    _USER_BLACKLIST_JSON = user_json or ""
+
+
+def _apply_blacklist(items):
+    """入列前过滤：(保留列表, 过滤数)。过滤模块缺席/异常时保守放行，不拖垮搜索。"""
+    try:
+        import music_blacklist as _bl
+        kept, n, _ = _bl.filter(items, _bl.merge_rules(_USER_BLACKLIST_JSON))
+        return kept, n
+    except Exception:                                    # noqa: BLE001 — 过滤缺席不阻断出声
+        return items, 0
+
+
+def rank(platform, board):
+    """官方榜统一入口：platform ∈ {netease,qq,kugou,qishui,kuwo,douyin}，board=榜 ID。
+    抖音(douyin)以汽水同源替代（UI 标*明示）。输出与 search_all 同构 TSV，失败 ERR|/UNKNOWN|。"""
+    platform = (platform or "").strip().lower()
+    board = str(board or "").strip()
+    if not board:
+        return "ERR|榜单 ID 为空"
+    fn = _RANK_FN.get(platform)
+    if not fn:
+        return "ERR|不支持的榜单平台: %s（可用 netease/qq/kugou/qishui/kuwo/douyin）" % platform[:30]
+    try:
+        items = fn(board)
+    except Exception as e:  # noqa: BLE001 - 三态：失败如实上报，不伪造榜单
+        return "UNKNOWN|榜单拉取失败(%s/%s): %s" % (platform, board, str(e)[:100])
+    if not items:
+        return "ERR|榜单为空或接口未返回曲目(%s/%s)" % (platform, board)
+    items, filtered_n = _apply_blacklist(items)          # P0：入列前过滤（试听/付费/关键词/平台）
+    if not items:
+        return "ok|0\nfilter|%d" % filtered_n            # 全被拦：真阴性 + 计数（不伪造 ERR）
+    lines = ["ok|%d" % len(items), "filter|%d" % filtered_n]
+    for it in items:
+        lines.append("|".join([
+            "row", clean(it.get("platform")), clean(it.get("name")), clean(it.get("artist")),
+            clean(it.get("songid")), clean(it.get("pic")), clean(it.get("copyrightId")),
+            clean(it.get("resourceType")), clean(it.get("album_id")),
+        ]))
+    return "\n".join(lines)
+
+
+def search_all(kw, page=1, sources=("migu", "kugou", "qq", "kuwo", "netease", "gray", "5sing",
+                                    "qianqian", "missevan")):  # P1 +千千/猫耳；单源失败隔离不影响主源
     """
     多源聚合搜索。输出 TSV（向后兼容 search，但多一列 platform，且尾部带取链所需 extra）：
       ok|<总数>
@@ -623,19 +1001,22 @@ def search_all(kw, page=1, sources=("migu", "kugou", "qq", "kuwo", "netease", "g
     if not kw or not kw.strip():
         return "ERR|关键词为空"
     kw = kw.strip()
+    order = healthy_order(sources)                           # 健康源优先，熔断/只搜不取源沉底
     groups = {}                                              # src -> items（保持源顺序）
     errors = []
     try:
         from concurrent.futures import ThreadPoolExecutor, as_completed
-        pool = ThreadPoolExecutor(max_workers=min(len(sources), 7))
+        pool = ThreadPoolExecutor(max_workers=min(len(order), 7))
         try:
-            futs = {pool.submit(_search_one, s, kw, page): s for s in sources}
+            futs = {pool.submit(_search_one, s, kw, page): s for s in order}
             try:
                 for fut in as_completed(futs, timeout=_SEARCH_BUDGET_S):
                     s = futs[fut]
                     try:
                         groups[s] = fut.result() or []
+                        _src_ok(s)                            # 搜索成功（含真阴性空结果）记健康
                     except Exception as e:                   # noqa: BLE001
+                        _src_fail(s)
                         errors.append("%s:%s" % (s, str(e)[:40]))
             except Exception:                                # noqa: BLE001 — 总时限到，收已完成部分
                 pass
@@ -645,24 +1026,29 @@ def search_all(kw, page=1, sources=("migu", "kugou", "qq", "kuwo", "netease", "g
                 if fut.done():
                     try:
                         groups[s] = fut.result() or []
+                        _src_ok(s)
                     except Exception as e:                   # noqa: BLE001
+                        _src_fail(s)
                         errors.append("%s:%s" % (s, str(e)[:40]))
                 else:
+                    _src_fail(s)
                     errors.append("%s:超时跳过" % s)
         finally:
             pool.shutdown(wait=False)
     except Exception:                                        # noqa: BLE001 — 并发设施不可用，降级回串行
-        for s in sources:
+        for s in order:
             try:
                 groups[s] = _search_one(s, kw, page) or []
+                _src_ok(s)
             except Exception as e:                           # noqa: BLE001
+                _src_fail(s)
                 errors.append("%s:%s" % (s, str(e)[:40]))
-    # 轮转合并：各源均匀露脸
+    # 轮转合并：各源均匀露脸（按健康度排序，健康源先露脸）
     collected = []
     idx = 0
     while True:
         pushed = False
-        for s in sources:
+        for s in order:
             g = groups.get(s) or []
             if idx < len(g):
                 collected.append(g[idx])
@@ -670,11 +1056,12 @@ def search_all(kw, page=1, sources=("migu", "kugou", "qq", "kuwo", "netease", "g
         if not pushed:
             break
         idx += 1
+    collected, filtered_n = _apply_blacklist(collected)  # P0：入列前过滤（试听/付费/关键词/平台）
     if not collected:
         if errors:
             return "UNKNOWN|全部搜索源失败: %s" % "; ".join(errors)
-        return "ok|0"   # 真阴性：各源均返回空
-    lines = ["ok|%d" % len(collected)]
+        return "ok|0\nfilter|%d" % filtered_n   # 真阴性：各源均返回空（或全被拦）
+    lines = ["ok|%d" % len(collected), "filter|%d" % filtered_n]
     for it in collected:
         lines.append("|".join([
             "row",
@@ -700,6 +1087,16 @@ def url_auto(platform, songid, copyright_id="", resource_type="2", album_id="", 
         return _migu_url(songid, copyright_id, tone, resource_type)
     if platform == "kugou":
         return _kugou_url(songid)
+    if platform == "qianqian":                  # P1：千千取链走酷狗同源 hash
+        return _kugou_url(songid)
+    if platform == "missevan":                  # P1：猫耳 m3u8/音频
+        return _missevan_url(songid, copyright_id, resource_type)
+    if platform == "kuwo":
+        return _kuwo_url(songid)
+    if platform == "5sing":
+        # songid 形如 "2738748|bz"（歌单解析带 songtype），拆开取
+        sid, _, stype = str(songid).partition("|")
+        return _fivesing_url(sid, stype or "bz")
     if platform == "netease":
         return _netease_url(songid)
     if platform == "gray":
@@ -707,16 +1104,224 @@ def url_auto(platform, songid, copyright_id="", resource_type="2", album_id="", 
     return "ERR|未知平台: %s" % platform
 
 
-def url_best(kw, artist="", tone="PQ", want="flac"):
+# url_best 缓存：星兰聚合音源 4.0.0 借鉴（2026-12-06）—— LRU + TTL，命中刷顺序防热点键误淘汰。
+# 只缓存成功结果（ok|...），失败/UNKNOWN 不缓存（避免把临时风控固化成长期假阴性）。
+_URL_BEST_TTL_S = 6 * 3600        # 6 小时（稳定链默认）
+_URL_BEST_CAP = 300
+# 签名链 TTL 短一些：咪咕 Tim/Key、5sing 路径日期都是短时效签名，缓存过久会命中过期链。
+_URL_BEST_SRC_TTL = {"migu": 1800, "5sing": 1800}
+_URL_CACHE = {}                   # key -> (结果str, 命中时间戳, 源)
+_URL_CACHE_HITS = 0
+
+
+def _cache_get(key):
+    global _URL_CACHE_HITS
+    v = _URL_CACHE.get(key)
+    if not v:
+        return None
+    result, ts, src = v
+    import music_doctor as md
+    # 签名链动态 TTL：URL 带 expi/expires 时按签名剩余寿命缩短，防缓存命中已过期签名。
+    ttl = min(_URL_BEST_SRC_TTL.get(src, _URL_BEST_TTL_S),
+              md.cache_ttl(result[3:] if result.startswith("ok|") else result,
+                           _URL_BEST_TTL_S))
+    if _time.time() - ts > ttl:
+        _URL_CACHE.pop(key, None)
+        return None
+    _URL_CACHE_HITS += 1
+    _URL_CACHE[key] = (result, _time.time(), src)   # LRU：命中刷新顺序
+    return result
+
+
+def _cache_put(key, result, src=""):
+    """缓存环自愈：只写经判据确认的 ok| 成功结果，坏链/失败一律不进（内核 judge_cache 兜底）。"""
+    import music_doctor as md
+    verdict = json.loads(md.judge_cache_full(_URL_CACHE, key, result))
+    if verdict["state"] == "fail":                # 坏链候选：内核判定拒绝写入
+        return
+    if not result.startswith("ok|"):
+        return
+    _URL_CACHE[key] = (result, _time.time(), src)
+    while len(_URL_CACHE) > _URL_BEST_CAP:      # 淘汰最久未命中（dict 保插入序，命中已刷新）
+        oldest = next(iter(_URL_CACHE))
+        _URL_CACHE.pop(oldest, None)
+
+
+def undo_url_cache(key=None, src=None):
+    """撤销坏链缓存（对标 transfer_clean.undo_batch 可撤销闭环）：
+      - 传 key：只删这一个键，精确不误伤（默认行为，契约不变）
+      - 传 src：删该源全部缓存键（源整体失效时的批量自救）
+      - 都不传：全清（诊断门 --heal 的「清缓存重启」最后手段）
+    单键撤销返回 bool（旧契约不变）；按源/全清返回 int 条数。"""
+    import music_doctor as md
+    if key is not None:
+        return md.undo_cache(_URL_CACHE, key)     # bool，旧调用零改
+    n = 0
+    for k in list(_URL_CACHE.keys()):
+        if src is None or _URL_CACHE[k][2] == src:
+            _URL_CACHE.pop(k, None)
+            n += 1
+    return n
+
+
+# 防盗链 Referer 映射（业内 UnblockNeteaseMusic match.js headerReferer Map 同款）：
+# 直链 CDN 校验 Referer，缺则 403——不带 Referer 会把「能播的链」误杀成坏链（用户「具体原因落了」）。
+_REFERER_BY_HOST = (
+    ("bilivideo.com", "https://www.bilibili.com/"),
+    ("akamaized.net", "https://www.bilibili.com/"),
+    ("kuwo.cn", "https://www.kuwo.cn/"),
+    ("kugou.com", "https://www.kugou.com/"),
+    ("qq.com", "https://y.qq.com/"),
+    ("migu.cn", "https://music.migu.cn/"),
+    ("163.com", "https://music.163.com/"),
+)
+
+
+def _referer_for(url):
+    """按 host 给 Referer（无匹配返回空，不硬塞）。"""
+    try:
+        host = (urllib.parse.urlparse(url).hostname or "").lower()
+    except Exception:                                     # noqa: BLE001
+        return ""
+    for needle, ref in _REFERER_BY_HOST:
+        if needle in host:
+            return ref
+    return ""
+
+
+def _verify_media_url(url, depth=0, ref_override=''):
+    """验活环（逐环自愈 v0.2.30）：Range 探测 + Referer 防盗链 + 帧头探针 + 方法降级。
+
+    ref_override：插件链注入的 Referer（防盗链）。非空时优先于按 host 映射，仅供本次验活。
+
+    业内一手源逐条落地（用户「去业内看，别漏具体原因」）：
+      - UnblockNeteaseMusic match.js check()：Range bytes=0-8191 + 按 host 带 Referer +
+        decode 音频帧头取码率、content-length 校验（不是真音频帧就 reject）
+      - media-parser/netease-music-mcp：freeTrialInfo 非 null = 30 秒试听片段（取链环拒收）
+      - Alger verifyMediaUrl；本仓 probe_alive 的 HEAD→GET 降级与异常分类
+    本环三件套：
+      判定   music_doctor 判据：帧头探针 + 死因分型 + 三态（假音频=dead，403/超时=unknown）
+      兜底   ① Range 被拒→普通 GET ② 防盗链 403→带 Referer 重试 ③ JSON 端点→解析内层
+      自证   music_doctor.selftest 37 项（含假音频帧头判死、帧头码率、试听片段）
+    返回 (True, final_url) 或 (False, reason)，契约不变。
     """
-    端到端：从关键词自动搜索 + 逐源逐曲试链，第一个拿到有效直链者胜出。
-    输出：ok|<直链>\nSRC|<平台>\nTITLE|<歌名>  或  ERR|.../UNKNOWN|...
-    这是"多源 fallback"的完整实现：不依赖外部传 songid，内部完成搜+试。
+    if not _URL_VERIFY_ENABLE:
+        return (True, url)
+    if depth > 2:
+        return (True, url)                       # 限深：超出不再递归，乐观放行
+    # v0.2.51：电台 HLS 流（m3u8）是文本清单，按音频帧头探针会误判死链 → 直接放行，
+    # 交给端侧 ExoPlayer（已含 HLS 依赖）实播，失效再由黑名单剔除。
+    if '.m3u8' in url.lower() or 'mpegurl' in str(ref_override or '').lower():
+        return (True, url)
+    import music_doctor as md
+
+    attempts = []
+    referer = ref_override.strip() if ref_override and ref_override.strip() else _referer_for(url)
+
+    def _probe(method, extra, tag):
+        """一次探测，记录特征供内核判定；异常不吞、分类入特征。"""
+        headers = {"User-Agent": UA_WEB}
+        if referer:
+            headers["Referer"] = referer         # 防盗链兜底：一开始就带，不等 403 才补
+        headers.update(extra)
+        try:
+            req = urllib.request.Request(url, headers=headers, method=method)
+            resp = urllib.request.urlopen(req, timeout=_URL_VERIFY_TIMEOUT_S)
+            status = getattr(resp, "status", 0) or 0
+            ctype = str((resp.headers.get("Content-Type") or "") if resp.headers else "")
+            try:
+                raw = resp.read(8192)            # 只取帧头采样，不读全量音频（省带宽/防超时）
+            except TypeError:                    # 老式 response.read() 无参实现兜底
+                raw = resp.read()[:8192]
+            frame = md.probe_audio_frame(raw[:12]) if raw else None
+            a = {"method": tag, "code": status, "ctype": ctype, "bytes": len(raw),
+                 "is_html": "<html" in raw[:512].decode("utf-8", "ignore").lower()
+                 or "<!doctype" in raw[:512].decode("utf-8", "ignore").lower(),
+                 "errType": "", "errMsg": "", "frame": frame,
+                 "with_referer": bool(referer),
+                 "body_head": raw[:512].decode("utf-8", "ignore")}
+            attempts.append(a)
+            return a, raw
+        except urllib.error.HTTPError as he:     # 拿到响应只是状态码错误——不是网络异常
+            attempts.append({"method": tag, "code": he.code, "ctype": "", "bytes": 0,
+                             "is_html": False, "errType": "", "errMsg": "",
+                             "frame": None, "with_referer": bool(referer), "body_head": ""})
+            return None, b""
+        except Exception as e:                   # noqa: BLE001
+            et, msg = md.classify_exc(e)
+            attempts.append({"method": tag, "code": 0, "ctype": "", "bytes": 0,
+                             "is_html": False, "errType": et, "errMsg": msg,
+                             "frame": None, "with_referer": bool(referer), "body_head": ""})
+            return None, b""
+
+    def _verdict():
+        feat = md.verify_features(url, attempts)
+        r = json.loads(md.judge_verify_full(feat))
+        return feat, r
+
+    # 尝试1：Range GET（带 Referer 防防盗链）；先过内核判据（帧头优先于 Content-Type）
+    a1, raw = _probe("GET", {"Range": _URL_VERIFY_RANGE}, "GET-Range")
+    feat, r = _verdict()
+    if r["state"] == "alive":
+        return (True, url)
+    if r["state"] == "dead":                     # 假音频帧头/404/HTML假活：果断拒，不进缓存
+        return (False, "dead:%s" % (r["deathCause"] or "坏链"))
+
+    # JSON 端点：提取内层真实 URL 再验一层（限深 2）
+    if a1 and a1["code"] in (200, 206) and (
+            "json" in a1["ctype"].lower() or raw.lstrip()[:1] in ("{", "[")):
+        try:
+            obj = json.loads(raw.decode("utf-8", "replace"))
+            inner = None
+            if isinstance(obj, dict):
+                for k in ("url", "audio_url", "link", "src", "play_url"):
+                    if isinstance(obj.get(k), str):
+                        inner = obj[k]
+                        break
+                if not inner and isinstance(obj.get("data"), dict):
+                    d = obj["data"]
+                    for k in ("url", "audio_url", "link", "src"):
+                        if isinstance(d.get(k), str):
+                            inner = d[k]
+                            break
+            if inner and str(inner).lower().startswith(("http://", "https://")) and inner != url:
+                return _verify_media_url(inner, depth + 1, ref_override)
+        except Exception:                         # noqa: BLE001 - JSON 解析失败按坏链处理
+            return (False, "JSON解析失败")
+        return (False, "端点无内层URL")
+
+    # 兜底降级：Range 被拒/异常/帧头字节不足 → 普通 GET 再探一次（浏览器同款路径）
+    a2, raw2 = _probe("GET", {}, "GET")
+    feat, r = _verdict()
+    if r["state"] == "alive":
+        return (True, url)
+    # 三态诚实：dead 才判死；unknown（超时/403/5xx/帧头不足）保留原因交上层降级下一源
+    return (False, "%s:%s" % (r["state"], r["deathCause"] or md.judge_verify(feat)[1]))
+
+
+def url_best(kw, artist="", tone="PQ", want="flac", fresh=False):
+    """
+    端到端：关键词 → 多源搜索 → 多路径取链，首个有效直链胜出。
+    fresh=True（诊断专用）：绕开 LRU 缓存强制真跑验活——诊断要展示"此刻"的帧头探测，
+      不能拿 6h 内历史缓存冒充本次 result（v0.2.35）。正常播放仍走缓存，不受影响。
+    架构（星兰聚合音源 4.0.0 借鉴，2026-12-06）：
+      - LRU 缓存：TTL 6h / 容量 300，命中刷顺序；只缓存成功结果。
+      - 并发 Fallback：先并发试前 3 个候选，全失败再串行剩余（快源先出结果）。
+      - 多路径候选：每源 item 按 artist 相关度排序，档位循环，取首个 ok|。
+      - 取链验活：命中 ok| 先 GET Range 0-8191 探测（借鉴 Alger verifyMediaUrl），
+        坏链/端点无内层URL 判失败自动降级，只有真能播的才进缓存；JSON 端点二次解析。
+      - 整链预算：_URL_CHAIN_BUDGET_S 兜底串行阶段截止，防慢源拖垮整次取链。
+    输出契约不变：ok|<直链>\nSRC|<平台>\nTITLE|<歌名>  或  ERR|.../UNKNOWN|...
     """
     if not kw or not kw.strip():
         return "ERR|关键词为空"
     kw = kw.strip()
+    ckey = (kw, artist or "", tone, want)
+    hit = _cache_get(ckey)
+    if hit and not fresh:          # fresh=True 诊断绕缓存，强制真验活（v0.2.35）
+        return hit
     attempts = []
+    chain_start = _time.time()                   # 整链预算：搜索+并发+串行兜底总时限
 
     def try_one(src, item):
         try:
@@ -725,6 +1330,11 @@ def url_best(kw, artist="", tone="PQ", want="flac"):
                               tone, item.get("resourceType", "2"))
             elif src == "kugou":
                 r = _kugou_url(item["songid"])
+            elif src == "kuwo":
+                r = _kuwo_url(item["songid"])
+            elif src == "5sing":
+                sid, _, stype = str(item["songid"]).partition("|")
+                r = _fivesing_url(sid, stype or "bz")
             elif src == "netease":
                 r = _netease_url(item["songid"])
             elif src == "gray":
@@ -734,26 +1344,121 @@ def url_best(kw, artist="", tone="PQ", want="flac"):
         except Exception as e:                               # noqa: BLE001
             return "%s/%s:EXC:%s" % (src, item.get("name", ""), str(e)[:30])
         if r.startswith("ok|"):
-            return ("OK", src, item, r)
+            # 验活：Range 0-8191 探测，坏链不进缓存、自动降级下一候选（借鉴 Alger verifyMediaUrl）
+            raw_url = r[3:].strip()
+            ok, final = _verify_media_url(raw_url)
+            if ok:
+                _src_ok(src)                                 # 取链+验活双通过记健康
+                return ("OK", src, item, "ok|" + final)
+            _src_fail(src)                                   # 坏链记失败，累计触发熔断降权
+            return "%s/%s:验活失败(%s)" % (src, item.get("name", ""), final)
+        _src_fail(src)                                       # 接口失败/未知/异常记失败
         return "%s/%s:%s" % (src, item.get("name", ""), r[:40])
 
-    # 先按源序、再按曲序试（咪咕优先——实测免签可拿完整链；网易云算法可复现但沙箱风控）
-    search_fn = {"migu": _migu_search, "kugou": _kugou_search,
-                 "netease": _netease_search, "gray": _gray_search}
-    for src in ("migu", "kugou", "gray", "netease"):
-        items = search_fn[src](kw)
+    # 搜索阶段：并发拉各源（失败隔离，-ion 不影响其他源）
+    search_fn = {"migu": _migu_search, "kugou": _kugou_search, "gray": _gray_search,
+                 "kuwo": _kuwo_search, "5sing": _fivesing_search, "netease": _netease_search}
+    src_order = healthy_order(_URL_SOURCES)                  # 健康源优先，熔断源沉底（自愈）
+    groups = {}
+    try:
+        from concurrent.futures import ThreadPoolExecutor, as_completed
+        pool = ThreadPoolExecutor(max_workers=min(len(src_order), 7))
+        try:
+            futs = {pool.submit(search_fn[s], kw): s for s in src_order}
+            try:
+                for fut in as_completed(futs, timeout=_SEARCH_BUDGET_S):
+                    s = futs[fut]
+                    try:
+                        groups[s] = fut.result() or []
+                    except Exception:                        # noqa: BLE001
+                        groups[s] = []
+            except Exception:                                # noqa: BLE001 — 总时限，收已完成
+                for fut, s in futs.items():
+                    if fut.done():
+                        try:
+                            groups[s] = fut.result() or []
+                        except Exception:                    # noqa: BLE001
+                            groups[s] = []
+                    else:
+                        groups[s] = []
+        finally:
+            pool.shutdown(wait=False)
+    except Exception:                                        # noqa: BLE001 — 并发设施不可用，降级串行
+        for s in src_order:
+            try:
+                groups[s] = search_fn[s](kw)
+            except Exception:                                # noqa: BLE001
+                groups[s] = []
+
+    # 构造候选列表：源序轮转（每源取一首再下一轮），每源最多 8 首，artist 相关度优先
+    candidates = []
+    for src in src_order:
+        items = groups.get(src) or []
         if artist:
-            scored = sorted(items, key=lambda x: (artist not in x.get("artist", ""),
-                                                  x.get("name", "") != kw))
-            items = scored
-        for item in items[:8]:   # 每源最多试 8 首，控制耗时
-            res = try_one(src, item)
+            items = sorted(items, key=lambda x: (artist not in x.get("artist", ""),
+                                                 x.get("name", "") != kw))
+        candidates.append((src, items[:8]))
+    flat = []
+    idx = 0
+    while True:
+        pushed = False
+        for src, items in candidates:
+            if idx < len(items):
+                flat.append((src, items[idx]))
+                pushed = True
+        if not pushed:
+            break
+        idx += 1
+    if not flat:
+        return "UNKNOWN|多源搜索均无结果"
+
+    def compose(res):
+        _, got_src, got_item, okline = res
+        out = "%s\nSRC|%s\nTITLE|%s - %s" % (
+            okline, got_src, clean(got_item.get("name")), clean(got_item.get("artist")))
+        _cache_put(ckey, out, got_src)
+        return out
+
+    # 并发 Fallback：先试前 3 个候选（多路径），全失败再串行剩余
+    def probe(pair):
+        src, item = pair
+        return try_one(src, item)
+
+    first, rest = flat[:3], flat[3:]
+    try:
+        from concurrent.futures import ThreadPoolExecutor, as_completed
+        pool = ThreadPoolExecutor(max_workers=min(len(first), 3))
+        try:
+            futs = [pool.submit(probe, p) for p in first]
+            for fut in as_completed(futs, timeout=_URL_BEST_FALLBACK_S):
+                try:
+                    res = fut.result()
+                except Exception as e:                       # noqa: BLE001
+                    res = "EXC:%s" % str(e)[:30]
+                if isinstance(res, tuple) and res[0] == "OK":
+                    for f in futs:
+                        f.cancel()
+                    return compose(res)
+                if res:
+                    attempts.append(res)
+        finally:
+            pool.shutdown(wait=False)
+    except Exception:                                        # noqa: BLE001 — 降级：前 3 串行
+        for p in first:
+            res = probe(p)
             if isinstance(res, tuple) and res[0] == "OK":
-                _, got_src, got_item, okline = res
-                return "%s\nSRC|%s\nTITLE|%s - %s" % (
-                    okline, got_src, clean(got_item.get("name")), clean(got_item.get("artist")))
+                return compose(res)
             if res:
                 attempts.append(res)
+    for p in rest:
+        if _time.time() - chain_start > _URL_CHAIN_BUDGET_S:
+            attempts.append("整链超时(%.0fs)" % _URL_CHAIN_BUDGET_S)
+            break
+        res = probe(p)
+        if isinstance(res, tuple) and res[0] == "OK":
+            return compose(res)
+        if res:
+            attempts.append(res)
     if not attempts:
         return "UNKNOWN|多源搜索均无结果"
     return "ERR|多源取链全部失败: %s" % "; ".join(attempts[:6])
@@ -789,36 +1494,86 @@ def _parse_lrc(raw):
     return out
 
 
+def _lyric_query_variants(name, artist):
+    """多关键词变体（业内 fly-island issue#117：原样→去版本后缀→去feat→仅歌名）。
+    返回 [(track_name, artist_name), ...]，去重保序，最多 4 组，省请求。"""
+    import music_doctor as md
+    out, seen = [], set()
+
+    def add(n, a):
+        key = (n.strip(), a.strip())
+        if key[0] and key not in seen:
+            seen.add(key)
+            out.append(key)
+
+    add(name, artist)
+    base = md.norm_title(name)                     # 去 feat/版本括号/全角归一
+    add(base, artist)
+    # 仅歌名（歌手匹配失败时的兜底，业内"只取第一位歌手/去掉版本注"同源）
+    first_artist = (artist or "").split("&")[0].split("/")[0].strip()
+    add(base, first_artist)
+    add(base, "")
+    return out[:4]
+
+
 def lyrics(name, artist=""):
-    """按歌名+歌手取同步歌词（lrclib 公共歌词库，无需令牌）。
-    返回行协议（供 Kotlin 解析）：
-      OK|<歌词条数>
-      LINE|<毫秒>|<文本>   （逐行，时间升序）
-      ERR|... / UNKNOWN|...
-    lrclib 实测：/api/search?track_name=&artist_name= 返回 JSON，syncedLyrics 为 LRC 文本。"""
+    """歌词环（逐环自愈 v0.2.29）：多关键词变体 + 多候选评分选优 + 内核死因分型。
+
+    本环自带三件套：
+      判定   music_doctor.judge_lyrics(cands, name, artist) 评分阈值80，错版/翻唱不误收
+      兜底   关键词变体（原样→去版本→去feat→仅歌名）依次重试；lrclib 无果不直接判死
+      自证   music_doctor.selftest 覆盖高分选优/错版拒收/规范化/Jaro 评分
+    输出契约不变：OK|<条数>\nLINE|... / ERR|... / UNKNOWN|...
+    """
+    import music_doctor as md
     name = clean(name).strip()
     if not name:
         return "ERR|歌名为空"
-    params = {"track_name": name}
-    if clean(artist).strip():
-        params["artist_name"] = clean(artist).strip()
-    url_q = "https://lrclib.net/api/search?" + urllib.parse.urlencode(params)
-    try:
-        arr = _get_json(url_q, {"User-Agent": "netdisk-music/1.0"}, timeout=20)
-    except Exception as e:                                   # noqa: BLE001
-        return "ERR|歌词请求失败: %s" % str(e)[:60]
-    if not isinstance(arr, list) or not arr:
-        return "UNKNOWN|歌词库无匹配"
-    # 优先选带 syncedLyrics 的条目（第一条通常就是精确匹配）
-    synced = ""
-    for it in arr:
-        s = it.get("syncedLyrics") or ""
-        if s.strip():
-            synced = s
-            break
-    if not synced:
-        return "UNKNOWN|无同步歌词"
-    rows = _parse_lrc(synced)
+    artist = clean(artist).strip()
+    all_cands = []
+    last_err = ""
+    for tn, ta in _lyric_query_variants(name, artist):
+        params = {"track_name": tn}
+        if ta:
+            params["artist_name"] = ta
+        url_q = "https://lrclib.net/api/search?" + urllib.parse.urlencode(params)
+        try:
+            arr = _get_json(url_q, {"User-Agent": "netdisk-music/1.0"}, timeout=20)
+        except Exception as e:                               # noqa: BLE001
+            last_err = str(e)[:60]
+            continue                                         # 换下一组关键词，不直接判死
+        if not isinstance(arr, list):
+            continue
+        for it in arr:
+            if not isinstance(it, dict):
+                continue
+            all_cands.append({
+                "name": it.get("trackName") or tn,
+                "artist": it.get("artistName") or ta,
+                "syncedLyrics": it.get("syncedLyrics") or "",
+                "plainLyrics": it.get("plainLyrics") or "",
+                "source": "lrclib",
+            })
+        # 已有高分候选即停，省请求（业内"≥90 分不再试后面词"）
+        if all_cands:
+            best, sc = md.judge_lyrics(all_cands, name, artist)
+            if best is not None and sc >= 90:
+                break
+    if not all_cands:
+        return "UNKNOWN|歌词库无匹配%s" % (("(%s)" % last_err) if last_err else "")
+
+    feat = md.lyrics_features(all_cands, name, artist)
+    best, score = md.judge_lyrics(all_cands, name, artist)
+    if best is None:
+        r = json.loads(md.judge_lyrics_full(feat, all_cands))
+        return "UNKNOWN|%s（最高分%.0f<80，疑似错版/翻唱，已拒收）" % (r["deathCause"] or "匹配度不足", feat["topScore"])
+    synced = best.get("syncedLyrics") or ""
+    plain = best.get("plainLyrics") or ""
+    if not synced.strip() and not plain.strip():
+        return "UNKNOWN|选中条目无歌词正文"
+    rows = _parse_lrc(synced) if synced.strip() else _parse_lrc(plain)
+    if not rows and synced.strip():                  # 同步歌词解析失败→尝试纯文本兜底
+        rows = _parse_lrc(plain)
     if not rows:
         return "UNKNOWN|歌词解析为空"
     lines = ["OK|%d" % len(rows)]
@@ -826,24 +1581,158 @@ def lyrics(name, artist=""):
     return "\n".join(lines)
 
 
+# ── v0.2.53 播客第二批：RSS feed -> 剧集直链（xml.etree 标准库，零新依赖） ──
+def podcast_episodes(feed_url, limit=30):
+    """拉播客 RSS，解析最新剧集。返回 TSV：
+       ok|N\nEP|标题|音频直链|时长|日期\n...
+    三态诚实：超时/非 XML/无 enclosure 一律 ERR|/UNKNOWN|，绝不伪造直链。
+    只解析 item>enclosure[url]，不下载音频、不写文件、不碰凭证。"""
+    if not feed_url or not str(feed_url).startswith(("http://", "https://")):
+        return "ERR|feedUrl 为空或非 http(s)"
+    try:
+        req = urllib.request.Request(str(feed_url), headers={"User-Agent": UA_WEB})
+        raw = urllib.request.urlopen(req, timeout=TIMEOUT).read()
+        if not raw or len(raw) < 40:
+            return "UNKNOWN|RSS 返回空 body"
+        root = _ET.fromstring(raw)   # 非 XML 抛 ParseError -> UNKNOWN
+    except _ET.ParseError as e:
+        return "UNKNOWN|RSS 非合法 XML: %s" % str(e)[:60]
+    except Exception as e:
+        return "UNKNOWN|RSS 拉取失败: %s %s" % (type(e).__name__, str(e)[:50])
+    items = root.findall(".//item")
+    if not items:
+        # Atom 方言：entry>link[rel=enclosure|alternate]
+        items = root.findall(".//{http://www.w3.org/2005/Atom}entry")
+    rows = []
+    for it in items:
+        title = clean(it.findtext("title") or "")
+        if not title:
+            title = clean(it.findtext("{http://www.w3.org/2005/Atom}title") or "")
+        url = ""
+        dur = ""
+        enc = it.find("enclosure")
+        if enc is not None and enc.get("url"):
+            url = enc.get("url", "")
+            dur = enc.get("{http://www.itunes.com/dtds/podcast-1.0.dtd}duration", "") or ""
+        if not url:
+            # Atom: <link rel="enclosure" href="..."> / media:content
+            for lk in it.findall("link"):
+                if lk.get("rel") == "enclosure" and lk.get("href"):
+                    url = lk.get("href"); break
+        if not url:
+            mc = it.find("{http://search.yahoo.com/mrss/}content")
+            if mc is not None and mc.get("url"):
+                url = mc.get("url", "")
+        if not url or not url.startswith(("http://", "https://")):
+            continue
+        date = clean(it.findtext("pubDate") or "")[:31]
+        rows.append(["EP", title[:80], url[:500], dur[:16], date])
+        if len(rows) >= max(1, int(limit)):
+            break
+    if not rows:
+        return "ok|0"   # 真阴性：feed 可达但无音频剧集
+    lines = ["ok|%d" % len(rows)]
+    lines += ["|".join(r) for r in rows]
+    return "\n".join(lines)
+
+
 def self_check():
     """离线自检：不依赖网络，验证函数存在与清洗/优选逻辑。"""
+    global _URL_VERIFY_ENABLE
     assert callable(search) and callable(url)
     assert callable(search_all) and callable(url_auto) and callable(url_best)
-    assert callable(lyrics) and callable(_parse_lrc)
+    assert callable(lyrics) and callable(_parse_lrc) and callable(_verify_media_url)
     parsed = _parse_lrc("[00:12.50]第一句\n[01:03.05]第二句\n[00:10.00]第三句")
     assert len(parsed) == 3 and parsed[0] == (10000, "第三句") and parsed[-1][1] == "第二句"
     assert lyrics("").startswith("ERR|")
     for fn in (_migu_search, _kugou_search, _qq_search, _kuwo_search, _netease_search,
-               _fivesing_search, _gray_search, _netease_url, _gray_url, _ne_weapi, _ne_eapi):
+               _fivesing_search, _gray_search, _netease_url, _gray_url, _ne_weapi, _ne_eapi,
+               _kuwo_url, _fivesing_url, _cache_get, _cache_put):
         assert callable(fn)
     assert _fmt_of({"minfo": [{"format": "flac", "bitrate": "2000"}]}) == ("flac", "2000")
+    # 星兰架构：LRU 只缓存成功、失败不缓存；TTL/容量常量在位
+    assert _URL_BEST_TTL_S == 21600 and _URL_BEST_CAP == 300 and _URL_BEST_FALLBACK_S > 0
+    # 源健康台账（自愈）：成功清零、连续失败熔断、冷却到期恢复、健康排序不删源
+    _s = _src_state("__selftest__")
+    _s.update({"streak": 0, "ok": 0, "fail": 0, "open_until": 0.0})
+    _src_ok("__selftest__")
+    assert _src_state("__selftest__")["streak"] == 0 and _src_state("__selftest__")["ok"] == 1
+    for _ in range(_SRC_FAIL_THRESHOLD):
+        _src_fail("__selftest__")
+    assert _src_state("__selftest__")["open_until"] > _time.time()   # 达阈值已熔断
+    ordered = healthy_order(list(_URL_SOURCES) + ["qq"])
+    assert len(ordered) == len(_URL_SOURCES) + 1 and ordered[-1] == "qq"  # 只搜不取源沉底、不删源
+    _SRC_HEALTH.pop("__selftest__", None)
+    assert _URL_VERIFY_ENABLE and 0 < _URL_VERIFY_TIMEOUT_S < _URL_BEST_FALLBACK_S
+    assert _URL_CHAIN_BUDGET_S > _URL_BEST_FALLBACK_S
+    # 验活三态冒烟：关验活乐观放行；超深限递归放行
+    old = _URL_VERIFY_ENABLE
+    try:
+        _URL_VERIFY_ENABLE = False
+        assert _verify_media_url("http://x/a.mp3") == (True, "http://x/a.mp3")
+        _URL_VERIFY_ENABLE = old
+        assert _verify_media_url("http://x/a.mp3", depth=3) == (True, "http://x/a.mp3")
+    finally:
+        _URL_VERIFY_ENABLE = old
+    _URL_CACHE.clear()
+    _cache_put("probe", "ok|http://x")
+    assert _cache_get("probe") == "ok|http://x"
+    _cache_put("fail", "ERR|x")                 # 失败不缓存
+    assert _cache_get("fail") is None
     assert _fmt_of({"minfo": [{"format": "mp3", "bitrate": "320"}]}) == ("mp3", "320")
+    # P0 v0.2.52：黑名单入列前过滤 + 计数行 + 门面注入（守 music_shim 职责边界：不写文件）
+    import music_blacklist as _bl
+    assert callable(set_blacklist_rules) and callable(_apply_blacklist)
+    assert _bl.selftest().startswith("OK|")
+    _kept, _n = _apply_blacklist([
+        {"name": "晴天", "artist": "周杰伦", "platform": "qq"},
+        {"name": "孤勇者（试听版）", "artist": "陈奕迅", "platform": "migu"},
+    ])
+    assert len(_kept) == 1 and _n == 1                   # 试听版被拦、正常曲放行
+    set_blacklist_rules('')                              # 复位：默认空用户规则
+    # P1 v0.2.52：可增线路——千千同源 + 猫耳函数在位（沙箱 DNS 不通不实测，端侧验活兜底）
+    assert callable(_qianqian_search) and callable(_missevan_search) and callable(_missevan_url)
+    assert "qianqian" in _URL_SOURCES and "missevan" in _URL_SOURCES
+    # P2 v0.2.52：Cookie 按域名注入、清除回落匿名（纯内存，不回显）
+    assert callable(set_music_cookie) and callable(_cookie_for)
+    set_music_cookie("netease", "MUSIC_U=probe")
+    assert _cookie_for("https://music.163.com/api/x") == "MUSIC_U=probe"
+    assert _cookie_for("https://c.musicapp.migu.cn/x") == ""   # 不串平台
+    set_music_cookie("netease", "")                            # 清除回落匿名
+    assert _cookie_for("https://music.163.com/api/x") == ""
+    # v0.2.53 播客第二批：RSS 解析函数存在 + 非法入参三态（离线不联网）
+    assert callable(podcast_episodes)
+    assert podcast_episodes("").startswith("ERR|")
+    assert podcast_episodes("not-a-url").startswith("ERR|")
     assert search("").startswith("ERR|")
     assert search_all("").startswith("ERR|")
     assert url_auto("", "").startswith("ERR|")
     assert clean("a|b\nc") == "a b c"
-    return "OK|music_shim 自检通过（单源+多源）"
+    # 逐环自愈内核接入自检（v0.2.29）：判据内核在位、四环接线、输出契约不变
+    import music_doctor as md
+    assert md.selftest()                         # 内核 26 项逐环正反全绿
+    assert callable(undo_url_cache) and callable(_lyric_query_variants)
+    variants = _lyric_query_variants("告白气球 (Live)", "周杰伦")
+    assert variants and variants[0][0] == "告白气球 (Live)" and len(variants) <= 4
+    _ck = ("__selftest__", "x", "ok|http://x", "__none__")
+    _cache_put(_ck[0], _ck[2], "migu")
+    assert _cache_get(_ck[0]) == _ck[2]          # 好链正常进缓存
+    assert undo_url_cache(_ck[0]) is True         # 坏链撤销门面可清
+    assert undo_url_cache(_ck[0]) is False        # 幂等
+    _cache_put("__bad__", "ERR|bad")             # 坏链不进缓存
+    assert _cache_get("__bad__") is None
+    # 具体原因补强（v0.2.30）：Referer 防盗链 + 动态 TTL + 批量撤销
+    assert "kuwo" in _referer_for("http://a.kuwo.cn/x.mp3")   # 防盗链 Referer 映射
+    assert _referer_for("http://unknown.xyz/x.mp3") == ""      # 无匹配不硬塞
+    assert md.cache_ttl("http://x/a.mp3?expi=600", 21600) <= 600  # 签名链 TTL 缩短
+    _cache_put("__exp__", "ok|http://x/a.mp3?expi=600", "netease")
+    _URL_CACHE["__exp__"] = (_URL_CACHE["__exp__"][0], _time.time() - 900, "netease")  # 模拟 15 分钟前写入
+    assert _cache_get("__exp__") is None            # 签名剩 10 分钟 < 已过 15 分钟 → 过期剔除
+    _cache_put("__srcA__", "ok|http://a", "migu")
+    _cache_put("__srcB__", "ok|http://b", "kuwo")
+    assert undo_url_cache(src="migu") >= 1 and "__srcA__" not in _URL_CACHE and "__srcB__" in _URL_CACHE
+    assert undo_url_cache() >= 1 and not _URL_CACHE # 全清
+    return "OK|music_shim 自检通过（单源+多源+逐环自愈+具体原因补强）"
 
 
 if __name__ == "__main__":

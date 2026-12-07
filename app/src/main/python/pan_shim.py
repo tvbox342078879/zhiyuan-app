@@ -4186,6 +4186,25 @@ def cmd_pan_coverage():
     return ','.join(sorted(DL_SPECS.keys()))
 
 
+def cmd_share_clean_check():
+    """云盘净化判据自检门面（v0.2.37）：跑 share_clean.selftest 的判据向量，
+    返回 'OK|n/n'（判据健康）或 'FAIL|...'（判据异常）。供诊断中心 ShareCleanProbe
+    只读汇总，不触发任何转存/删除，不联网、不写文件。判据单一真源在 share_clean。
+    """
+    try:
+        import io
+        from contextlib import redirect_stdout
+        import share_clean as _sc
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            ok = _sc.selftest()
+        tail = buf.getvalue().strip().splitlines()
+        last = tail[-1] if tail else ""
+        return ("OK|" if ok else "FAIL|") + last
+    except Exception as _e:                                  # noqa: BLE001
+        return 'FAIL|净化判据门面异常: %s: %s' % (type(_e).__name__, str(_e)[:120])
+
+
 # ── 音乐取链门面（P1 接线：music_shim 七源内核 -> 现成 Media3/dl_engine 消费链）──────────
 # 设计：不改音乐内核、不改网盘主流程；本层只做「转发 + LINK|base64 协议适配」。
 # 上游 music_shim 只给直链；播放/下载仍走知源现成引擎（StreamLink.parse / cmd_pan_fetch_direct）。
@@ -4220,12 +4239,99 @@ def _music_link(addr):
     return 'LINK|' + _b64.b64encode(raw).decode('ascii')
 
 
+def cmd_music_cookie_set(plat='', cookie=''):
+    """P2 v0.2.52：保存音乐平台登录 Cookie 到独立凭证库（600，不回显明文），并注入 shim 内存。"""
+    try:
+        import music_cookie_store as _cs
+        r = _cs.save(plat, cookie)
+        if r.startswith('ok|'):
+            import music_shim as _m
+            _m.set_music_cookie(plat, (cookie or '').strip())
+        return r
+    except Exception as _e:                              # noqa: BLE001
+        return 'ERR|保存登录态失败: %s' % str(_e)[:80]
+
+
+def cmd_music_cookie_get(plat=''):
+    """查询是否已绑定（yes/no，绝不回显明文）。供 UI 回显「已绑定」。"""
+    try:
+        import music_cookie_store as _cs
+        return _cs.has(plat)
+    except Exception:
+        return 'no'
+
+
+def cmd_music_cookie_list():
+    """列出各平台绑定状态（platform|yes|no）。"""
+    try:
+        import music_cookie_store as _cs
+        return 'OK|' + _cs.list_all()
+    except Exception as _e:                              # noqa: BLE001
+        return 'ERR|%s' % str(_e)[:80]
+
+
+def cmd_music_cookie_clear(plat=''):
+    """清除某平台登录态，回落匿名。"""
+    try:
+        import music_cookie_store as _cs
+        r = _cs.clear(plat)
+        import music_shim as _m
+        _m.set_music_cookie(plat, '')
+        return r
+    except Exception as _e:                              # noqa: BLE001
+        return 'ERR|%s' % str(_e)[:80]
+
+
+def cmd_music_cookie_load():
+    """进程启动时把已保存的 Cookie 载入 shim 内存（不回显）。"""
+    try:
+        import music_cookie_store as _cs
+        import music_shim as _m
+        n = 0
+        for p in ('netease', 'qq', 'kugou', 'kuwo', 'migu'):
+            c = _cs.get(p)
+            if c:
+                _m.set_music_cookie(p, c)
+                n += 1
+        return 'OK|已载入 %d 个平台登录态' % n
+    except Exception as _e:                              # noqa: BLE001
+        return 'ERR|%s' % str(_e)[:80]
+
+
+def cmd_music_blacklist_set(user_json=''):
+    """P0 v0.2.52：注入用户自定义黑名单规则 JSON（端侧 SP 传来）。返回 OK|。
+       规则只在本进程内存生效，不落盘、不回显明文；坏 JSON 由过滤模块回落内置。"""
+    m, err = _music_mod()
+    if err:
+        return 'ERR|' + err
+    m.set_blacklist_rules(user_json or '')
+    return 'OK|黑名单规则已更新'
+
+
+def cmd_music_blacklist_rules():
+    """读内置默认规则 JSON（供 UI 展示/用户参考）。"""
+    try:
+        import music_blacklist as _bl
+        return 'OK|' + json.dumps(_bl.default_rules(), ensure_ascii=False)
+    except Exception as _e:                              # noqa: BLE001
+        return 'ERR|读规则失败: %s' % str(_e)[:80]
+
+
 def cmd_music_search(kw):
-    """七源聚合搜歌 -> TSV（首行 ok|N，后续 row|platform|name|artist|songid|...）。"""
+    """七源聚合搜歌 -> TSV（首行 ok|N，filter|N 计数行，后续 row|...）。"""
     m, err = _music_mod()
     if err:
         return 'ERR|' + err
     return m.search_all(kw or '')
+
+
+def cmd_music_rank(platform, board):
+    """官方榜单门面：platform(netease/qq/kugou) + 榜ID -> 与 search_all 同构 TSV。
+    Kotlin parseTracks/playTrack 零改动，榜单曲点歌走现成 url_auto 取链。"""
+    m, err = _music_mod()
+    if err:
+        return 'ERR|' + err
+    return m.rank(platform, board)
 
 
 def cmd_music_url(platform, songid, copyright_id='', resource_type='2', album_id='', tone='PQ'):
@@ -4254,6 +4360,109 @@ def cmd_music_lyrics(name, artist=''):
     if err:
         return 'ERR|' + err
     return m.lyrics(name or '', artist or '')
+
+
+def cmd_music_podcast_episodes(feed_url, limit='30'):
+    """播客 RSS 门面（v0.2.53）：feedUrl -> ok|N\\nEP|标题|直链|时长|日期...
+    透传 music_shim.podcast_episodes，三态诚实，不写文件、不碰凭证。"""
+    m, err = _music_mod()
+    if err:
+        return 'ERR|' + err
+    try:
+        n = int(limit)
+    except (ValueError, TypeError):
+        n = 30
+    return m.podcast_episodes(feed_url or '', n)
+
+
+def cmd_music_verify(url, ref=''):
+    """验活门面（v0.2.31 插件链接线）：给一条直链做 Range+帧头+Referer 验活。
+
+    复用 music_shim._verify_media_url（与内置七源同一判据，单一真源，不重造）。
+    Kotlin 侧 LxPluginRepo 在 h.url() 拿到插件直链后调本门面，坏链换下一个插件。
+    返回协议（对齐 cmd_music_* 首行风格）：
+      OK|<final_url>          验活通过，可播
+      ERR|dead:<死因>         确认坏链（假音频/404/HTML假活），应换源
+      UNKNOWN|unknown:<原因>  无法判定（超时/403/5xx），交上层按三态降级策略处理
+    ref 为插件脚本提供的 Referer（防盗链），非空时作为本次验活的 Referer（优先于按 host 映射）。
+    三态：OK|直链=可播；ERR|dead:<死因>=确认坏链换源；UNKNOWN|<原因>=无法判定交上层降级。
+    """
+    m, err = _music_mod()
+    if err:
+        return 'ERR|' + err
+    url = (url or '').strip()
+    if not url.startswith(('http://', 'https://')):
+        return 'ERR|dead:非HTTP直链'
+    ok, reason = m._verify_media_url(url, ref_override=(ref or '').strip())
+    if ok:
+        final = str(reason if str(reason).startswith('http') else url)
+        # 回填 Referer：插件链脚本取不到 header，播放器请求头需要它防盗链（PlayerScreen 用 ref 字段）。
+        # 优先用传入 ref，否则按 host 映射。OK|<url>|<ref> 三字段，Kotlin 侧 split('|',2) 兼容旧两字段。
+        try:
+            effective_ref = (ref or '').strip() or m._referer_for(final)
+        except Exception:                                    # noqa: BLE001
+            effective_ref = ''
+        return 'OK|' + final + '|' + effective_ref
+    reason = str(reason or '坏链')
+    if reason.startswith('dead:'):
+        return 'ERR|' + reason[5:]
+    return 'UNKNOWN|' + reason.split(':', 1)[-1]
+
+
+def cmd_music_health():
+    """源健康台账只读快照（v0.2.34 诊断中心接入）：纯内存、不联网、不取链、不改数据。
+
+    暴露 music_shim._SRC_HEALTH（运行时自愈台账），给 App「i Music 探针」看真机哪些源被熔断、
+    成功/失败计数——治「沙箱跑通真机没跑通」。返回协议：
+      OK|<src>:<state>/<ok>/<fail>;<src>...   state=CLOSED(正常)/OPEN(熔断中)/HALF-OPEN(已到期半开)
+      ERR|<原因>  内核不可用（探针据此 FAIL，不假绿）
+    只报计数不报链、不报凭证，天然脱敏。
+    """
+    m, err = _music_mod()
+    if err:
+        return 'ERR|' + err
+    try:
+        import time as _t
+        now = _t.time()
+        health = getattr(m, '_SRC_HEALTH', {}) or {}
+        url_srcs = getattr(m, '_URL_SOURCES', ())
+        parts = []
+        for src in url_srcs:
+            s = health.get(src) or {}
+            open_until = float(s.get('open_until') or 0)
+            state = 'OPEN' if open_until > now else ('HALF-OPEN' if open_until else 'CLOSED')
+            parts.append('%s:%s/%d/%d' % (src, state, int(s.get('ok') or 0), int(s.get('fail') or 0)))
+        return 'OK|' + ';'.join(parts) if parts else 'OK|（台账空：本会话尚未取链）'
+    except Exception as _e:                                  # noqa: BLE001
+        return 'ERR|health快照失败: %s' % type(_e).__name__
+
+
+def cmd_music_diagnose(name='', artist='', quick='0'):
+    """i Music 全链诊断门面（v0.2.34）：诊断中心「全链诊断」按钮直接调本函数。
+
+    跑 source_doctor.diagnose_text（搜索→取链验活→歌词→源健康→建议→情况清单），
+    返回完整报告字符串。用户不用描述现象，点一下就把具体原因摆出来。
+    quick='1' 只跑搜索（快）；默认全链（联网，数秒~数十秒，Kotlin 侧须在 IO 线程调）。
+    不写文件、不碰凭证、只读网络（继承 source_doctor 边界）。
+    """
+    try:
+        import source_doctor as d
+        return d.diagnose_text(name or '', artist or '', quick=str(quick).lower() in ('1', 'true', 'yes'))
+    except Exception as _e:                                  # noqa: BLE001
+        return 'ERR|诊断门面异常: %s: %s' % (type(_e).__name__, str(_e)[:120])
+
+
+def cmd_music_diagnose_json(name='', artist='', quick='0'):
+    """i Music 深诊结构化门面（v0.2.37）：调 source_doctor.diagnose_json 出 JSON。
+    Kotlin MusicProbe.deep 解析此 JSON 出准确 state/死因/置信度/deepTier，
+    取代 P0 从文本正则猜字段的脆弱做法。判据单一真源仍在 source_doctor.run。
+    quick='1' 只跑搜索；不写文件、不碰凭证。异常返回 'ERR|...'。
+    """
+    try:
+        import source_doctor as d
+        return d.diagnose_json(name or '', artist or '', quick=str(quick).lower() in ('1', 'true', 'yes'))
+    except Exception as _e:                                  # noqa: BLE001
+        return 'ERR|诊断JSON门面异常: %s: %s' % (type(_e).__name__, str(_e)[:120])
 
 
 def cmd_pan_fetch_direct(direct_url, dest_path, headers_json, expected_size='0', name=''):
@@ -5445,9 +5654,12 @@ def self_check():
         if not callable(globals().get(fn)):
             return 'FAIL|shim 缺统一下载门面能力: ' + fn
     # 音乐门面（P1 接线）：三 cmd 必须就位，且 LINK 协议适配正确（离线纯函数验证）
-    for fn in ('cmd_music_search', 'cmd_music_url', 'cmd_music_best', 'cmd_music_lyrics', '_music_link'):
+    for fn in ('cmd_music_search', 'cmd_music_url', 'cmd_music_best', 'cmd_music_lyrics', 'cmd_music_rank', '_music_link'):
         if not callable(globals().get(fn)):
             return 'FAIL|shim 缺音乐门面: ' + fn
+    # v0.2.45 榜单门面：离线校验契约（rank 空榜 ID 必 ERR，不假绿）
+    if not cmd_music_rank('netease', '').startswith('ERR|'):
+        return 'FAIL|cmd_music_rank 空榜 ID 未 fail-closed'
     if not _music_link('ok|https://cdn.example.com/a.mp3').startswith('LINK|'):
         return 'FAIL|音乐 LINK 协议适配失败'
     if not _music_link('ERR|test').startswith('ERR|'):

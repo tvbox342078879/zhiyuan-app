@@ -1,0 +1,46 @@
+{
+  "version": "v0.2.43",
+  "desc": "i Music 文案去「内置」+ 放盘位置固定——表面到代码层统一 i Music 曲库口径，播放态去重，方向盘锚点改右侧 + SP 持久化不再复位",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.43/code36",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.43"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=36"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.43 | 36 |"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "i Music 点歌链路 UI 文案零「内置」，统一 i Music 曲库口径",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "i Music 曲库"},
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "内置七源"},
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/control/MusicRepo.kt", "needle": "内置七源"},
+        {"type": "contains", "file": "verify/ui_word_check.py", "needle": "C1 UI零内置"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "播放态 tip 去重：简化为「播放中：歌名」，via 收进线路面板「当前来源」",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "tip = \"播放中：${t.name}\""},
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "播放中：${t.name}（${linkR.data.via}）"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "当前来源：$laneNow"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "方向盘位置固定：锚点 BottomEnd + SP navpad_pos 持久化，不再每次复位",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/NavPad.kt", "needle": "Alignment.BottomEnd"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/NavPad.kt", "needle": "getSharedPreferences(\"navpad_pos\""},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/NavPad.kt", "needle": "putFloat(\"x\", dragX)"},
+        {"type": "contains", "file": "verify/ui_word_check.py", "needle": "C3 方向盘锚点+持久化"}
+      ]
+    }
+  ],
+  "boundary": "未真机验证：方向盘右侧偏上的精确落点、i Music 曲库文案在真机的显示待用户确认；数据契约标识（plan=builtin/SP key/lane id）按设计保留未改，历史解锁状态照常有效",
+  "previous": "v0.2.42"
+}

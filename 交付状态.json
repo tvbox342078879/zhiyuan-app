@@ -1,11 +1,11 @@
 {
-  "ver": "0.2.25",
-  "code": 18,
-  "apk_path": "/workspace/交付/i安-v0.2.25-借鉴采集套件优化版-debug.apk",
-  "md5": "75fff3c01e9e55604e24c0fb8903d1da",
-  "size": 75274188,
+  "ver": "0.2.55",
+  "code": 48,
+  "apk_path": "/workspace/交付/i安-v0.2.55-列表修复-debug.apk",
+  "md5": "4e2ff6faa37fa232767aceb70bc29ab6",
+  "size": 75811149,
   "ship_state": "COMPLETE",
   "可交付": true,
   "note": "机检通过，机器凭据 COMPLETE，可交付已验证",
-  "updated_at": 1796486290
+  "updated_at": 1796607179
 }

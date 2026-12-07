@@ -3,9 +3,15 @@ package com.netdisk.app.control
 import android.content.Context
 
 /**
- * 全功能通用诊断 · 探针接口（P0.71）。
+ * 全功能通用诊断 · 探针接口（P0.71 → v0.2.36 判据底座）。
  * 任何功能模块（含以后上架的新功能）实现本接口并注册进 DiagRegistry，即自动纳入诊断，
  * 诊断中心/诊断包一行不用改。这是"不把界限定死在网盘"的机制保证。
+ *
+ * v0.2.36 三层判据（对标云盘净化 probe_alive 的 judge / judge_full / judge_deep）：
+ *  - probe()：快诊，本机只读、秒级、不联网 —— 一律要实现；
+ *  - deep()：深诊，按需联网只读，出结构化 DeepResult —— 默认 skip，需要的模块覆写；
+ *  - deepTier()/weight()：验到哪一档 + 算法权重（反哺排序/热榜）—— 默认 none/1.0。
+ * 新增方法全部带默认实现，现有 9 个探针零改动照常编译（接口兼容）。
  */
 data class ProbeResult(
     val module: String,
@@ -22,8 +28,50 @@ data class ProbeResult(
     }
 }
 
+/**
+ * 深诊结构化结果（v0.2.36，对齐 music_doctor.judge_full / probe_alive.judge_deep 字段）。
+ * state 三态 alive/dead/unknown 不折叠（B-02）；unknown 不洗绿，必须带死因。
+ * deepTier/deepProbe 明说"验到哪一档"，不做"必验到底"的假承诺。
+ */
+data class DeepResult(
+    val module: String,
+    val state: String,              // alive / dead / unknown / skip
+    val stateZh: String = "",
+    val deathCause: String = "",    // 死因分型：反爬412/超时/需登录/DNS...
+    val confidence: Double = 0.0,   // 置信度 0..1
+    val detail: String = "",
+    val suggest: String = "",       // 人话建议：换线路/贴码/更新规则...
+    val deepTier: String = "none",  // 验到哪一档 A/B/C
+    val deepProbe: String = "",     // 用了哪个深诊判据
+    val raw: String = "",           // 原始报告（可复制）
+) {
+    companion object {
+        /** 默认：该模块不支持/无需深诊。skip 不算失败（设计如此）。 */
+        fun skip(module: String, why: String = "该模块无需联网深诊") = DeepResult(
+            module = module, state = "skip", stateZh = "无需深诊", detail = why
+        )
+        /** 无法判定：unknown 不洗绿，必须给原因（B-02）。raw 可选带原始报告。 */
+        fun unknown(module: String, why: String, raw: String = "") = DeepResult(
+            module = module, state = "unknown", stateZh = "无法判定", detail = why,
+            confidence = 0.0, deathCause = why, raw = raw
+        )
+    }
+}
+
 /** 统一自检探针：只读、不改数据、错误码自解释。suspend 便于跑 IO（网络/文件）。 */
 interface DiagProbe {
     val module: String
+
+    /** 快诊：本机只读、秒级、不联网。所有探针必须实现。 */
     suspend fun probe(ctx: Context): ProbeResult
+
+    /** 深诊：按需联网只读，出结构化结果。默认 skip —— 需要的模块覆写（当前仅 i Music）。
+     *  quick=true 只跑搜索（秒级），false 跑全链（含取链验活）。 */
+    suspend fun deep(ctx: Context, quick: Boolean = false): DeepResult = DeepResult.skip(module)
+
+    /** 验到哪一档（对标 judge_deep.deepTier）：none/A/B/C。 */
+    fun deepTier(): String = "none"
+
+    /** 算法权重（反哺排序/热榜）：1.0 中性，<1 降权，>1 加权。默认不改排序。 */
+    fun weight(): Double = 1.0
 }

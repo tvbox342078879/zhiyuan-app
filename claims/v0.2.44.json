@@ -1,0 +1,44 @@
+{
+  "version": "v0.2.44",
+  "desc": "i Music 方案A——去半截米白大底融入 AppShell 粉渐变，副标题只留一处，空态加引导，消除「怪怪的」三处视觉问题",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.44/code37",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.44"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=37"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.44 | 37 |"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "去米白大底：主布局不再 background(MusicCream)，透 AppShell 粉渐变",
+      "checks": [
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "fillMaxSize().background(MusicCream)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "Column(Modifier.fillMaxSize()) {"},
+        {"type": "contains", "file": "verify/ui_word_check.py", "needle": "C4去米白底"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "副标题去重：tip 初值空 + 条件渲染，i Music 曲库副标题全文件仅一处",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "mutableStateOf(\"\")"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "if (tip.isNotBlank()) Text(tip"},
+        {"type": "contains", "file": "verify/ui_word_check.py", "needle": "C5副标题去重"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "空态引导：未搜索未点歌显示「从榜单或搜索框选一首开始听」",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "从榜单或搜索框选一首开始听"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "tracks.isEmpty() && tip.isBlank()"},
+        {"type": "contains", "file": "verify/ui_word_check.py", "needle": "C6空态引导"}
+      ]
+    }
+  ],
+  "boundary": "未真机验证：粉渐变上标题/副标题的对比度、空态卡视觉、方向盘落点待用户装包确认；数据契约(plan=builtin/SP key/lane id)未改，历史解锁照常有效",
+  "previous": "v0.2.43"
+}

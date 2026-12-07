@@ -57,8 +57,8 @@
 | 版本号步进 | 自 v0.2.21/code14 起，versionName 末位 +0.01（0.2.21→0.2.22…→0.2.30），versionCode 每次 +1；tag/Release/APK 名/claim 名随 versionName | `PROGRESS.md` 硬约束 |
 | 出包门（门 1） | `bash pkg.sh`，零参数（预编译→dry-run→出包→复核）；不手写 gradle 命令 | `pkg.sh:1-52`、`README.md:24` |
 | **发布门（门 2）** | `bash publish.sh`，零参数（COS+ACL→GH Release→切清单→push→端到端）；`--dry-run` 只校验不上传。**不手工逐条敲发版动作** | `publish.sh:1-11`（脚本头注释） |
-| **发布询问纪律（I-01）** | **每轮只要有 APK 交付（pkg.sh 出包完成），交付回复必须先问「是否执行第二道门发布（publish.sh）？」**；不问就发、或问了静默当「不发」都不允许。脚本必须有、常驻；是否上线由用户每轮单独点头。答「发布」才跑门 2，答「不/先放着」只交本地 APK、线上不动 | `PROGRESS.md` 硬约束、`publish.sh` 头注释 |
-| 统一入口 | 任何宫格 tile 点开一律「整页从顶部铺开」：`open==null` 只渲染宫格后 return；非空 `PageNavBack`+「◀ 返回」+标题，详情从顶部排。卡内折叠属异类交互，不动 | `PROGRESS.md:53` |
+| **交付询问纪律（I-01，受控词见 core-8 M3）** | **每轮只要有交付物（commit 或 APK），交付回复必须分两问、分别点头**：①「**推远端？**」=git push 到 origin/main + 是否执行第二道门 `publish.sh` 线上发布；②「**推仓库？**」=APK 打包 zip 推到资料库 i安/APK 夹。禁合并成笼统「推不推」、禁不问就推、禁静默当「不推」。脚本必须有、常驻；每项由用户每轮单独点头，答「不/先放着」该项不动 | `PROGRESS.md` 硬约束、`publish.sh` 头注释、core-8 `M3` 受控词 |
+| 统一入口 | 任何宫格 tile 点开一律「整页从顶部铺开」：`open==null` 只渲染宫格后 return；非空 `PageNavBack`+「◀ 返回」+标题，详情从顶部排。卡内折叠属异类交互，不动 | `PROGRESS.md:85` |
 | 源码随仓 | 源码必 commit+push；APK/交付/凭证不入库（`.gitignore:6,8,12`）；交付收口 `git status --short` 干净；旧线 netdisk-app 不再作真源 | `.gitignore`、本文件第 5 节 |
 | 关键文本锚点 | 改关键文案先查 `verify/account_gate.py` 锚点，否则 pkg.sh dry-run 会 ACCOUNT_GATE FAIL | `PROGRESS.md:52` |
 | 凭证零明文 | 凭证只走运行时文件（`/root/tc_cred.json` 0600、`~/.config/gh/hosts.yml`），不进仓、不打印 | B-05、`README.md:25` |
@@ -71,6 +71,7 @@
 4. **先传文件后切清单**：顺序不可倒，杜绝「清单指向未上传文件」；`publish.sh` 步骤 2-4 在步骤 5-6 之前。
 5. **旧线勿用**：netdisk-app 非 git 仓、旧版本线 0.1.x～0.7.x 已归档；一切以 zhiyuan-app 新线为准。
 6. **功能不能丢**：i安改名是「名对齐」，不是重写；审计确认过 zhiyuan-app 是 netdisk-app 完整移植。
+7. **编译只走正门**：系统 `gradle` 是 9.8.2（AGP 8.13 用了被 9.6 移除的 internal API，必炸），项目无 `./gradlew`；唯一可用编译链是 `/opt/gradle813/gradle-8.13/bin/gradle`（`pkg.sh:53` 同源）。要编译/出包一律 `bash pkg.sh`（零参数），不手写 gradle 命令；仅单独验 Kotlin 编译时用上面那条绝对路径。
 
 ## 5. 资产去哪看
 
@@ -97,7 +98,8 @@
 | 意图 | 动作 |
 |---|---|
 | 接手 / 对齐环境 | 读本文件 → 第 1 节五步 |
-| 改代码 → 出包 | 改完跑 `bash pkg.sh`（门 1）；交付时**必问**是否发布（I-01） |
+| 改代码 → 出包 | 改完跑 `bash pkg.sh`（门 1）；交付时**分两问必问**：推远端？／推仓库？（I-01，受控词见 core-8 M3） |
+| 用户点头推仓库 | `bash 仓库.sh pack [ver]` 出上传清单 → 按清单调宿主 LibraryUpload（path/parent_id 照抄，**禁走百度网盘/bdpan/COS**）→ `bash 仓库.sh done <node>` 回填留痕；`--selftest` 自检通道常量/幂等 |
 | 用户点头发布 | `bash publish.sh`（门 2）；先 `--dry-run` 可只校验 |
 | 确认线上版本 | `curl …action=version`（第 5 节） |
 | 找资产 | 第 5 节；找不到写「未找到」，不猜 |

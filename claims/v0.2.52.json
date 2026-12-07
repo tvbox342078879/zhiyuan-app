@@ -1,0 +1,62 @@
+{
+  "version": "v0.2.52",
+  "desc": "音乐线路四项整合（按优先级一并施工）+ ANR 根治：P0 黑名单库入列前过滤+试听付费两层；P1 可增线路千千/猫耳/咪咕；P2 音源登录入口 Cookie 自抓；ANR 根治列表改 LazyColumn。判据 C27-C30 自检 30/30",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.52/code45 + RELEASES 表顶占位行",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.52"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=45"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.52 | 45 |"}
+      ]
+    },
+    {
+      "id": "C27",
+      "desc": "ANR 根治：主列表两态+队列改 LazyColumn 只组合可见项，进度轮询值变才写，scroll 闸登记",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "import androidx.compose.foundation.lazy.LazyColumn"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "itemsIndexed(tracks)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "itemsIndexed(radioList)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "if (pos != miniPos) miniPos = pos"},
+        {"type": "contains", "file": "scripts/check_scroll.py", "needle": "('MusicScreen.kt', 'MusicScreen')"}
+      ]
+    },
+    {
+      "id": "C28",
+      "desc": "P0 黑名单库：四类规则+入列前过滤+计数行+门面+Kotlin 回显",
+      "checks": [
+        {"type": "exists", "file": "app/src/main/python/music_blacklist.py"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "def set_blacklist_rules"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "collected, filtered_n = _apply_blacklist(collected)"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "def cmd_music_blacklist_set"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/MusicRepo.kt", "needle": "var lastFiltered"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "已过滤${MusicRepo.lastFiltered}首"}
+      ]
+    },
+    {
+      "id": "C29",
+      "desc": "P1 可增线路：千千酷狗同源+猫耳 m3u8 函数+咪咕已在源，三态诚实",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "def _missevan_search"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "def _missevan_url"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "def _qianqian_search"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "\"missevan\""}
+      ]
+    },
+    {
+      "id": "C30",
+      "desc": "P2 音源登录入口：🔑按钮+MusicLoginSheet+独立 Cookie 库门面+shim 注入",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "🔑登录"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "showMusicLogin"},
+        {"type": "exists", "file": "app/src/main/java/com/netdisk/app/ui/MusicLoginSheet.kt"},
+        {"type": "exists", "file": "app/src/main/python/music_cookie_store.py"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "def cmd_music_cookie_set"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "def set_music_cookie"}
+      ]
+    }
+  ],
+  "boundary": "ANR 根治：主列表两态+队列改用 LazyColumn 只组合可见项（90 首/1516 台不再全量 measure），进度轮询改值变才写 state（暂停/缓冲不重组）；本页 if(musicOpen){MusicScreen();return} 独立全屏早退不嵌 AppShell 外层 pageScroll，外层 Box(fillMaxSize)+Column(fillMaxSize) 有限屏高，scroll 闸已登记安全理由。P0 黑名单只做明显标记粗筛（保守词表拿不准放行），精确试听/付费判定仍在取链环 trial_from_meta；入列前过滤不进搜索结果，过滤数透明回显；用户自定义规则留后端接口(cmd_music_blacklist_set)，不做编辑 UI（守用户'卡片太多'约束）。P1 千千=酷狗同源本沙箱实测 HTTP 200；猫耳用户真机此前 search/m3u8 OK 但本沙箱 DNS 不通(Name or service not known)无法复验，函数按公开接口实现+端侧 HLS 验活兜底，拿不到 UNKNOWN/ERR 不伪造；歌词千寻本沙箱 404 不加；Audiomack/Jamendo/B站/汽水会员前轮已取证不可用。P2 音源登录：Cookie 落独立 ~/.codebuddy/music_cookie/ 600 物理隔离网盘凭证库，不回显明文(B-05)，按域名白名单注入请求头、无 Cookie 回落匿名不改现有链路；汽水会员曲需 bdms.node 签名器(安卓无解)仍过滤，入口对其仅解个人歌单/免风控，不假绿。真机链（Cookie 抓取/安卓 WebView/沉浸布局）需用户配合验证。未推仓库/未推远端。",
+  "previous": "v0.2.51"
+}

@@ -1,0 +1,77 @@
+{
+  "version": "v0.2.26",
+  "desc": "音乐取链三源补齐 + 星兰架构（用户拍板按3施工）：补酷我/5sing 取链（实测匿名可取），修 5sing 单曲搜索 bug，url_best 上 LRU 缓存+并发 Fallback+多路径候选架构",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.26/code19（末位 +0.01 步进）",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.26"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=19"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.26 | 19 |"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "酷我取链：mobi.s 匿名取链，档位循环，三态诚实",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "def _kuwo_url"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "mobi.kuwo.cn/mobi.s"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "convert_url_with_sign"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "5sing 取链：mobileapi getSongUrl，code=1000，sq/hq/lq+backup",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "def _fivesing_url"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "mobileapi.5sing.kugou.com/song/getSongUrl"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "squrl_backup"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "5sing 单曲搜索 bug 修复：type=0 单曲（旧 type=1 只搜到歌单）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "type=0 是单曲"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "songId"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "typeEname"}
+      ]
+    },
+    {
+      "id": "C5",
+      "desc": "星兰架构：LRU 缓存（TTL 6h/容量 300，签名链短 TTL）+ 源感知 TTL",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "_URL_BEST_TTL_S = 6 * 3600"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "_URL_BEST_CAP = 300"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "_URL_BEST_SRC_TTL"}
+      ]
+    },
+    {
+      "id": "C6",
+      "desc": "星兰架构：并发 Fallback（先试前 3 再串行剩余）+ 多路径轮转候选",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "_URL_BEST_FALLBACK_S = 12.0"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "并发 Fallback：先试前 3 个候选"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "源序轮转（每源取一首再下一轮）"}
+      ]
+    },
+    {
+      "id": "C7",
+      "desc": "url_auto/url_best 接入 kuwo+5sing 分发，输出契约不变",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "if platform == \"kuwo\":"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "if platform == \"5sing\":"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "elif src == \"kuwo\":"}
+      ]
+    },
+    {
+      "id": "C8",
+      "desc": "自测：语法编译 + self_check 通过缓存逻辑",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "_cache_put(\"probe\""},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "_URL_BEST_TTL_S == 21600"}
+      ]
+    }
+  ]
+}

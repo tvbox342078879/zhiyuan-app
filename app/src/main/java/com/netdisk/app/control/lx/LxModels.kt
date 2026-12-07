@@ -49,6 +49,11 @@ data class LxStream(
     val ext: String,
     val bitrate: Int = 0,
     val plugin: String = "",
+    // v0.2.31 头透传：验活环回填的 Referer/UA/Cookie，交 MusicLink 交播放器防盗链。
+    // 默认空保持所有现有构造点契约不变；脚本取不到 header 时由验活门面按 host 映射补 ref。
+    val ua: String = "",
+    val ref: String = "",
+    val cookie: String = "",
 )
 
 /** 协议层曲目模型：从知源 MusicTrack 适配，补齐 LX 脚本需要的字段。 */

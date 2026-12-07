@@ -151,11 +151,15 @@ private fun findAct(ctx: Context): ComponentActivity? {
     return null
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerScreen(item: PlayItem, onClose: () -> Unit,
                  onPrev: (() -> Unit)? = null, onNext: (() -> Unit)? = null,
                  posLabel: String = "",
-                 sharedPlayer: ExoPlayer? = null) {
+                 sharedPlayer: ExoPlayer? = null,
+                 // v0.2.48 真队列：传入曲目名列表 + 当前索引 + 点选切歌回调（☰ 从假 hint 改真面板）
+                 queue: List<String> = emptyList(), queueIdx: Int = -1,
+                 onQueueSelect: ((Int) -> Unit)? = null) {
     val ctx = LocalContext.current
     // 播放页是独立 Dialog，全局方向盘浮层会被 Dialog window 盖住，故切集放在本页顶部栏（真机可见）
     val view = LocalView.current
@@ -166,6 +170,8 @@ fun PlayerScreen(item: PlayItem, onClose: () -> Unit,
     var immersive by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showInfo by remember { mutableStateOf(false) }
+    var showMenu by remember { mutableStateOf(false) }     // v0.2.48 ··· 真菜单（信息/有效线路说明）
+    var showQueue by remember { mutableStateOf(false) }    // v0.2.48 ☰ 真队列面板
     var locked by remember { mutableStateOf(false) }
     var controls by remember { mutableStateOf(true) }     // 点画面显隐；默认显示，起播后自动收起
     var playErr by remember { mutableStateOf("") }
@@ -181,7 +187,6 @@ fun PlayerScreen(item: PlayItem, onClose: () -> Unit,
     var stalled by remember { mutableStateOf(false) }     // 12s 仍无时长 → 提示取流异常
     // 音乐态功能状态
     var repeatMode by remember { mutableIntStateOf(1) }    // 0=关 1=列表循环 2=单曲循环
-    var favored by remember { mutableStateOf(false) }
 
     fun applyImmersive(on: Boolean) {
         val window = findAct(ctx)?.window ?: return
@@ -312,7 +317,7 @@ fun PlayerScreen(item: PlayItem, onClose: () -> Unit,
                                     fontSize = 10.sp)
                             }
                             Text("···", color = MusicPlayerInk, fontSize = 22.sp,
-                                modifier = Modifier.clickable { showInfo = true })
+                                modifier = Modifier.clickable { showMenu = true })
                         }
                     }
                     val audioDisc: @Composable (Dp) -> Unit = { disc ->
@@ -400,21 +405,7 @@ fun PlayerScreen(item: PlayItem, onClose: () -> Unit,
                             Text("⏭", color = MusicPlayerInk, fontSize = 30.sp,
                                 modifier = Modifier.clickable { onNext?.invoke() ?: run { hint = "已是最后一首" } })
                             Text("☰", color = MusicPlayerPinkDeep, fontSize = 22.sp,
-                                modifier = Modifier.clickable { hint = "播放队列（点 ⏮⏭ 切歌）" })
-                        }
-                    }
-                    val audioBottomBar: @Composable () -> Unit = {
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween) {
-                            listOf(
-                                if (favored) "♥ 已收藏" to { favored = false } else "♡ 收藏" to { favored = !favored },
-                                "◉ 音质" to { hint = if (sourceLocal) "本地文件" else "在线标准音质" },
-                                "♫ 音量" to { setVolume(+1) },
-                                "♬ 歌词" to { hint = if (item.lyrics.isEmpty()) "暂无歌词" else "歌词 ${item.lyrics.size} 行" }
-                            ).forEach { (label, act) ->
-                                Text(label, color = MusicPlayerSub, fontSize = 11.sp,
-                                    modifier = Modifier.clickable { act() })
-                            }
+                                modifier = Modifier.clickable { showQueue = true })
                         }
                     }
                     if (isLandscape) {
@@ -437,7 +428,6 @@ fun PlayerScreen(item: PlayItem, onClose: () -> Unit,
                                 }
                                 audioSlider()
                                 audioControls()
-                                audioBottomBar()
                                 Spacer(Modifier.height(6.dp))
                             }
                         }
@@ -458,10 +448,8 @@ fun PlayerScreen(item: PlayItem, onClose: () -> Unit,
                             audioLyrics(Modifier.fillMaxWidth().weight(1f))
                             // 进度条：歌词与按键之间，可拖动（避开系统手势区，不贴底）
                             audioSlider()
-                            // 控制键：循环 / 上一曲 / 播放 / 下一曲 / 队列
+                            // 控制键：循环 / 上一曲 / 播放 / 下一曲 / 队列（v0.2.48 底部功能条已删，对齐参考图）
                             audioControls()
-                            // 底部功能条：收藏 / 音质 / 音量 / 歌词
-                            audioBottomBar()
                             Spacer(Modifier.height(8.dp))
                         }
                     }
@@ -735,6 +723,74 @@ fun PlayerScreen(item: PlayItem, onClose: () -> Unit,
                         Text("关闭", color = PLAYER_ACCENT)
                     }
                 }
+            }
+        }
+    }
+
+    // v0.2.48 ··· 真菜单：歌曲信息 / 有效线路（自动探测说明）/ 音质。不再弹单一信息框。
+    if (showMenu) {
+        AlertDialog(
+            onDismissRequest = { showMenu = false },
+            title = { Text("更多", color = MusicPlayerInk) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf(
+                        "ⓘ 歌曲信息" to {
+                            showMenu = false; showInfo = true
+                        },
+                        "⇄ 有效线路（自动）" to {
+                            showMenu = false
+                            hint = "已自动选可用线路：${if (sourceLocal) "本地" else "在线插件/曲库"}，无需手动切换"
+                        },
+                        "◉ 音质" to {
+                            showMenu = false
+                            hint = if (sourceLocal) "本地文件" else "在线标准音质"
+                        }
+                    ).forEach { (label, act) ->
+                        Text(label, color = MusicPlayerInk, fontSize = 14.sp,
+                            modifier = Modifier.fillMaxWidth()
+                                .clickable { act() }
+                                .padding(vertical = 12.dp))
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showMenu = false }) { Text("关闭", color = MusicPlayerPinkDeep) } }
+        )
+    }
+
+    // v0.2.48 ☰ 真队列：曲目列表 + 当前曲高亮 + 点选切歌（替代原假 hint）
+    if (showQueue) {
+        ModalBottomSheet(onDismissRequest = { showQueue = false }) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp)) {
+                Text("播放队列（${queue.size} 首）", fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold, color = MusicPlayerInk)
+                Spacer(Modifier.height(8.dp))
+                if (queue.isEmpty()) {
+                    Text("队列为空", fontSize = 12.sp, color = MusicPlayerSub)
+                } else {
+                    queue.forEachIndexed { i, name ->
+                        val cur = i == queueIdx
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                            .background(if (cur) MusicPlayerPink.copy(alpha = 0.16f) else Color.Transparent)
+                            .clickable {
+                                showQueue = false
+                                onQueueSelect?.invoke(i)
+                            }
+                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text(if (cur) "♪" else "${i + 1}", fontSize = 12.sp,
+                                fontWeight = if (cur) FontWeight.Bold else FontWeight.Normal,
+                                color = MusicPlayerPinkDeep)
+                            Spacer(Modifier.width(10.dp))
+                            Text(name, fontSize = 13.sp, color = MusicPlayerInk,
+                                fontWeight = if (cur) FontWeight.Bold else FontWeight.Normal,
+                                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f))
+                            if (cur) Text("播放中", fontSize = 10.sp, color = MusicPlayerPinkDeep)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
             }
         }
     }

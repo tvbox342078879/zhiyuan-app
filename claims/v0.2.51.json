@@ -1,0 +1,58 @@
+{
+  "version": "v0.2.51",
+  "desc": "歌曲/电台同页切换：标题后加🎵歌曲|📻电台 segmented，选择区/播放方框/列表三槽位共用同一套按 topTab 换内容，不新增卡片；电台接入 radiohub.db 中国区5类1516台精简库；循环按钮接 ExoPlayer RepeatMode 真功能",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.51/code44 + RELEASES 占位行",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.51"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=44"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.51 | 44 |"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "P0 标题后切换条：topTab 状态 + 🎵歌曲/📻电台 segmented 紧跟 i Music，副标题原文保留一次",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "var topTab by remember { mutableIntStateOf(0) }"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "🎵歌曲"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "📻电台"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "插件 · JSON 通道 · i Music 曲库（作者/解锁）"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "P1 精简电台库：radio_rank.json 1516台 + RadioRepo 门面 + Python 验活器 m3u8 早退",
+      "checks": [
+        {"type": "exists", "file": "app/src/main/assets/radio_rank.json"},
+        {"type": "exists", "file": "app/src/main/java/com/netdisk/app/control/RadioRepo.kt"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/RadioRepo.kt", "needle": "data class RadioStation"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/RadioRepo.kt", "needle": "fun randomAlive"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "if '.m3u8' in url.lower()"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "P2/P3 两态复用：选择区/列表按 topTab 换内容，电台态五分类+三卡+电台行，搜索按态分流",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "if (topTab == 0)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "RadioRepo.CATS.forEach"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "itemsIndexed(radioList)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "if (topTab == 1) {   // v0.2.51：电台态"}
+      ]
+    },
+    {
+      "id": "C5",
+      "desc": "P4 循环真功能 + 判据 C26：RepeatMode 三态映射，判据 selftest 26/26",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "Player.REPEAT_MODE_ALL"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "Player.REPEAT_MODE_ONE"},
+        {"type": "contains", "file": "verify/ui_word_check.py", "needle": "def c26(root):"},
+        {"type": "contains", "file": "verify/ui_word_check.py", "needle": "(26, c26,"}
+      ]
+    }
+  ],
+  "boundary": "电台库为 Radio Browser 快照 2026-10-20（约7周前），部分流可能失效——端侧 RadioRepo.verify 做了 HLS 放行 + Range 探测，失效台播放时剔除，不伪造成功；只内置中国区5类1516台（剔除其他/未分类），播客5万档未接（第二批，不加第三个tab）；created_at 全库同一秒，无时间维度故不做新歌/飙升榜，第三卡用随机活台。电台不经取链引擎，直链直接构造 PlayItem 交 Media3（已含 HLS 依赖）。循环三态映射 ExoPlayer.repeatMode。未推仓库/未推远端。",
+  "previous": "v0.2.50"
+}

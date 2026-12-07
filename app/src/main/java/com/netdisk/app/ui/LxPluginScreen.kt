@@ -174,7 +174,7 @@ fun LxPluginScreen(onBack: () -> Unit) {
                     }
                 }
             }
-            Text("说明：桌面版（CommonJS）插件本轮未支持；导入成功后点歌即插件优先取链，失败自动退回内置七源。",
+            Text("说明：手机版 / 桌面版（CommonJS）插件均支持；点歌即插件优先取链，坏链自动换源，失败退回 i Music 曲库。",
                 fontSize = 11.sp, color = PluginSub)
         }
     }

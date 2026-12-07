@@ -1,0 +1,43 @@
+{
+  "version": "v0.2.41",
+  "desc": "公告/分享/群聊去装饰性背景框对齐教程；一键测活更名测活并挪到标题行统一提交后同款胶囊",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.41/code34",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.41"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=34"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.41 | 34 |"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "去装饰性背景框：公告温馨提示/群聊消息列表去框，对齐教程铺底",
+      "checks": [
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": ".background(BOX_INNER).padding(horizontal = 12.dp, vertical = 9.dp))"},
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/ImLivePanel.kt", "needle": ".background(Color(0xFFF5F7FA), RoundedCornerShape(12.dp)))"},
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "PanelCard(Modifier.fillMaxWidth()) {\n        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {\n            Text(\"反馈通道\""}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "测活改名+挪标题行：PoolCard 加 actions 插槽，测活/刷新同款胶囊排在统一提交后",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "actions: (@Composable () -> Unit)? = null"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "PoolCard(subLabel(\"资源\"), \"统一提交\", actions = {"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "if (probeLocked) \"🔒 测活\" else \"测活\""},
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "一键测活（全部资源）"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "判据锚点随布局更新 + 群聊消息文字加深保证可读",
+      "checks": [
+        {"type": "contains", "file": "verify/account_gate.py", "needle": "\"🔒 测活\" else \"测活\""},
+        {"type": "contains", "file": "verify/account_gate.py", "needle": "G21b 发布块不在搜索框之后/数据区之前"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/ImLivePanel.kt", "needle": "color = Color(0xFF1A1726), modifier = Modifier.weight(1f))"}
+      ]
+    }
+  ]
+}

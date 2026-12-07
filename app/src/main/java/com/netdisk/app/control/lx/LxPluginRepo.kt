@@ -1,6 +1,7 @@
 package com.netdisk.app.control.lx
 
 import android.content.Context
+import com.netdisk.app.bridge.PythonBridge
 import com.netdisk.app.control.MusicTrack
 import com.netdisk.app.core.OpResult
 import kotlinx.coroutines.CancellationException
@@ -20,7 +21,9 @@ import java.util.concurrent.TimeUnit
 /**
  * LX 音源插件门面（Step 3 建内核 / Step 4 加调度）：导入 → 建引擎 → init 能力表 → 取链。
  *
- * 与 Python 七源内核零耦合——并列的「插件源」，smartUrl/bestUrlFor 实现插件优先、七源兜底由 MusicRepo 编排。
+ * 插件源与 Python 七源是两条取链链，但 v0.2.31 起共用同一验活判据：取链后调 pan_shim.cmd_music_verify
+ * （Range+帧头+Referer，单一真源），坏链换下一个插件，避免插件给假音频/404 直接进播放器。
+ * smartUrl/bestUrlFor 实现插件优先、七源兜底由 MusicRepo 编排。
  * 三态诚实（B-02）：成功 Ok；明确失败 Err；环境/超时等无法判定走 Unknown。
  */
 object LxPluginRepo {
@@ -60,7 +63,7 @@ object LxPluginRepo {
         }
     }
 
-    /** 订阅清单导入：LX 格式 [{id,name,url}] / {"sources":[...]} / MusicFree {"plugins":[...]}（后者会明确报不支持）。 */
+    /** 订阅清单导入：LX 格式 [{id,name,url}] / {"sources":[...]} / MusicFree {"plugins":[...]}（桌面插件同样支持）。 */
     private suspend fun importSubscription(ctx: Context, jsonUrl: String, body: String): OpResult<List<String>> {
         val items = runCatching { parseSubscription(body) }.getOrElse {
             return OpResult.Err("清单解析失败：${it.readableMessage()}", false)
@@ -111,7 +114,7 @@ object LxPluginRepo {
         }
         val meta = when (val r = inspect(script)) {
             is OpResult.Ok -> r.data
-            is OpResult.Err -> return OpResult.Err("不是有效 LX 脚本：${r.reason.take(80)}（MusicFree 插件为桌面版，本轮未支持）", false)
+            is OpResult.Err -> return OpResult.Err("不是有效 LX 脚本：${r.reason.take(80)}", false)
             is OpResult.Unknown -> return OpResult.Unknown(r.reason)
         }
         val id = script.sha256().take(12)
@@ -186,13 +189,43 @@ object LxPluginRepo {
             val cap = h.capabilities[key] ?: continue
             for (q in LxProtocol.attemptQualities(cap, quality).take(2)) {
                 last = when (val r = h.url(key, q, song)) {
-                    is OpResult.Ok -> return OpResult.Ok(r.data.copy(plugin = rec.name))
+                    is OpResult.Ok -> {
+                        // v0.2.31 验活接线：与 i Music 曲库共用判据，坏链（假音频/404）换下一个，不进播放器。
+                        // 三态：确认坏链(ERR)→换源；无法判定(UNKNOWN)→放行（保守，避免误杀能播链）。
+                        val v = verifyPluginUrl(r.data.url)
+                        when (v.state) {
+                            Verify.ALIVE -> return OpResult.Ok(r.data.copy(
+                                plugin = rec.name,
+                                ref = v.ref,                 // 验活回填的 Referer 透传给播放器防盗链
+                            ))
+                            Verify.DEAD -> OpResult.Err("插件「${rec.name}」取到坏链", true)
+                            Verify.UNKNOWN -> return OpResult.Ok(r.data.copy(plugin = rec.name))
+                        }
+                    }
                     is OpResult.Err -> r
                     is OpResult.Unknown -> r
                 }
             }
         }
         return last
+    }
+
+    /** 验活三态 + 回填的 Referer（对 pan_shim.cmd_music_verify 返回协议的本地映射）。 */
+    private enum class Verify { ALIVE, DEAD, UNKNOWN }
+    private data class VerifyResult(val state: Verify, val ref: String = "")
+
+    private fun verifyPluginUrl(url: String): VerifyResult = when (val r = PythonBridge.call("pan_shim", "cmd_music_verify", url)) {
+        // 门面三态都在 Ok.data 的首行协议里；Python 异常才走 Err/Unknown。
+        is OpResult.Ok -> when {
+            r.data.startsWith("OK|") -> {
+                val parts = r.data.split("|", limit = 3)     // OK|<url>|<ref>
+                VerifyResult(Verify.ALIVE, parts.getOrNull(2) ?: "")
+            }
+            r.data.startsWith("ERR|") -> VerifyResult(Verify.DEAD)      // ERR|dead = 确认坏链
+            else -> VerifyResult(Verify.UNKNOWN)                        // UNKNOWN|... = 无法判定
+        }
+        is OpResult.Err -> VerifyResult(Verify.UNKNOWN)     // Python 执行异常：保守放行
+        is OpResult.Unknown -> VerifyResult(Verify.UNKNOWN)
     }
 
     // ---------- 管理 ----------
@@ -227,8 +260,8 @@ object LxPluginRepo {
 
     /**
      * 建引擎并初始化，返回能力表。引擎句柄由调用方持有并在用完 close()。
-     * 桌面版（CommonJS）本轮只留骨架——metadata.desktop=true 时 init 会走 preload 缺少 module 环境，
-     * 明确返回 Err（不假绿），桌面协议适配排在下一轮。
+     * 手机版走 LX 事件协议（LxScriptEngine），桌面版 CommonJS 走独立宿主（LxDesktopEngine），
+     * 两条链对外统一成 LxEngine；取链后由 bestUrlFor 走同一个验活/换源判据（v0.2.32）。
      */
     suspend fun open(
         ctx: Context,
@@ -240,12 +273,18 @@ object LxPluginRepo {
             is OpResult.Err -> return OpResult.Err(r.reason, r.retryable)
             is OpResult.Unknown -> return OpResult.Unknown(r.reason)
         }
-        if (meta.desktop) {
-            return OpResult.Err("桌面版 LX 插件（CommonJS）本轮未支持，仅手机版", false)
-        }
         return try {
-            val engine = LxScriptEngine(ctx, sourceId, meta, script, http())
-            val caps = engine.start()
+            val engine: LxEngine
+            val caps: Map<String, LxCapability>
+            if (meta.desktop) {
+                val desktop = LxDesktopEngine(ctx, sourceId, meta, script, http())
+                caps = desktop.start()
+                engine = desktop
+            } else {
+                val mobile = LxScriptEngine(ctx, sourceId, meta, script, http())
+                caps = mobile.start()
+                engine = mobile
+            }
             OpResult.Ok(LxEngineHandle(sourceId, meta, engine, caps))
         } catch (e: Throwable) {
             OpResult.Unknown("引擎初始化无法判定：${e.readableMessage()}")
@@ -256,7 +295,7 @@ object LxPluginRepo {
     class LxEngineHandle(
         val sourceId: String,
         val metadata: LxScriptMetadata,
-        private val engine: LxScriptEngine,
+        private val engine: LxEngine,
         val capabilities: Map<String, LxCapability>,
     ) {
         /** 引擎是否已关闭（供池化判断重建）。 */

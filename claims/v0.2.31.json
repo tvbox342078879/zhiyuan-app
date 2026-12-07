@@ -1,0 +1,60 @@
+{
+  "version": "v0.2.31",
+  "desc": "插件链接线：验活门面+坏链换源+头透传，npm 库打包备用（用户「整合了一起施工」）",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.31/code24",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.31"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=24"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.31 | 24 |"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "验活门面 pan_shim.cmd_music_verify + 三态协议",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "def cmd_music_verify"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "return 'OK|'"},
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "return 'UNKNOWN|'"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "music_shim 验活加 ref_override（插件 Referer 优先，递归传递）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "ref_override.strip() if ref_override"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "_verify_media_url(inner, depth + 1, ref_override)"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "插件取链验活接线：h.url() Ok 后验活换源 + verifyPluginUrl 三态",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/lx/LxPluginRepo.kt", "needle": "fun verifyPluginUrl"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/lx/LxPluginRepo.kt", "needle": "cmd_music_verify"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/lx/LxPluginRepo.kt", "needle": "取到坏链"}
+      ]
+    },
+    {
+      "id": "C5",
+      "desc": "头透传：LxStream 加 ua/ref/cookie + MusicRepo 三处 MusicLink 透传",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/lx/LxModels.kt", "needle": "val ref: String = \"\""},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/MusicRepo.kt", "needle": "r.data.ua, r.data.ref, r.data.cookie"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/MusicRepo.kt", "needle": "plugin.data.ua, plugin.data.ref, plugin.data.cookie"}
+      ]
+    },
+    {
+      "id": "C6",
+      "desc": "npm 缺口准备：esbuild CJS 单文件 axios/he 落盘 vendor",
+      "checks": [
+        {"type": "exists", "file": "app/src/main/assets/lx/vendor/axios.js"},
+        {"type": "exists", "file": "app/src/main/assets/lx/vendor/he.js"},
+        {"type": "contains", "file": "app/src/main/assets/lx/vendor/axios.js", "needle": "module.exports"},
+        {"type": "contains", "file": "app/src/main/assets/lx/desktop-host.js", "needle": "__lx_desktop_provide_library__"}
+      ]
+    }
+  ]
+}

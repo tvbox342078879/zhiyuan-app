@@ -1,0 +1,42 @@
+{
+  "version": "v0.2.33",
+  "desc": "签名固定：debug keystore 纳入项目 + signingConfigs 显式指向 + 环境隔离硬验证（根治覆盖安装「签名不一致」）",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.33/code26",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.33"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=26"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.33 | 26 |"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "签名密钥真源入库：signing/debug.keystore 存在且非忽略",
+      "checks": [
+        {"type": "exists", "file": "signing/debug.keystore"},
+        {"type": "absent", "file": ".gitignore", "needle": "*.keystore"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "build.gradle.kts signingConfigs 显式指向项目内 keystore，不再依赖 ~/.android",
+      "checks": [
+        {"type": "contains", "file": "app/build.gradle.kts", "needle": "signingConfigs {"},
+        {"type": "contains", "file": "app/build.gradle.kts", "needle": "rootProject.file(\"signing/debug.keystore\")"},
+        {"type": "contains", "file": "app/build.gradle.kts", "needle": "keyAlias = \"androiddebugkey\""},
+        {"type": "contains", "file": "app/build.gradle.kts", "needle": "S-02 机制根治"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "签名门禁脚本落盘：可复跑比对项目 keystore 与 APK 指纹 + 环境隔离验证",
+      "checks": [
+        {"type": "exists", "file": "verify/signing_gate.py"},
+        {"type": "contains", "file": "verify/signing_gate.py", "needle": "ISOLATE_OK|系统 keystore 消失后仍出同签名包"},
+        {"type": "contains", "file": "verify/signing_gate.py", "needle": "certificate SHA-256 digest"}
+      ]
+    }
+  ]
+}

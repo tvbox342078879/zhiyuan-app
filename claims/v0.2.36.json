@@ -1,0 +1,42 @@
+{
+  "version": "v0.2.36",
+  "desc": "诊断中心判据底座：DiagProbe 三层判据 + DiagRegistry 统一 JudgeRegistry + 快诊总览/深诊下钻 UI 入口",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.36/code29",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.36"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=29"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.36 | 29 |"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "DiagProbe 三层判据协议 + DeepResult 结构化（默认实现兼容老探针）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/DiagProbe.kt", "needle": "data class DeepResult("},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/DiagProbe.kt", "needle": "suspend fun deep(ctx: Context, quick: Boolean = false): DeepResult = DeepResult.skip(module)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/DiagProbe.kt", "needle": "fun weight(): Double = 1.0"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "DiagRegistry 统一口径：snapshot 健康分/排序 + deepOf 查深诊",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/DiagRegistry.kt", "needle": "suspend fun snapshot(ctx: Context): Snapshot"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/DiagRegistry.kt", "needle": "fun sortBySeverity(list: List<ProbeResult>): List<ProbeResult>"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/DiagRegistry.kt", "needle": "suspend fun deepOf(ctx: Context, module: String, quick: Boolean = false): DeepResult"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "UI 快诊总览 + 深诊下钻入口 + 诊断包共用 snapshot",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/DiagCenter.kt", "needle": "① 一键快诊（全板块 · 秒级不联网）"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/DiagCenter.kt", "needle": "TextButton(onClick = { runDeep(r.module) }"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/DiagReport.kt", "needle": "val snap = DiagRegistry.snapshot(ctx)"}
+      ]
+    }
+  ]
+}

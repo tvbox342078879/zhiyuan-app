@@ -1,0 +1,43 @@
+{
+  "version": "v0.2.40",
+  "desc": "操作说明提 AppShell 悬浮固定底栏上方+向上展开、公告/反馈胶囊改同款折叠、背景换启动页三段粉渐变",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.40/code33",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.40"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=33"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.40 | 33 |"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "操作说明提公共 HelpFold：悬浮固定底栏上方 + 向上展开（内容在按钮上方）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "private fun HelpFold("},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "HelpFold(helpTextOf("},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "Modifier.align(Alignment.BottomCenter).padding(bottom = 92.dp"},
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "var helpExpanded by remember"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "六板块说明文案集中单一真源 helpTextOf",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "private fun helpTextOf("},
+        {"type": "count", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "说明已提到 AppShell 悬浮 HelpFold", "min": 4}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "公告/反馈胶囊改可折叠 + 背景换启动页三段粉渐变",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "var noticeCapsExpanded by remember"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "▸ 公告 / 反馈"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "private val CRYSTAL_BG_MID = Color(0xFFFBB1B6)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "Brush.verticalGradient(listOf(CRYSTAL_BG_TOP, CRYSTAL_BG_MID, CRYSTAL_BG_BOTTOM))"}
+      ]
+    }
+  ]
+}

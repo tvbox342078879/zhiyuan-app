@@ -1,5 +1,6 @@
 package com.netdisk.app.ui
 
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,6 +17,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -128,24 +130,30 @@ fun NavPadEffect(actions: NavPadHub.Actions) {
  */
 @Composable
 fun NavPadHost() {
+    val ctx = LocalContext.current
+    val sp = remember { ctx.getSharedPreferences("navpad_pos", Context.MODE_PRIVATE) }
     var collapsed by remember { mutableStateOf(DEFAULT_COLLAPSED) }   // v0.7.67 默认折叠：不再每次打开都是一个大方向盘，点小圆钮展开
-    var dragX by remember { mutableFloatStateOf(0f) }   // 累计水平位移，正右负左
-    var dragY by remember { mutableFloatStateOf(0f) }
+    // 位置持久化：初值读 SP，拖动落点写回，重启后仍在用户放的位置（不再弹回默认、不再遮挡操作说明）
+    var dragX by remember { mutableFloatStateOf(sp.getFloat("x", 80f)) }   // 默认偏右（配合 BottomEnd）
+    var dragY by remember { mutableFloatStateOf(sp.getFloat("y", -70f)) }  // 默认上移，避开底部导航
     val a = NavPadHub.current
     val c = NavPadColors
 
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomEnd) {
         Box(
             Modifier
                 .offset(x = dragX.dp, y = dragY.dp)
-                .padding(bottom = 88.dp) // 抬到底部胶囊导航之上
+                .padding(bottom = 88.dp, end = 12.dp) // 抬到底部胶囊导航之上、贴右侧
                 .shadow(8.dp, CircleShape)
                 .clip(RoundedCornerShape(22.dp))
                 .background(c.GLASS)
                 .border(1.5.dp, c.STROKE, RoundedCornerShape(22.dp))
                 .pointerInput(Unit) {
                     detectDragGestures(
-                        onDragEnd = { /* P0.66：任意位置固定，不再吸附两角、不再归位 */ }
+                        onDragEnd = {
+                            // 落点写盘：下次打开仍在此位置
+                            sp.edit().putFloat("x", dragX).putFloat("y", dragY).apply()
+                        }
                     ) { change, drag ->
                         change.consume()
                         // 保留 dragX/dragY，落点即当前位置；仅按可用区域 clamp，避让底部导航

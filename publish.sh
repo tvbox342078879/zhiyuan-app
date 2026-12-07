@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # publish.sh — i安 App 发布正门（v0.2.21 新增，施工纪律 I-01）
 # 用途：把已出包的 APK 发布到线上（COS 主链 + GitHub Release 兜底 + 切更新清单 + 端到端验证）。
-# 前置：① 已跑 pkg.sh 出包（门 1）；② 每轮交付已按「发布询问纪律」问过用户且用户点头发布。
+# 前置：① 已跑 pkg.sh 出包（门 1）；② 每轮交付已按 I-01 分两问（「推远端？」／「推仓库？」，
+#       受控词见 core-8 M3）问过用户，且用户在「推远端」这一问上明确点头才允许跑本脚本。
+#       禁把 push/git 与线上发布合并成笼统「推一下」——两个动作分别问、分别点头。
 # 不做：不编译、不改源码、不出包——这些是 pkg.sh（门 1）的职责。本脚本只管「发布」（门 2）。
 # 用法：
 #   ./publish.sh              # 真发布
@@ -108,8 +110,15 @@ else
     --repo tvbox342078879/zhiyuan-app >/tmp/pub_gh.log 2>&1 || { echo "FAIL|4|建 Release 失败，见 /tmp/pub_gh.log"; tail -8 /tmp/pub_gh.log; exit 1; }
   echo "Release v$VER 已建"
 fi
+# 幂等补传（2026-12-07 修）：release 已存在但 asset 缺失（上次 502 中断留 draft）时，
+# 旧版直接 FAIL 卡死；改为补传 asset 再确认，脚本可自愈、可重复跑。
+if ! gh release view "v$VER" --repo tvbox342078879/zhiyuan-app --json assets -q '.assets[].name' 2>/dev/null | grep -q "zhiyuan-v${VER}.apk"; then
+  echo "Release v$VER 缺 asset，补传（幂等自愈）"
+  gh release upload "v$VER" "$ASCII" --repo tvbox342078879/zhiyuan-app --clobber >/tmp/pub_gh_asset.log 2>&1 \
+    || { echo "FAIL|4|补传 asset 失败，见 /tmp/pub_gh_asset.log"; tail -8 /tmp/pub_gh_asset.log; exit 1; }
+fi
 gh release view "v$VER" --repo tvbox342078879/zhiyuan-app --json assets -q '.assets[].name' 2>/dev/null | grep -q "zhiyuan-v${VER}.apk" \
-  || { echo "FAIL|4|Release 缺 asset zhiyuan-v${VER}.apk"; exit 1; }
+  || { echo "FAIL|4|Release 仍缺 asset zhiyuan-v${VER}.apk"; exit 1; }
 echo "Release asset 确认 OK"
 
 # ---------- 步骤 5：切清单 release/update.json（保留全部策略字段）----------

@@ -1,0 +1,56 @@
+{
+  "version": "v0.2.45",
+  "desc": "i Music 大改版——官方真榜(网易云/QQ/酷狗三源)+搜索框双入口+删空态+灵动岛播放器(可拖动/奶油蜜桃配色)",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.45/code38",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.45"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=38"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.45 | 38 |"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "官方真榜：后端 pan_shim.cmd_music_rank + music_shim.rank 三源同构 TSV，前端平台/榜单 chip 点选拉真榜",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/pan_shim.py", "needle": "def cmd_music_rank"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "def _rank_netease"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/MusicRepo.kt", "needle": "fun rank(platform"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "fun doRank"},
+        {"type": "contains", "file": "verify/ui_word_check.py", "needle": "C8榜单chip"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "搜索框双入口：框内×清空 + 搜索按钮 + 键盘搜索键保留",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "trailingIcon"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "ImeAction.Search"},
+        {"type": "contains", "file": "verify/ui_word_check.py", "needle": "C7搜索双入口"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "删空态引导（用户要求取消）",
+      "checks": [
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "从榜单或搜索框选一首开始听"},
+        {"type": "contains", "file": "verify/ui_word_check.py", "needle": "C6删空态"}
+      ]
+    },
+    {
+      "id": "C5",
+      "desc": "灵动岛播放器：收起胶囊可拖动 + SP 持久化 + 展开面板 + 奶油蜜桃配色",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "fun IslandPill"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "fun IslandPanel"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "putFloat(\"x\", islandX)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "PeachAccent"},
+        {"type": "contains", "file": "verify/ui_word_check.py", "needle": "C9灵动岛"}
+      ]
+    }
+  ],
+  "boundary": "未真机验证：榜单接口依赖外网(60s/QQ/酷狗，网易云 weapi 有 -462 风控记录)，真机出口 IP 若被风控会走 ERR/UNKNOWN 明示不伪造；灵动岛拖动位置/morph 视觉/奶油蜜桃配色待用户装包确认；数据契约(plan=builtin/SP key/lane id/既有取链)未改，历史解锁与播放照常",
+  "previous": "v0.2.44"
+}

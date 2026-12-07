@@ -286,9 +286,10 @@
       ? module.exports.default
       : module.exports
     if (!exports || typeof exports !== 'object') throw new Error('脚本没有导出任何函数')
-    loadedExports = exports
     const functions = Object.keys(exports).filter((k) => typeof exports[k] === 'function')
     if (!functions.includes('getMediaSource')) throw new Error('脚本没有导出 getMediaSource，手机端目前只支持取流')
+    // 校验通过后才提交：失败的安装不得污染上一次成功的 loadedExports（否则坏插件把好引擎的导出表覆盖掉）
+    loadedExports = exports
     return JSON.stringify({ functions })
   }
 

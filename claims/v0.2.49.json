@@ -1,0 +1,60 @@
+{
+  "version": "v0.2.49",
+  "desc": "i Music 单页融合：榜单元素融合顶部选择区、播放方框内嵌搜索+播放+歌词、曲目行去按钮点整行选中、常驻播放态、播放器大页删除",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.49/code42 + RELEASES 占位行",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.49"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=42"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.49 | 42 |"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "顶部榜单选择区融合：六平台胶囊 + 榜单▾ + 随机 + 三卡▶，全在页面顶部，无死按钮",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "顶部榜单选择区"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "RANK_PLATFORMS.forEach"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "showBoardMenu"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "hotBoards"},
+        {"type": "contains", "file": "verify/ui_word_check.py", "needle": "(23, c23, \"顶部榜单区\")"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "播放方框内嵌：搜索 + 黑胶 + 进度seek + 控制 + 歌词 全内嵌；播放器大页删除、队列面板内移",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "▣ 播放方框"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "歌词（随进度高亮）"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "ModalBottomSheet"},
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "PlayerScreen("},
+        {"type": "contains", "file": "verify/ui_word_check.py", "needle": "(25, c25, \"常驻播放态\")"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "曲目行去播放按钮：点整行选中载入方框，▶toggle/词按钮/跳页全删",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "clickable { playTrack(idx) }"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "正在播放"},
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "openLyrics = true"},
+        {"type": "contains", "file": "verify/ui_word_check.py", "needle": "(24, c24, \"点整行选中\")"}
+      ]
+    },
+    {
+      "id": "C5",
+      "desc": "常驻播放态：拉榜成功自动起播首曲；随机活榜保留（受选中平台/榜约束），有效线路只读自动探测",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "applyAlive"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "playTrack(0)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "combos.shuffle()"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "有效线路：$laneNow"},
+        {"type": "contains", "file": "verify/ui_word_check.py", "needle": "(19, c19, \"随机活榜\")"}
+      ]
+    }
+  ],
+  "boundary": "未真机验证：顶部榜单区点击（平台/榜单/随机/三卡）真拉榜与自动起播、方框内 seek/歌词/队列交互、曲目行点选切歌均待装包确认；基线为当前 v0.2.48 源码（git 无 v0.2.44 独立 commit/tag，无法 checkout 回退，效果图的 v0.2.44 仅为设计参照）；沿用 v0.2.48 后端六源榜/有效线路自动探测，未改取链引擎；工坊宫格矢量图标/解锁/数据契约未改。G9 占位行按 ship.sh:64 正解写（APK真实名/md5⏳待构建/整行≥7列），出包后由 pkg 回填真 md5。",
+  "previous": "v0.2.48"
+}

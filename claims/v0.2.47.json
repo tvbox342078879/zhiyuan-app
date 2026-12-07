@@ -1,0 +1,58 @@
+{
+  "version": "v0.2.47",
+  "desc": "i Music 三修：灵动岛常驻待机(方案C矢量图标)+工坊专属图标+默认榜单SP记忆(新歌榜缺省)",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.47/code40",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.47"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=40"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.47 | 40 |"}
+      ]
+    },
+    {
+      "id": "C2",
+      "desc": "方案C专属矢量图标 IMusicLogo（渐变圆角方+白i音符）+工坊宫格接线+公共IconTile开放customIcon",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/UiTiles.kt", "needle": "fun IMusicLogo"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/UiTiles.kt", "needle": "drawPath"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/UiTiles.kt", "needle": "customIcon"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "IMusicLogo(size = 40.dp)"},
+        {"type": "contains", "file": "verify/ui_word_check.py", "needle": "C15矢量图标"}
+      ]
+    },
+    {
+      "id": "C3",
+      "desc": "灵动岛常驻：未播放也显示待机胶囊+圆圈图标复用方案C+播放态morph保持",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "if (!islandExpanded)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "idle = playing == null"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "IMusicLogo(size = 17.dp, withTile = false)"},
+        {"type": "contains", "file": "verify/ui_word_check.py", "needle": "C16灵动岛常驻"}
+      ]
+    },
+    {
+      "id": "C4",
+      "desc": "默认榜单SP记忆：缺省新歌榜+进页面LaunchedEffect自动加载消除空白",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "SP_DEFAULT_BOARD"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "\"netease\" to 2"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "doRank(rankPlatform, RANK_BOARDS[rankBoardIdx])"},
+        {"type": "contains", "file": "verify/ui_word_check.py", "needle": "C17默认榜单SP"}
+      ]
+    },
+    {
+      "id": "C5",
+      "desc": "默认榜单记忆按钮：同操作说明11sp胶囊+ModalBottomSheet选榜+写SP+立即加载+自动收起",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "showBoardPicker"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "默认榜单："},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "选择默认榜单"},
+        {"type": "contains", "file": "verify/ui_word_check.py", "needle": "(18, c18, \"默认榜单记忆按钮\")"}
+      ]
+    }
+  ],
+  "boundary": "未真机验证：矢量图标渲染观感/灵动岛待机胶囊落点与拖动/默认榜单选择面板展开均待装包确认；默认榜单读 SP 在首次进入走缺省新歌榜(netease|idx=2)，若该榜接口临时不可用会走既有 ERR/UNKNOWN 明示不伪造；平台 chip 仅切当前查看不写默认，避免误改用户选择；工坊宫格其他四项 emoji 未动；历史解锁/播放/数据契约未改。G9 占位行按 ship.sh:64 正解写（APK真实名/md5⏳待构建/整行≥7列），出包后由 pkg 回填真 md5。",
+  "previous": "v0.2.46"
+}

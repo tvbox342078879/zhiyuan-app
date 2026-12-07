@@ -20,6 +20,19 @@ android {
     namespace = "com.netdisk.app"
     compileSdk = 35
 
+    // 签名真源固定（S-02 机制根治，2026-12-06）：debug key 纳入项目 signing/debug.keystore，
+    // 不再依赖 ~/.android/debug.keystore——后者在环境重置/换机时会重新随机生成，
+    // 导致覆盖安装报「签名不一致」。这是 Android 标准公开调试密钥
+    // （storepass=android, keyAlias=androiddebugkey, CN=Android Debug），非业务凭证（B-05 例外登记）。
+    signingConfigs {
+        getByName("debug") {
+            storeFile = rootProject.file("signing/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     defaultConfig {
         applicationId = "com.netdisk.app"
         minSdk = 24

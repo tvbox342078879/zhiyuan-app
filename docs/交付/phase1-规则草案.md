@@ -14,29 +14,32 @@
 - 正判据：制造本地领先 2 commit → 首屏出现"领先 2"
 - 反判据：不 fetch 直接开工 → 判"对账未完成"（红）；拉不到远端 → UNKNOWN + "落后量未知"
 
-### R2 — 新增 B-22 不推即欠账（编号 22；B-17 已作墓碑占 17 号位，禁回填）
-- 落点：`~/.codebuddy/rules/core-8.md` B-19 行（第 45 行）之后，编号 22
+### R2 — 新增 B-20 不推即欠账（编号 20；紧接 B-19，无跳号）
+- 落点：`~/.codebuddy/rules/core-8.md` B-19 行（第 45 行）之后，编号 20
 - 条文原文：
 
-> 21. **B-22 不推即欠账**：凡经用户授权不推的窗口必须登记四件——远端 HEAD / 本地 HEAD / 落后 commit 数 / 到期点+责任人；到期未推则交接摘要标红、接手模型据此拒开工；只写"已授权不推"而无四值 → 交接闸 BLOCK。｜验证 V-LEDGER-22
+> 20. **B-20 不推即欠账**：凡经用户授权不推的窗口必须登记四件——远端 HEAD / 本地 HEAD / 落后 commit 数 / 到期点+责任人；到期未推则交接摘要标红、接手模型据此拒开工；只写"已授权不推"而无四值 → 交接闸 BLOCK。｜验证 V-LEDGER-20
 
 - 正判据：授权不推后 PROGRESS/handoff 出现三值+到期点
 - 反判据：只写"已授权不推" → 交接闸 BLOCK（红）
 
-### R3 — i安仓补 B-21 改动必可回退（本仓现无）
+### R3 — i安仓补 B-21 改动必可回退（编号 21，紧接 B-20）
 - 落点：`~/.codebuddy/rules/core-8.md` B-19 行之后，编号 21
 - 条文原文：
 
-> 20. **B-21 改动必可回退**：开工建 wip/<票> tag；收工跑 gate 三件（引用 cat-file -e / 指纹 sha256sum -c / 恢复命令），半成品必须 stash 或提交到分支，不许裸露在工作区跨轮存活；手写"已备份"无 ref → BLOCK。｜验证 V-MANUAL-21
+> 21. **B-21 改动必可回退**：开工建 wip/<票> tag；收工跑 gate 三件（引用 cat-file -e / 指纹 sha256sum -c / 恢复命令），半成品必须 stash 或提交到分支，不许裸露在工作区跨轮存活；手写"已备份"无 ref → BLOCK。｜验证 V-MANUAL-21
 
 - 正判据：开工有 wip tag + 收工 gate 三件验过
 - 反判据：半成品跨轮裸露工作区 / 手写"已备份"无 ref → BLOCK（红）
 
-**编号注记**：B-17 作墓碑占 17 号位（禁回填），B-18/B-19 已占；B-20 号位在真源未出现（用户指定 R3 用 B-21、R2 用 B-22），按用户编号落位，B-20 留空待 S3 前确认是否保留。
+**编号注记**：B-17 作墓碑占 17 号位（禁回填），B-18/B-19 已占；B-20 号位在真源未出现（按回单甲方案 R2 用 B-20、R3 用 B-21），按用户编号落位，B-20/B-21 紧接 B-19，条首序号 == B 编号，无跳号。
 
 ## S2 当场试跑（临时副本，未动真源）
 
-脚本：`/tmp/rule_text_gate.py`（读一个 core-8 路径，检查 R1/R2/R3 条文要素是否齐全）。
+判据（R-2 整改：弃文本 contains，改行为闸）：三条用 `protocol/gates/` 已自测的锚点脚本，各自把"该红的"跑红一次（selftest 15/0 已验证）。
+- R1/B-03 ↔ `preflight_ledger.py`（落后 2 → BLOCK rc=2）
+- R2/B-20 ↔ `handoff_ledger.py`（缺到期点 → BLOCK rc=1，点名 deadline）
+- R3/B-21 ↔ `rollback_gate.py`（无 tag/指纹不符/缺恢复命令 → BLOCK rc=1）
 构造：`cp /root/.codebuddy/rules/core-8.md /tmp/core8-draft.md`，在副本上按 S1 条文改写。
 
 ```
@@ -52,8 +55,8 @@ PASS R3/B-21 改动必可回退
 DRAFT_RC=0
 $ grep -nE 'B-03 先验开工|B-21 改动必可回退|B-22 不推即欠账' /tmp/core8-draft.md
 29:3. **B-03 先验开工**：...（R1 条文）
-46:20. **B-21 改动必可回退**：...（R3 条文）
-47:21. **B-22 不推即欠账**：...（R2 条文）
+46:21. **B-21 改动必可回退**：...（R3 条文）
+47:20. **B-20 不推即欠账**：...（R2 条文）
 ```
 verdict: PASS — 反判据真红（rc=1，三条 BLOCK）、正判据全绿（rc=0）；真源未动。
 
@@ -61,6 +64,6 @@ verdict: PASS — 反判据真红（rc=1，三条 BLOCK）、正判据全绿（r
 
 用户确认后执行：
 1. 一票一 commit：R1（改 B-03）、R2（加 B-22）、R3（加 B-21）各自单独 commit。
-2. 机检脚本落位：`rule_text_gate.py` 纳入 `520pro/verify/` 或本仓 `verify/`，配 rule_map 双向核对（T4）。
+2. 机检脚本落位：复用 `protocol/gates/{preflight_ledger,handoff_ledger,rollback_gate}.py`（不再用 rule_text_gate.py 文本判据），配 rule_map 双向核对（T4）。
 3. 回滚点：提交前 `git tag wip/rules-phase1-<ts>` 指向真源当前 commit；附 `git checkout <sha> -- core-8.md` 恢复命令。
 4. 注意：core-8 真源在 `~/.codebuddy/rules/`（用户级，会被注入所有会话），改动影响面大于本仓代码，须机检全绿后再落。

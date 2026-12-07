@@ -20,15 +20,23 @@ android {
     namespace = "com.netdisk.app"
     compileSdk = 35
 
-    // 签名真源（S-02 机制根治，2026-12-08 换私有 key）：私钥出库、落本机 0600 安全目录，
-    // 不进版本库——否则任何人 clone 到 keystore 即可用同款私钥重签，壳签名指纹校验形同虚设。
-    // 密码运行时从本机 0600 文件读（B-05：不写进版本库/不回显）。
-    // fail-closed：私有 key 缺失直接构建失败，严禁回退到公开 debug key。
+    // R-6 整改：签名路径从 local.properties 读（不硬编码本机路径），任何人可 clone 后按
+    // signing/local.properties.example 填自己的 key 即可构建；私密钥不进版本库（B-05）。
+    // fail-closed：缺 key 仍构建失败，但报错指向 example，不让 clone 者一头雾水。
+    val localProps = rootProject.file("local.properties").readLines()
+        .associate { line ->
+            val kv = line.trim().split("=", limit = 2)
+            kv[0].trim() to (if (kv.size == 2) kv[1].trim() else "")
+        }
+    val exampleHint = "参见 signing/local.properties.example 配置 irelease.key.dir 与 irelease.cert.fp"
+    val keyDirPath = localProps["irelease.key.dir"]
+        ?: error("缺 local.properties 项 irelease.key.dir——$exampleHint")
+
     signingConfigs {
         getByName("debug") {
-            val keyDir = File(System.getProperty("user.home"), ".codebuddy/security/irelease-key")
+            val keyDir = File(keyDirPath)
             val ksFile = File(keyDir, "irelease.jks")
-            if (!ksFile.isFile) error("缺私有签名密钥 $ksFile——禁止回退到公开 debug key（C53 壳验签前提）")
+            if (!ksFile.isFile) error("缺私有签名密钥 $ksFile——$exampleHint；禁止回退到公开 debug key（C53 壳验签前提）")
             storeFile = ksFile
             storePassword = File(keyDir, "store.pass").readText().trim()
             keyAlias = "irelease"
@@ -44,16 +52,11 @@ android {
         versionName = versionProps["versionName"]!!
         buildConfigField("String", "AUTHOR_ROLE", "\"author\"")
         buildConfigField("String", "APP_VERSION", "\"${versionProps["versionName"]}\"")
-        // C53 壳验签：期望签名指纹编译期从本机私有 key 算，源码不硬编码（换 key 自动同步）。
-        // keytool 输出 SHA256: xx:xx... 去冒号转小写即 apksigner 的证书摘要。
-        val certFp = providers.exec {
-            commandLine("keytool", "-list", "-v", "-keystore",
-                File(System.getProperty("user.home"), ".codebuddy/security/irelease-key/irelease.jks").absolutePath,
-                "-storepass", File(System.getProperty("user.home"), ".codebuddy/security/irelease-key/store.pass").readText().trim())
-        }.standardOutput.asText.get().let { out ->
-            Regex("SHA256:\\s*([0-9A-Fa-f:]{40,})").find(out)?.groupValues?.get(1)?.replace(":", "")?.lowercase() ?: ""
-        }
-        if (certFp.isEmpty()) error("C53 无法从私有 key 读取证书指纹")
+        // C53 壳验签：期望签名指纹从 local.properties 读（由 verify/cert_fp.py 独立生成），
+        // 构建期不再调 keytool、源码不硬编码；换 key 后重跑脚本更新该值即可。
+        val certFp = localProps["irelease.cert.fp"]
+            ?: error("缺 local.properties 项 irelease.cert.fp——先跑 python3 verify/cert_fp.py 生成；$exampleHint")
+        if (certFp.length < 40) error("irelease.cert.fp 非法（长度 ${certFp.length}）——$exampleHint")
         buildConfigField("String", "EXPECTED_CERT_FP", "\"$certFp\"")
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")

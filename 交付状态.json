@@ -1,11 +1,11 @@
 {
-  "ver": "0.2.56",
-  "code": 49,
-  "apk_path": "/workspace/交付/i安-v0.2.56-列表架构级修复-debug.apk",
-  "md5": "89c9723199a9b168a88a8ec2987b9408",
+  "ver": "0.2.57",
+  "code": 50,
+  "apk_path": "/workspace/交付/i安-v0.2.57-infinity崩溃根治-debug.apk",
+  "md5": "ce72dd1a965d0bf1357568e032818cff",
   "size": 75811153,
   "ship_state": "COMPLETE",
   "可交付": true,
   "note": "机检通过，机器凭据 COMPLETE，可交付已验证",
-  "updated_at": 1796622357
+  "updated_at": 1796632876
 }

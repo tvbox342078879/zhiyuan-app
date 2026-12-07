@@ -15,8 +15,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.ui.input.pointer.pointerInput
@@ -853,9 +851,9 @@ fun MusicScreen(deviceId: String, onBack: () -> Unit) {
                             .padding(horizontal = 10.dp, vertical = 4.dp))
                 }
             } else {
-            // v0.2.55：展开态限高 200dp + 内部有界滚动——播放方框不再吃光屏高把下方列表 weight(1f) 挤到 0
-            Column(Modifier.fillMaxWidth().heightIn(max = 200.dp)
-                .verticalScroll(rememberScrollState()),
+            // v0.2.57：展开态播放框无内部滚动——它是根 LazyColumn 的 item{}，item 在 infinite 高约束下测量，
+            // 内部再套 verticalScroll 会拿 infinity max height 崩溃（Compose 明示禁嵌套）。页面整体滚动即可看到全部展开内容。
+            Column(Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
             // 方框内：黑胶 + 曲名/有效线路（playing 空时显示占位，无空态引导文案）
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -951,7 +949,7 @@ fun MusicScreen(deviceId: String, onBack: () -> Unit) {
                         }
                     }
                 }
-            } // v0.2.55 展开态限高滚动 Column 闭合
+            } // v0.2.57 展开态无内部滚动 Column 闭合
             } // v0.2.54 P0-3：播放方框折叠 else 闭合
             }
             // 状态条：取链/播放/搜索时有内容才显示

@@ -1,0 +1,26 @@
+{
+  "version": "v0.2.57",
+  "desc": "infinity 崩溃根治：移除展开态播放框内部 verticalScroll/heightIn(max=200)——根 LazyColumn 的 item{} 在 infinite 高约束下测量，内部再套 verticalScroll 会拿 infinity max height 崩溃（真机未捕获崩溃实证）。展开态改普通 Column 随页面整体滚动。判据 C1-C35",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.57/code50 + RELEASES 表顶占位行",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.57"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=50"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.57 | 50 |"}
+      ]
+    },
+    {
+      "id": "C35",
+      "desc": "infinity 崩溃根治——展开态无内部 verticalScroll，根 LazyColumn 单一滚动容器",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "v0.2.57 展开态无内部滚动 Column 闭合"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "infinite 高约束下测量"},
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": ".verticalScroll("}
+      ]
+    }
+  ],
+  "boundary": "纯 UI 布局崩溃修复，无后端/线路/榜单能力变更。根因实证：用户真机未捕获崩溃 java.lang.IllegalStateException『Vertically scrollable component was measured with an infinity maximum height constraints』，堆栈 CheckScrollableContainerConstraints.kt:35 → LazyList.measure。v0.2.56 把根布局改为单一 LazyColumn(fillMaxSize)+顶部区 item{} 后，v0.2.55 加在展开态播放框内的 verticalScroll(rememberScrollState()) 仍留在 item{} 内；LazyColumn 的 item 在 infinite 最大高约束下测量，内部滚动容器拿到 infinity → 崩溃（报错文案第一条即指此嵌套）。修法：去掉展开态播放框的 heightIn(max=200.dp)+verticalScroll 与两个 import，改为普通 Column(fillMaxWidth)；展开态内容随根 LazyColumn 整体滚动即可看到全部。v0.2.56 的架构级根治（列表不显示）+ v0.2.52-55 全部能力保持。判据 C33 由『断言展开态限高滚动』反转为『断言无内部滚动』，check_scroll MusicScreen 登记 6→5，新增 C35 记录 infinity 根治。",
+  "previous": "v0.2.56"
+}

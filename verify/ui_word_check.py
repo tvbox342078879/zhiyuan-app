@@ -574,17 +574,22 @@ def c32(root):
 
 
 def c33(root):
-    """v0.2.55：展开态播放框限高+内部有界滚动，不再把下方列表 weight(1f) 挤到 0（列表出不来根治）。"""
+    """v0.2.57：展开态播放框无内部滚动——根 LazyColumn 的 item{} 内套 verticalScroll 会拿
+    infinity max height 崩溃（Compose 禁嵌套）；展开态改为普通 Column 随页面整体滚动。"""
     ui = os.path.join(root, FILES[0])
     s = open(ui, encoding="utf-8").read() if os.path.isfile(ui) else ""
     out = []
-    for a in ("heightIn(max = 200.dp)", ".verticalScroll(rememberScrollState())",
-              "v0.2.55 展开态限高滚动 Column 闭合"):
+    for a in ("v0.2.57 展开态无内部滚动 Column 闭合",
+              "Column(Modifier.fillMaxWidth(),"):
         if a not in s:
-            out.append(f"展开态限高滚动缺: {a}")
-    # import 必须到位（否则编译失败）
-    if "import androidx.compose.foundation.verticalScroll" not in s:
-        out.append("缺 verticalScroll import")
+            out.append(f"展开态无内部滚动缺: {a}")
+    # 旧病根必须消失：item{} 内不得有 verticalScroll / heightIn(max=200)（infinity 崩溃源）
+    for bad in (".verticalScroll(rememberScrollState())", "heightIn(max = 200.dp)"):
+        if bad in s:
+            out.append(f"infinity 崩溃源仍在: {bad}")
+    # import 必须清掉（否则死代码）
+    if "import androidx.compose.foundation.verticalScroll" in s:
+        out.append("verticalScroll import 未清理")
     return out
 
 
@@ -606,6 +611,22 @@ def c34(root):
                 ".weight(1f).heightIn(min = 180.dp)"):
         if old in s:
             out.append(f"旧高度竞争写法残留: {old}")
+    return out
+
+
+def c35(root):
+    """v0.2.57：infinity 崩溃根治——根 LazyColumn 的 item{} 内不得再套 verticalScroll（item 在
+    infinite 高约束下测量，内部滚动容器拿 infinity max height 必崩）。展开态播放框改普通 Column。"""
+    ui = os.path.join(root, FILES[0])
+    s = open(ui, encoding="utf-8").read() if os.path.isfile(ui) else ""
+    out = []
+    for a in ("v0.2.57 展开态无内部滚动 Column 闭合",
+              "infinite 高约束下测量"):
+        if a not in s:
+            out.append(f"infinity 根治缺锚点: {a}")
+    # 整个文件不得再有 verticalScroll 调用（根 LazyColumn 单一滚动容器 + 弹层 heightIn 有界 LazyColumn）
+    if ".verticalScroll(" in s:
+        out.append("仍有 verticalScroll 调用（infinity 崩溃风险）")
     return out
 
 
@@ -860,7 +881,8 @@ def main():
                            (27, c27, "ANR根治懒加载"), (28, c28, "黑名单入列前过滤"),
                            (29, c29, "可增线路"), (30, c30, "音源登录入口"),
                            (31, c31, "播客第二批"), (32, c32, "体验修复四合一"),
-                           (33, c33, "展开态限高列表不挤出"), (34, c34, "架构级根治列表不显示")):
+                           (33, c33, "展开态无内部滚动"), (34, c34, "架构级根治列表不显示"),
+                           (35, c35, "infinity崩溃根治")):
         b = fn(ROOT)
         if b:
             fails.append(f"C{num} {label}未落地: " + "; ".join(b))
@@ -868,7 +890,7 @@ def main():
         print("[ui-word] FAIL")
         for x in fails: print("  -", x)
         return 1
-    print("[ui-word] PASS C1零内置/C2播放态去重/C3方向盘/C4去米白底/C5副标题去重/C6删空态/C7搜索双入口/C8切换chip删/C9灵动岛删/C10后端门面/C11六平台/C12榜池保留/C13Popup删/C14后端六源兜底/C15矢量图标/C16待机删/C17默认SP删/C18切换UI删/C19随机活榜/C20曲目行去按钮/C21大框真功能/C22有效线路/C23顶部榜单区/C24点整行选中/C25常驻播放态/C26歌曲电台同页切换/C27ANR根治懒加载/C28黑名单过滤/C29可增线路/C30音源登录入口/C31播客第二批/C32体验修复四合一/C33展开态限高列表不挤出/C34架构级根治列表不显示")
+    print("[ui-word] PASS C1零内置/C2播放态去重/C3方向盘/C4去米白底/C5副标题去重/C6删空态/C7搜索双入口/C8切换chip删/C9灵动岛删/C10后端门面/C11六平台/C12榜池保留/C13Popup删/C14后端六源兜底/C15矢量图标/C16待机删/C17默认SP删/C18切换UI删/C19随机活榜/C20曲目行去按钮/C21大框真功能/C22有效线路/C23顶部榜单区/C24点整行选中/C25常驻播放态/C26歌曲电台同页切换/C27ANR根治懒加载/C28黑名单过滤/C29可增线路/C30音源登录入口/C31播客第二批/C32体验修复四合一/C33展开态无内部滚动/C34架构级根治列表不显示/C35infinity崩溃根治")
     return 0
 
 

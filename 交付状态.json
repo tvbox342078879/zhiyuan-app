@@ -1,11 +1,11 @@
 {
-  "ver": "0.2.54",
-  "code": 47,
-  "apk_path": "/workspace/交付/i安-v0.2.54-体验修复-debug.apk",
-  "md5": "c8d51aef442d4de39beb414b50894b0c",
-  "size": 75811153,
+  "ver": "0.2.55",
+  "code": 48,
+  "apk_path": "/workspace/交付/i安-v0.2.55-列表修复-debug.apk",
+  "md5": "4e2ff6faa37fa232767aceb70bc29ab6",
+  "size": 75811149,
   "ship_state": "COMPLETE",
   "可交付": true,
   "note": "机检通过，机器凭据 COMPLETE，可交付已验证",
-  "updated_at": 1796585065
+  "updated_at": 1796607179
 }

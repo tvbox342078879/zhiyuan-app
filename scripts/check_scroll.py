@@ -44,7 +44,7 @@ ALLOW = {
     ('MainActivity.kt', 'InviteCenterDialog'): (1, 'Dialog 独立窗口'),
     ('ImLivePanel.kt', 'ImLivePanel'):         (1, '首页 tab 内 LazyColumn 自持滚动，首页不套外层 pageScroll'),
     ('DiagCenter.kt', 'DiagCenterScreen'):     (2, '两处 Box(height=200/220.dp) 有界滚动，maxHeight 有限：诊断包预览 + i Music 诊断结果'),
-    ('MusicScreen.kt', 'MusicScreen'):         (5, 'ANR 根治：本页 if(musicOpen){MusicScreen();return} 独立全屏早退、不嵌 AppShell 外层 pageScroll；外层 Box(fillMaxSize)+Column(fillMaxSize) 给有限屏高，三处主列表(歌曲/电台/播客) weight(1f) 有界、队列与播客剧集 ModalBottomSheet 内 heightIn(max=420.dp) 有界，均为 LazyColumn 只组合可见项'),
+    ('MusicScreen.kt', 'MusicScreen'):         (6, 'ANR 根治：本页 if(musicOpen){MusicScreen();return} 独立全屏早退、不嵌 AppShell 外层 pageScroll；外层 Box(fillMaxSize)+Column(fillMaxSize) 给有限屏高，三处主列表(歌曲/电台/播客) weight(1f) 有界、队列与播客剧集 ModalBottomSheet 内 heightIn(max=420.dp) 有界，均为 LazyColumn 只组合可见项；v0.2.55 新增展开态播放框 heightIn(max=200.dp) 有界 verticalScroll，防止播放框吃光屏高把列表 weight(1f) 挤到 0'),
 }
 
 SCROLL_RE = re.compile(r'(verticalScroll|LazyColumn|LazyRow)\s*\(')

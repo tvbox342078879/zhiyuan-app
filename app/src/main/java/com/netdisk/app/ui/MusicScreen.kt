@@ -15,6 +15,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.ui.input.pointer.pointerInput
@@ -848,6 +850,10 @@ fun MusicScreen(deviceId: String, onBack: () -> Unit) {
                             .padding(horizontal = 10.dp, vertical = 4.dp))
                 }
             } else {
+            // v0.2.55：展开态限高 200dp + 内部有界滚动——播放方框不再吃光屏高把下方列表 weight(1f) 挤到 0
+            Column(Modifier.fillMaxWidth().heightIn(max = 200.dp)
+                .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(6.dp)) {
             // 方框内：黑胶 + 曲名/有效线路（playing 空时显示占位，无空态引导文案）
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(64.dp).clip(RoundedCornerShape(50))
@@ -942,6 +948,7 @@ fun MusicScreen(deviceId: String, onBack: () -> Unit) {
                         }
                     }
                 }
+            } // v0.2.55 展开态限高滚动 Column 闭合
             } // v0.2.54 P0-3：播放方框折叠 else 闭合
             }
             // 状态条：取链/播放/搜索时有内容才显示

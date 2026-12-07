@@ -573,6 +573,21 @@ def c32(root):
     return out
 
 
+def c33(root):
+    """v0.2.55：展开态播放框限高+内部有界滚动，不再把下方列表 weight(1f) 挤到 0（列表出不来根治）。"""
+    ui = os.path.join(root, FILES[0])
+    s = open(ui, encoding="utf-8").read() if os.path.isfile(ui) else ""
+    out = []
+    for a in ("heightIn(max = 200.dp)", ".verticalScroll(rememberScrollState())",
+              "v0.2.55 展开态限高滚动 Column 闭合"):
+        if a not in s:
+            out.append(f"展开态限高滚动缺: {a}")
+    # import 必须到位（否则编译失败）
+    if "import androidx.compose.foundation.verticalScroll" not in s:
+        out.append("缺 verticalScroll import")
+    return out
+
+
 def selftest():
     import tempfile, shutil
     d = tempfile.mkdtemp()
@@ -823,7 +838,8 @@ def main():
                            (25, c25, "常驻播放态"), (26, c26, "歌曲电台同页切换"),
                            (27, c27, "ANR根治懒加载"), (28, c28, "黑名单入列前过滤"),
                            (29, c29, "可增线路"), (30, c30, "音源登录入口"),
-                           (31, c31, "播客第二批"), (32, c32, "体验修复四合一")):
+                           (31, c31, "播客第二批"), (32, c32, "体验修复四合一"),
+                           (33, c33, "展开态限高列表不挤出")):
         b = fn(ROOT)
         if b:
             fails.append(f"C{num} {label}未落地: " + "; ".join(b))
@@ -831,7 +847,7 @@ def main():
         print("[ui-word] FAIL")
         for x in fails: print("  -", x)
         return 1
-    print("[ui-word] PASS C1零内置/C2播放态去重/C3方向盘/C4去米白底/C5副标题去重/C6删空态/C7搜索双入口/C8切换chip删/C9灵动岛删/C10后端门面/C11六平台/C12榜池保留/C13Popup删/C14后端六源兜底/C15矢量图标/C16待机删/C17默认SP删/C18切换UI删/C19随机活榜/C20曲目行去按钮/C21大框真功能/C22有效线路/C23顶部榜单区/C24点整行选中/C25常驻播放态/C26歌曲电台同页切换/C27ANR根治懒加载/C28黑名单过滤/C29可增线路/C30音源登录入口/C31播客第二批/C32体验修复四合一")
+    print("[ui-word] PASS C1零内置/C2播放态去重/C3方向盘/C4去米白底/C5副标题去重/C6删空态/C7搜索双入口/C8切换chip删/C9灵动岛删/C10后端门面/C11六平台/C12榜池保留/C13Popup删/C14后端六源兜底/C15矢量图标/C16待机删/C17默认SP删/C18切换UI删/C19随机活榜/C20曲目行去按钮/C21大框真功能/C22有效线路/C23顶部榜单区/C24点整行选中/C25常驻播放态/C26歌曲电台同页切换/C27ANR根治懒加载/C28黑名单过滤/C29可增线路/C30音源登录入口/C31播客第二批/C32体验修复四合一/C33展开态限高列表不挤出")
     return 0
 
 

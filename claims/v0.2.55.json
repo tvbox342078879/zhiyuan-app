@@ -1,0 +1,27 @@
+{
+  "version": "v0.2.55",
+  "desc": "列表出不来根治：展开态播放方框限高 200dp + 内部有界滚动，不再吃光屏高把下方曲目列表 weight(1f) 挤到 0。判据 C1-C33 自检 33/33",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.55/code48 + RELEASES 表顶占位行",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.55"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=48"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.55 | 48 |"}
+      ]
+    },
+    {
+      "id": "C33",
+      "desc": "展开态限高滚动——播放框不再把列表 weight(1f) 挤到 0",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "heightIn(max = 200.dp)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": ".verticalScroll(rememberScrollState())"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "v0.2.55 展开态限高滚动 Column 闭合"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "import androidx.compose.foundation.verticalScroll"}
+      ]
+    }
+  ],
+  "boundary": "纯 UI 布局修复：展开态播放框 Column 加 heightIn(max=200.dp)+verticalScroll(rememberScrollState()) 有界，check_scroll 白名单 MusicScreen 5→6 登记。根因实证：用户真机视频（1000021050.mp4）第4秒，状态条显示「飙升榜·抖音·30首·点曲目播放」（tracks 有 30 首、doRank 返回 Ok 已赋值 r.data），但状态条下方列表区完全空白——展开态播放框（搜索框+黑胶+进度+控制条+歌词约 280dp）叠加顶部选择区约 150dp，把 Column(fillMaxSize) 中列表的 weight(1f) 在负剩余空间下挤到 0。折叠态播放框约 110dp 时列表可见，故用户点「展开」后列表消失。修法：展开态播放框限高 200dp 内部有界滚动（maxHeight 有限，不触发 infinity 崩溃），列表 weight(1f) 恢复分配空间。v0.2.52 黑名单/登录/线路、v0.2.53 播客、v0.2.54 体验修复能力全部保持。未推仓库/未推远端。",
+  "previous": "v0.2.54"
+}

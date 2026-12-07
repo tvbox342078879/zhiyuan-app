@@ -22,8 +22,17 @@ import sys, os, json, argparse, tempfile, subprocess
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ship_delivery  # 复用现成三态判定正门
 
+# R-13：三支闸脚本名显式落在 deliver_gate.py 源码里（此前只读 gate-plan.json 的 cmd
+# 字符串，本文件 grep 不到 preflight_ledger/handoff_ledger/rollback_gate，被判"零调用"）。
+# 脚本名从这里取，JSON 只提供参数；任一闸缺映射即 BLOCK。
+GATE_SCRIPTS = {
+    "preflight": "verify/preflight_ledger.py",
+    "handoff": "verify/handoff_ledger.py",
+    "rollback": "verify/rollback_gate.py",
+}
 
-def run_ticket_gate(plan_path: str) -> int:
+
+def run_ticket_gate(plan_path: str, handoff_report: str = None) -> int:
     """R-9 收工闸：三支行为闸只接这一处入口（preflight/handoff/rollback）。
     按 gate-plan.json 逐支调用，任一非 0 → BLOCK rc=1；全绿 rc=0。fail-closed。"""
     if not os.path.isfile(plan_path):
@@ -41,10 +50,19 @@ def run_ticket_gate(plan_path: str) -> int:
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(plan_path))))
     failed = []
     for g in gates:
-        name, cmd = g.get('name', '?'), g.get('cmd') or []
-        if not cmd:
-            failed.append('%s 无 cmd' % name)
+        name = g.get('name', '?')
+        script = GATE_SCRIPTS.get(name)
+        if not script:
+            failed.append('%s 未登记到 GATE_SCRIPTS（闸单出现未知闸，fail-closed）' % name)
             continue
+        if not os.path.isfile(os.path.join(root, script)):
+            failed.append('%s 脚本不存在：%s' % (name, script))
+            continue
+        # 脚本名来自本文件常量（源码显式调用三支闸），JSON 只给参数。
+        cmd = ['python3', script] + list(g.get('args') or [])
+        # 反判据：--handoff-report 覆盖 handoff 闸的交接单路径（喂缺段单必须 BLOCK）。
+        if name == 'handoff' and handoff_report:
+            cmd = ['python3', script, handoff_report]
         p = subprocess.run(cmd, cwd=root, capture_output=True, text=True)
         tail = (p.stdout or p.stderr).strip().splitlines()
         last = tail[-1] if tail else '(no output)'
@@ -178,14 +196,15 @@ def main():
     ap.add_argument('--logdir', default=os.environ.get('LOGDIR', '/tmp'))
     ap.add_argument('--root', default='.')
     ap.add_argument('--selftest', action='store_true')
-    ap.add_argument('--ticket-gate', action='store_true', help='R-9 收工闸：跑 gate-plan.json 里三支行为闸')
+    ap.add_argument('--ticket-gate', action='store_true', help='R-13 收工闸：源码显式调用三支行为闸')
     ap.add_argument('--plan', default='docs/交付/gate-plan.json')
+    ap.add_argument('--handoff-report', default=None, help='反判据：覆盖 handoff 闸的交接单路径（缺段单须 BLOCK）')
     args = ap.parse_args()
     if args.selftest:
         _selftest()
         return
     if args.ticket_gate:
-        sys.exit(run_ticket_gate(args.plan))
+        sys.exit(run_ticket_gate(args.plan, args.handoff_report))
     if not args.ver:
         ap.error('缺 --ver（或用 --selftest）')
     code, line = judge_deliver(args.ver, args.logdir, args.root)

@@ -1,6 +1,6 @@
 {
   "plan_version": "v1.2.1",
-  "updated_at": "2026-12-08T06:01+08:00",
+  "updated_at": "2026-12-08T14:06+08:00",
   "updated_by": "",
   "items": {
     "R-1": {
@@ -46,10 +46,10 @@
       "at": "2026-12-08T06:01+08:00"
     },
     "R-8": {
-      "status": "TODO",
-      "evidence": "",
-      "by": "",
-      "at": ""
+      "status": "PASS",
+      "evidence": "file:交付状态.json:7",
+      "by": "iAn",
+      "at": "2026-12-08T14:06+08:00"
     },
     "R-9": {
       "status": "TODO",

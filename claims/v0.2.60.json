@@ -1,0 +1,52 @@
+{
+  "version": "v0.2.60",
+  "desc": "音乐页可玩版：切换线按钮隐藏、手气时间换歌词卡、盲盒漫游/登录插件收进曲库▾抽屉；功能零删减；版本三联动 0.2.60/code52",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.60/code52 + RELEASES 表顶占位行",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.60"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=52"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.60 | 52 |"}
+      ]
+    },
+    {
+      "id": "C36",
+      "desc": "二级全屏页脱离滚动 Column 架构约束仍在（可玩版未触碰 MainActivity）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "var musicFullscreen by remember { mutableStateOf(false) }"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "onOpenMusic: () -> Unit"},
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "var musicOpen by remember"}
+      ]
+    },
+    {
+      "id": "V-LYRIC",
+      "desc": "手气时间换歌词卡：复用 playing?.lyrics + miniPos 高亮 + 点行 seek",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "val lyr = playing?.lyrics ?: emptyList()"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "hostPlayer?.seekTo(lyr[li].timeMs)"},
+        {"type": "count", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "miniPos", "min": 1}
+      ]
+    },
+    {
+      "id": "V-LIBRARY",
+      "desc": "曲库▾ 抽屉：盲盒漫游/登录插件收进展开态，功能零删减",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "var libraryExpanded by remember { mutableStateOf(false) }"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "盲盒漫游"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "pickAliveBoard()"}
+      ]
+    },
+    {
+      "id": "V-HIDELANE",
+      "desc": "切换线按钮保持隐藏：手动选线 sourceExpanded 入口已清除 + 底栏留白保留",
+      "checks": [
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "sourceExpanded"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "contentPadding = PaddingValues(bottom = 96.dp)"}
+      ]
+    }
+  ],
+  "boundary": "纯 UI 槽位重排，无后端/线路/榜单能力变更、未动 OrderStore。可玩版把切换线按钮隐藏、手气时间换歌词卡（复用 playing?.lyrics/miniPos/hostPlayer.seekTo，不新造数据）、盲盒漫游与登录插件收进曲库▾抽屉；榜单三卡+第四格全部、六平台、随机、登录/插件配置功能原样保留仅换槽位。歌词卡用 Column 不新增 LazyColumn（check_scroll 已 PASS）。基线 2a6f29e→工作区改动（+325/-254），版本回填 0.2.58/51→0.2.60/52。",
+  "previous": "v0.2.59"
+}

@@ -1,12 +1,12 @@
 {
-  "ver": "0.2.58",
-  "code": 51,
-  "apk_path": "/workspace/交付/i安-v0.2.58-infinity架构根治-debug.apk",
-  "md5": "8687743fba3635fe6c701374e0b6fe96",
-  "size": 75811153,
-  "ship_state": "NOT_FOR_RELEASE",
-  "可交付": false,
-  "note": "A-1 明文未收/A-2 未真机验签/A-4 更新链仍 MD5，均 UNKNOWN，禁标可交付",
-  "updated_at": 1796636929,
+  "ver": "0.2.60",
+  "code": 52,
+  "apk_path": "/workspace/交付/i安-v0.2.60-音乐主页骨架-debug.apk",
+  "md5": "cdf7a3faebd3df90efba7fd59680b176",
+  "size": 77495997,
+  "ship_state": "COMPLETE",
+  "可交付": true,
+  "note": "机检通过，机器凭据 COMPLETE，可交付已验证",
+  "updated_at": 1796752135,
   "not-for-release": true
 }

@@ -7,7 +7,7 @@
 
 | 版本 | code | 日期 | 做了什么 · 为什么 | APK | md5 | 机检 |
 |---|---|---|---|---|---|---|
-| 0.2.59 | 52 | 2026-12-09 | 音乐主页骨架 v0.3.0：播放/搜索区整块上移(三态分段→播放+搜索→平台/榜单→列表)、榜单三卡末尾加第四格「全部40」入口(沿用RANK_BOARDS全量面板)、根LazyColumn加contentPadding bottom=96dp底栏不压末行。仅改MusicScreen.kt +179/-166，未动OrderStore/业务逻辑。基线1b29b0e→ec9b97d。版本回填0.2.58→0.2.59使version.properties/ENV_ID/tag v0.2.59三值一致。判据C1-C36 | i安-v0.2.59-音乐主页骨架-debug.apk | ⏳待构建 | ⏳ |
+| 0.2.60 | 52 | 2026-12-09 | 音乐页可玩版(骨架v0.3.0基础上)：切换线按钮隐藏、手气时间换歌词卡(playing?.lyrics+miniPos+seekTo，点行seek/±1行高亮/⌃全词进原歌词页)、盲盒漫游与登录插件收进曲库▾抽屉；榜单/六平台/随机/全量/登录插件功能原样保留仅换槽位。含骨架三锚点(contentPadding bottom=96dp/第四格全部/pickAliveBoard)。仅改MusicScreen.kt +325/-254，未动OrderStore/业务逻辑。从 wip/music-skeleton-v030 编出，区别于 main 的 0.2.58(无骨架)。判据C1-C36+V-LYRIC/V-LIBRARY/V-HIDELANE | i安-v0.2.60-音乐主页骨架-debug.apk | cdf7a3faebd3df90efba7fd59680b176 | ⏳ |
 | 0.2.58 | 51 | 2026-12-07 | infinity 第二次同栈崩溃架构根治：musicFullscreen 提升到 AppShell 顶层，MusicScreen 在滚动 Column 之外渲染拿有限屏高（旧实现埋在工坊 tab 的 verticalScroll 内，内部 return 切不断 infinite 约束）。判据C1-C36 | i安-v0.2.58-infinity架构根治-debug.apk | 8687743fba3635fe6c701374e0b6fe96 | ⏳ |
 | 0.2.57 | 50 | 2026-12-07 | infinity 崩溃根治：移除展开态播放框内部 verticalScroll，改普通 Column 随根 LazyColumn 整体滚动。判据C1-C35 | i安-v0.2.57-infinity崩溃根治-debug.apk | ce72dd1a965d0bf1357568e032818cff | ✅全绿 |
 | 0.2.56 | 49 | 2026-12-07 | 列表不显示架构级根治：根布局改单一 LazyColumn——顶部固定区包成 item{}、三态列表 itemsIndexed 同槽，去掉列表 weight(1f)/heightIn(min) 高度竞争（真机视频1000021061：折叠态也空白、状态条显示命中123首，证v0.2.55展开态限高非全因）。判据C1-C34自检34/34 | i安-v0.2.56-列表架构级修复-debug.apk | 89c9723199a9b168a88a8ec2987b9408 | ✅全绿 |

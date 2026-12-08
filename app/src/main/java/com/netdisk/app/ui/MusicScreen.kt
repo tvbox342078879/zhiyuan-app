@@ -15,6 +15,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.ui.input.pointer.pointerInput
@@ -187,6 +189,12 @@ fun MusicScreen(deviceId: String, onBack: () -> Unit) {
     var selBoard by remember { mutableStateOf<RankBoard?>(null) }
     // v0.2.49：播放方框（搜索+黑胶+进度+控制+歌词）
     var boxExpanded by remember { mutableStateOf(false) }  // v0.2.54：默认收起给列表腾高度，点「展开」看进度/歌词
+    var playerSheetTab by remember { mutableIntStateOf(0) }
+    // v0.3.0 可玩版：曲库槽位开关 + 可玩模块状态
+    var libraryExpanded by remember { mutableStateOf(false) }
+    var moodSel by remember { mutableIntStateOf(-1) }
+    var fortuneIdx by remember { mutableIntStateOf(0) }
+    var guessSeed by remember { mutableIntStateOf(0) }
     var showQueue by remember { mutableStateOf(false) }
     // v0.2.51：顶部「歌曲/电台」切换（0=歌曲 1=电台），共用同一套选择区/播放方框/列表
     var topTab by remember { mutableIntStateOf(0) }
@@ -560,7 +568,6 @@ fun MusicScreen(deviceId: String, onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            // v0.2.54 P0-1：顶部拆两行——标题行只留「i Music + 圆形图标按钮」，三态纯文字独占一行
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 PageNavBack(onBack)
                 Spacer(Modifier.width(6.dp))
@@ -570,20 +577,13 @@ fun MusicScreen(deviceId: String, onBack: () -> Unit) {
                     modifier = Modifier.clip(RoundedCornerShape(14.dp))
                         .background(MusicCard).clickable { showUnlock = true }
                         .padding(horizontal = 9.dp, vertical = 6.dp))
-                // v0.2.54：登录/音源改圆形图标按钮（去 emoji 文字混排，统一图标+小字）
-                Column(horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.clip(RoundedCornerShape(50)).background(MusicCard)
-                        .clickable { showMusicLogin = true }.padding(horizontal = 9.dp, vertical = 4.dp)) {
-                    Text("🔑", fontSize = 14.sp)
-                    Text("登录", fontSize = 7.sp, color = MusicAccent)
-                }
                 Spacer(Modifier.width(6.dp))
-                Column(horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.clip(RoundedCornerShape(50)).background(MusicCard)
-                        .clickable { showPlugins = true }.padding(horizontal = 9.dp, vertical = 4.dp)) {
-                    Text("⚙", fontSize = 14.sp, color = MusicAccent)
-                    Text("音源", fontSize = 7.sp, color = MusicAccent)
-                }
+                // v0.3.0 可玩：曲库▾ 槽位开关——点开=平台/榜单配置，收起=可玩首屏（功能不删，只换槽位）
+                Text("曲库 ${if (libraryExpanded) "▴" else "▾"}", fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold, color = Color.White,
+                    modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(MusicAccent)
+                        .clickable { libraryExpanded = !libraryExpanded }
+                        .padding(horizontal = 12.dp, vertical = 6.dp))
             }
             // v0.2.54：三态切换独占一行，纯文字无 emoji（去图标混乱）
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp))
@@ -598,28 +598,34 @@ fun MusicScreen(deviceId: String, onBack: () -> Unit) {
                             .padding(vertical = 6.dp), textAlign = TextAlign.Center)
                 }
             }
-            Text("插件 · JSON 通道 · i Music 曲库（作者/解锁）", fontSize = 9.sp, color = MusicAccent,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-            // v0.3.0 骨架：播放方框（灵动岛 + 搜索）置顶，选择区（平台/榜单）下移到搜索之后
-            // v0.2.49 P1：播放方框（搜索 + 黑胶 + 进度 + 控制 + 歌词 全内嵌）
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-                .background(Color(0xFFFCEDE6)).padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(when (topTab) { 1 -> "▣ 播放方框（电台 LIVE）"; 2 -> "▣ 播放方框（播客剧集）"; else -> "▣ 播放方框（搜索 + 播放 + 歌词）" },
-                        fontSize = 9.sp, fontWeight = FontWeight.Bold, color = MusicAccent,
-                        modifier = Modifier.weight(1f))
-                    if (topTab == 1) Text("LIVE", fontSize = 8.sp, fontWeight = FontWeight.Bold,
-                        color = Color.White, modifier = Modifier.clip(RoundedCornerShape(6.dp))
-                            .background(MusicAccent).padding(horizontal = 5.dp, vertical = 1.dp))
-                    Spacer(Modifier.width(6.dp))
-                    // v0.2.54 P0-3：折叠开关——收起留迷你条给列表腾高度
-                    Text(if (boxExpanded) "⌄ 收起" else "⌃ 展开", fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold, color = MusicAccent,
-                        modifier = Modifier.clickable { boxExpanded = !boxExpanded })
+            // v0.3.0 拆层④：原「插件·JSON通道·i Music曲库」说明行收进音源入口展开，首屏不再占行
+            // v0.3.0 拆层①a：迷你条单独一行（≈56dp），三态分段正下方。左音符·中歌名+进度·右播放键·最右⌃展开
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                .background(MusicCard).padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(30.dp).clip(RoundedCornerShape(50))
+                    .background(Brush.radialGradient(listOf(Color(0xFF4A3D38), Color(0xFF2A2220)))),
+                    contentAlignment = Alignment.Center) { Text("♪", fontSize = 13.sp, color = Color.White) }
+                Spacer(Modifier.width(7.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(playing?.name ?: "待播放 · 点下方列表起播", fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold, color = MusicInk,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(if (playing == null) "点曲目/电台行播放"
+                         else "${fmtMs(miniPos)} / ${fmtMs(miniDur)}",
+                        fontSize = 8.sp, color = MusicSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                // 搜索框：暖色圆角
-                OutlinedTextField(
+                Text(if (miniPlaying) "❚❚" else "▶", fontSize = 13.sp, color = Color.White,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(MusicAccent)
+                        .clickable { hostPlayer?.playWhenReady = !miniPlaying }
+                        .padding(horizontal = 9.dp, vertical = 4.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("⌃", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MusicAccent,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0xFFF0E2D8))
+                        .clickable { boxExpanded = true }.padding(horizontal = 9.dp, vertical = 3.dp))
+            }
+            // v0.3.0 拆层②：搜索框从播放方框抽出，单独一行放迷你条下面（搜索框 + 搜索键）；取链 doSearch 原样
+            OutlinedTextField(
                 value = kw,
                 onValueChange = { kw = it },
                 modifier = Modifier.fillMaxWidth(),
@@ -644,217 +650,247 @@ fun MusicScreen(deviceId: String, onBack: () -> Unit) {
                 },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { doSearch(kw) }))
-            // v0.2.54 P0-3：折叠态——搜索框下只留迷你条（封面+歌名+状态+播放键），给列表腾高度
-            if (!boxExpanded) {
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                    .background(MusicCard).padding(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(30.dp).clip(RoundedCornerShape(50))
-                        .background(Brush.radialGradient(listOf(Color(0xFF4A3D38), Color(0xFF2A2220)))),
-                        contentAlignment = Alignment.Center) { Text("♪", fontSize = 13.sp, color = Color.White) }
-                    Spacer(Modifier.width(7.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(playing?.name ?: "待播放 · 点下方列表起播", fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold, color = MusicInk,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(if (playing == null) "点曲目/电台行播放" else when(topTab) {
-                            1 -> radioLabel; 2 -> podcastLabel; else -> "歌曲 · $laneNow"
-                        }, fontSize = 8.sp, color = MusicSub, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    Text(if (miniPlaying) "❚❚" else "▶", fontSize = 15.sp, color = Color.White,
-                        modifier = Modifier.clip(RoundedCornerShape(50)).background(MusicAccent)
-                            .clickable { hostPlayer?.playWhenReady = !miniPlaying }
-                            .padding(horizontal = 10.dp, vertical = 4.dp))
-                }
-            } else {
-            // v0.2.57：展开态播放框无内部滚动——它是根 LazyColumn 的 item{}，item 在 infinite 高约束下测量，
-            // 内部再套 verticalScroll 会拿 infinity max height 崩溃（Compose 明示禁嵌套）。页面整体滚动即可看到全部展开内容。
-            Column(Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            // 方框内：黑胶 + 曲名/有效线路（playing 空时显示占位，无空态引导文案）
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(64.dp).clip(RoundedCornerShape(50))
-                        .background(Brush.radialGradient(listOf(Color(0xFF4A3D38), Color(0xFF2A2220)))),
-                        contentAlignment = Alignment.Center) {
-                        Text("♪", fontSize = 20.sp, color = Color.White)
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(playing?.name ?: "榜单加载中…", fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold, color = MusicInk,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(when (topTab) {
-                            1 -> radioLabel
-                            2 -> podcastLabel
-                            else -> "$boardLabel${if (selPlatform.isNotBlank()) " · 已选平台" else ""}"
-                        }, fontSize = 9.sp, color = MusicSub)
-                        if (topTab == 0 && playing != null) Text("有效线路：$laneNow", fontSize = 8.sp,
-                            color = Color(0xFF2E8B68),
-                            modifier = Modifier.clip(RoundedCornerShape(8.dp))
-                                .background(Color(0xFFEAF7F0)).padding(horizontal = 6.dp, vertical = 2.dp))
-                    }
-                }
-                // 方框内进度条：拖动 seek
-                if (miniDur > 0) {
-                    val progress = (miniPos.toFloat() / miniDur).coerceIn(0f, 1f)
-                    Box(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(7.dp))
-                        .pointerInput(miniDur) {
-                            detectTapGestures { off ->
-                                val frac = (off.x / size.width.toFloat()).coerceIn(0f, 1f)
-                                hostPlayer?.seekTo((frac * miniDur).toLong().coerceIn(0L, miniDur))
-                            }
-                        }, contentAlignment = Alignment.CenterStart) {
-                        Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFFF0E2D8)))
-                        Box(Modifier.fillMaxWidth(progress).height(4.dp).clip(RoundedCornerShape(2.dp)).background(MusicAccent))
-                    }
-                    Row(Modifier.fillMaxWidth()) {
-                        Text(fmtMs(miniPos), fontSize = 9.sp, color = MusicSub)
-                        Spacer(Modifier.weight(1f))
-                        Text(fmtMs(miniDur), fontSize = 9.sp, color = MusicSub)
-                    }
-                }
-                // 方框内控制条：⏮ ⏯ ⏭ ☰（☰ 真队列）
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceEvenly) {
-                    // v0.2.51 P4：循环真功能——关→列表→单曲三态，映射 ExoPlayer.repeatMode
-                    Text(when (repeatMode) { 0 -> "🔁"; 1 -> "🔁列表"; else -> "🔁单曲" },
-                        fontSize = if (repeatMode == 0) 16.sp else 11.sp,
-                        color = if (repeatMode == 0) MusicSub else MusicAccent,
-                        modifier = Modifier.clickable {
-                            repeatMode = (repeatMode + 1) % 3
-                            val mode = when (repeatMode) {
-                                1 -> Player.REPEAT_MODE_ALL
-                                2 -> Player.REPEAT_MODE_ONE
-                                else -> Player.REPEAT_MODE_OFF
-                            }
-                            hostPlayer?.repeatMode = mode
-                            tip = when (repeatMode) {
-                                1 -> "列表循环"; 2 -> "单曲循环"; else -> "循环已关"
-                            }
-                        })
-                    Text("⏮", fontSize = 20.sp, color = MusicAccent,
-                        modifier = Modifier.clickable {
-                            if (topTab == 0 && currentIdx > 0) playTrack(currentIdx - 1)
-                        }.padding(8.dp))
-                    Text(if (miniPlaying) "❚❚" else "▶", fontSize = 20.sp, color = Color.White,
-                        modifier = Modifier.clickable { hostPlayer?.playWhenReady = !miniPlaying }
-                            .clip(RoundedCornerShape(50)).background(MusicAccent).padding(horizontal = 16.dp, vertical = 8.dp))
-                    Text("⏭", fontSize = 20.sp, color = MusicAccent,
-                        modifier = Modifier.clickable {
-                            if (topTab == 0 && currentIdx >= 0 && currentIdx < tracks.size - 1)
-                                playTrack(currentIdx + 1)
-                        }.padding(8.dp))
-                    Text("☰", fontSize = 18.sp, color = MusicAccent,
-                        modifier = Modifier.clickable { showQueue = true }.padding(8.dp))
-                }
-                // 方框内歌词：随进度高亮当前行，点行 seek 到该行
-                val lyr = playing?.lyrics ?: emptyList()
-                if (lyr.isNotEmpty()) {
-                    val curLine = lyr.indexOfLast { it.timeMs <= miniPos }.coerceAtLeast(0)
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-                        .background(Color.White.copy(alpha = 0.5f)).padding(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("♪ 歌词（随进度高亮）", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = MusicAccent)
-                        ((curLine - 1).coerceAtLeast(0)..(curLine + 1).coerceAtMost(lyr.size - 1)).forEach { i ->
-                            Text(lyr[i].text, fontSize = if (i == curLine) 11.sp else 9.sp,
-                                fontWeight = if (i == curLine) FontWeight.Bold else FontWeight.Normal,
-                                color = if (i == curLine) MusicAccent else MusicSub,
-                                modifier = Modifier.fillMaxWidth().clickable {
-                                    hostPlayer?.seekTo(lyr[i].timeMs)
-                                })
-                        }
-                    }
-                }
-            } // v0.2.57 展开态无内部滚动 Column 闭合
-            } // v0.2.54 P0-3：播放方框折叠 else 闭合
-            }
-            // v0.2.51 P2：选择区两态——歌曲态(0)=榜单区，电台态(1)=电台分类区。同一槽位换内容，不新增卡片。
+            // v0.3.0 可玩版：歌曲态同一槽位两态——曲库展开=平台/榜单配置（功能原样）；收起=可玩首屏
             if (topTab == 0) {
-            // v0.2.49 P0：顶部榜单选择区（六平台胶囊 + 榜单▾ + 随机 + 三张榜单卡▶）
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))
-                .background(Color(0xFFF6DCD9)).padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("▤ 榜单选择区（平台 + 榜单 + 随机）", fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold, color = MusicAccent)
-                // 六平台胶囊：点选锁定平台并重抽；再点取消（=随机全平台）
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    RANK_PLATFORMS.forEach { (pid, pname, pcolor) ->
-                        val on = selPlatform == pid
-                        Text(pname, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.White,
-                            modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(pcolor)
-                                .border(if (on) 2.dp else 0.dp, Color.White, RoundedCornerShape(10.dp))
-                                .clickable { selPlatform = if (on) "" else pid; pickAliveBoard() }
-                                .padding(horizontal = 7.dp, vertical = 4.dp))
-                    }
-                }
-                // 热门榜单 + 榜单▾ + 随机
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("热门榜单", fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                        color = MusicInk, modifier = Modifier.weight(1f))
-                    Text("榜单 ▾", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF7C6BD4),
-                        modifier = Modifier.clip(RoundedCornerShape(11.dp)).background(Color.White)
-                            .clickable { showBoardMenu = !showBoardMenu }
-                            .padding(horizontal = 9.dp, vertical = 4.dp))
-                    Spacer(Modifier.width(5.dp))
-                    Text("🎲 随机", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White,
-                        modifier = Modifier.clip(RoundedCornerShape(11.dp)).background(MusicAccent)
+                if (libraryExpanded) {
+                    // ===== ② 曲库展开态：原榜单选择区整块原样搬入（功能零删减）=====
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))
+                        .background(Color(0xFFF6DCD9)).padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // 🎲 盲盒漫游（原首屏手气时间）：收进曲库，点=复用 pickAliveBoard() 随机抽活榜
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                            .background(Brush.linearGradient(listOf(Color(0xFFC4724A), Color(0xFFE8A878))))
                             .clickable { selPlatform = ""; selBoard = null; pickAliveBoard() }
-                            .padding(horizontal = 9.dp, vertical = 4.dp))
-                }
-                // 榜单▾ 面板：全榜池可见，点选锁定该榜并拉真榜
-                if (showBoardMenu) {
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp))
-                        .background(Color.White).padding(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("选榜（${RANK_BOARDS.size} 个 · 六平台）", fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold, color = MusicSub)
-                        RANK_BOARDS.forEach { b ->
-                            val on = selBoard?.name == b.name
-                            Text(b.name, fontSize = 9.sp, color = if (on) Color.White else MusicInk,
-                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-                                    .background(if (on) MusicAccent else MusicCard)
-                                    .clickable { selBoard = b; showBoardMenu = false; pickAliveBoard() }
-                                    .padding(horizontal = 8.dp, vertical = 5.dp))
-                        }
-                    }
-                }
-                // 三张榜单卡（▶ 保留：点卡=锁定该榜并播）
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    val hotBoards = listOf("热歌榜", "飙升榜", "新歌榜")
-                    val cardColors = listOf(
-                        Color(0xFFE8846B) to Color(0xFFEC6B52),
-                        Color(0xFF9B8AE8) to Color(0xFF7C6BD4),
-                        Color(0xFF6CB6E8) to Color(0xFF4A97D6))
-                    val cardSub = listOf("六平台 · 实时", "六平台 · 热播", "六平台 · 常青")
-                    hotBoards.forEachIndexed { i, bname ->
-                        val b = RANK_BOARDS.find { it.name == bname } ?: RANK_BOARDS[i]
-                        Box(Modifier.weight(1f).height(66.dp).clip(RoundedCornerShape(13.dp))
-                            .background(Brush.linearGradient(listOf(cardColors[i].first, cardColors[i].second)))
-                            .clickable { selBoard = b; pickAliveBoard() }
-                            .padding(8.dp)) {
-                            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
-                                Text(bname, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                                Text(cardSub[i], fontSize = 8.sp, color = Color.White)
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text("🎲", fontSize = 26.sp)
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("盲盒漫游", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                Text("不知道听什么？让手气决定下一首", fontSize = 9.sp, color = Color.White.copy(alpha = 0.9f))
                             }
-                            Text("▶", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MusicAccent,
-                                modifier = Modifier.align(Alignment.BottomEnd).size(22.dp)
-                                    .clip(RoundedCornerShape(50)).background(Color.White)
+                            Box(Modifier.size(32.dp).clip(RoundedCornerShape(50)).background(Color.White),
+                                contentAlignment = Alignment.Center) { Text("▶", fontSize = 13.sp, color = MusicAccent) }
+                        }
+                        // 登录/插件配置（原音源展开区，并入曲库抽屉，功能不删）
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("🔑 登录", fontSize = 10.sp, color = MusicAccent, fontWeight = FontWeight.Bold,
+                                modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Color.White)
+                                    .clickable { showMusicLogin = true }.padding(horizontal = 10.dp, vertical = 5.dp))
+                            Text("⚙ 插件配置", fontSize = 10.sp, color = MusicAccent, fontWeight = FontWeight.Bold,
+                                modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Color.White)
+                                    .clickable { showPlugins = true }.padding(horizontal = 10.dp, vertical = 5.dp))
+                        }
+                        Text("插件 · JSON 通道 · i Music 曲库（作者/解锁）", fontSize = 9.sp, color = MusicAccent)
+                        Text("▤ 榜单选择区（平台 + 榜单 + 随机）", fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold, color = MusicAccent)
+                        // 六平台胶囊：点选锁定平台并重抽；再点取消（=随机全平台）
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            RANK_PLATFORMS.forEach { (pid, pname, pcolor) ->
+                                val on = selPlatform == pid
+                                Text(pname, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.White,
+                                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(pcolor)
+                                        .border(if (on) 2.dp else 0.dp, Color.White, RoundedCornerShape(10.dp))
+                                        .clickable { selPlatform = if (on) "" else pid; pickAliveBoard() }
+                                        .padding(horizontal = 7.dp, vertical = 4.dp))
+                            }
+                        }
+                        // 热门榜单 + 榜单▾ + 随机
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("热门榜单", fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                                color = MusicInk, modifier = Modifier.weight(1f))
+                            Text("榜单 ▾", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF7C6BD4),
+                                modifier = Modifier.clip(RoundedCornerShape(11.dp)).background(Color.White)
+                                    .clickable { showBoardMenu = !showBoardMenu }
+                                    .padding(horizontal = 9.dp, vertical = 4.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text("🎲 随机", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White,
+                                modifier = Modifier.clip(RoundedCornerShape(11.dp)).background(MusicAccent)
+                                    .clickable { selPlatform = ""; selBoard = null; pickAliveBoard() }
+                                    .padding(horizontal = 9.dp, vertical = 4.dp))
+                        }
+                        // 榜单▾ 面板：全榜池可见，点选锁定该榜并拉真榜
+                        if (showBoardMenu) {
+                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp))
+                                .background(Color.White).padding(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("选榜（${RANK_BOARDS.size} 个 · 六平台）", fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold, color = MusicSub)
+                                RANK_BOARDS.forEach { b ->
+                                    val on = selBoard?.name == b.name
+                                    Text(b.name, fontSize = 9.sp, color = if (on) Color.White else MusicInk,
+                                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                                            .background(if (on) MusicAccent else MusicCard)
+                                            .clickable { selBoard = b; showBoardMenu = false; pickAliveBoard() }
+                                            .padding(horizontal = 8.dp, vertical = 5.dp))
+                                }
+                            }
+                        }
+                        // 三张榜单卡（▶ 保留：点卡=锁定该榜并播）
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            val hotBoards = listOf("热歌榜", "飙升榜", "新歌榜")
+                            val cardColors = listOf(
+                                Color(0xFFE8846B) to Color(0xFFEC6B52),
+                                Color(0xFF9B8AE8) to Color(0xFF7C6BD4),
+                                Color(0xFF6CB6E8) to Color(0xFF4A97D6))
+                            val cardSub = listOf("六平台 · 实时", "六平台 · 热播", "六平台 · 常青")
+                            hotBoards.forEachIndexed { i, bname ->
+                                val b = RANK_BOARDS.find { it.name == bname } ?: RANK_BOARDS[i]
+                                Box(Modifier.weight(1f).height(66.dp).clip(RoundedCornerShape(13.dp))
+                                    .background(Brush.linearGradient(listOf(cardColors[i].first, cardColors[i].second)))
                                     .clickable { selBoard = b; pickAliveBoard() }
-                                    .padding(top = 3.dp))
+                                    .padding(8.dp)) {
+                                    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+                                        Text(bname, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                        Text(cardSub[i], fontSize = 8.sp, color = Color.White)
+                                    }
+                                    Text("▶", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MusicAccent,
+                                        modifier = Modifier.align(Alignment.BottomEnd).size(22.dp)
+                                            .clip(RoundedCornerShape(50)).background(Color.White)
+                                            .clickable { selBoard = b; pickAliveBoard() }
+                                            .padding(top = 3.dp))
+                                }
+                            }
+                            // 第四格——全部榜单入口（虚框），点开既有「榜单 ▾」全量面板（40 榜）
+                            Box(Modifier.weight(0.62f).height(66.dp).clip(RoundedCornerShape(13.dp))
+                                .background(Color.White.copy(alpha = 0.55f))
+                                .border(1.dp, MusicAccent.copy(alpha = 0.45f), RoundedCornerShape(13.dp))
+                                .clickable { showBoardMenu = true }.padding(6.dp),
+                                contentAlignment = Alignment.Center) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text("全部", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MusicAccent)
+                                    Text("${RANK_BOARDS.size}", fontSize = 9.sp, color = MusicSub)
+                                }
+                            }
                         }
                     }
-                    // v0.3.0：第四格——全部榜单入口（虚框），点开既有「榜单 ▾」全量面板（40 榜）
-                    Box(Modifier.weight(0.62f).height(66.dp).clip(RoundedCornerShape(13.dp))
-                        .background(Color.White.copy(alpha = 0.55f))
-                        .border(1.dp, MusicAccent.copy(alpha = 0.45f), RoundedCornerShape(13.dp))
-                        .clickable { showBoardMenu = true }.padding(6.dp),
-                        contentAlignment = Alignment.Center) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("全部", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MusicAccent)
-                            Text("${RANK_BOARDS.size}", fontSize = 9.sp, color = MusicSub)
+                } else {
+                    // ===== ① 首屏常态：可玩模块（只换展示层次，取链/数据未动）=====
+
+                    // ♪ 歌词（替换原手气时间）：复用 playing?.lyrics + miniPos 高亮，点行 seek、点展开进全词面板
+                    // 只渲染当前行±1（固定行数，Column 非 LazyColumn，不触发 MO-12 checkScroll 闸）
+                    val lyr = playing?.lyrics ?: emptyList()
+                    val curLine = lyr.indexOfLast { it.timeMs <= miniPos }.coerceAtLeast(0)
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))
+                        .background(MusicCard).padding(13.dp)) {
+                        Text(playing?.name ?: "未播放", fontSize = 9.sp, color = MusicSub,
+                            modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                        Spacer(Modifier.height(8.dp))
+                        if (lyr.isEmpty()) {
+                            Text("暂无歌词 · 点曲目起播", fontSize = 10.sp, color = MusicSub,
+                                modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                        } else {
+                            val from = (curLine - 1).coerceAtLeast(0)
+                            val to = (curLine + 1).coerceAtMost(lyr.lastIndex)
+                            for (li in from..to) {
+                                val on = li == curLine
+                                Text(lyr[li].text,
+                                    fontSize = if (on) 13.sp else 10.sp,
+                                    fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (on) MusicAccent else MusicSub,
+                                    modifier = Modifier.fillMaxWidth()
+                                        .clip(RoundedCornerShape(9.dp))
+                                        .background(if (on) MusicAccent.copy(alpha = 0.06f) else Color.Transparent)
+                                        .clickable { hostPlayer?.seekTo(lyr[li].timeMs) }
+                                        .padding(vertical = if (on) 8.dp else 5.dp),
+                                    textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                        Spacer(Modifier.height(9.dp))
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(fmtMs(miniPos), fontSize = 8.sp, color = MusicSub)
+                            Box(Modifier.weight(1f).height(3.dp).padding(horizontal = 6.dp)
+                                .clip(RoundedCornerShape(3.dp)).background(MusicAccent.copy(alpha = 0.18f))) {
+                                Box(Modifier.fillMaxWidth(
+                                        if (miniDur > 0) (miniPos.toFloat() / miniDur).coerceIn(0f, 1f) else 0f)
+                                    .height(3.dp).clip(RoundedCornerShape(3.dp)).background(MusicAccent))
+                            }
+                            Text(fmtMs(miniDur), fontSize = 8.sp, color = MusicSub)
+                        }
+                        Text("⌃ 点开看全词 / 点行跳转", fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                            color = MusicAccent, modifier = Modifier.fillMaxWidth()
+                                .clickable { boxExpanded = true; playerSheetTab = 0 }
+                                .padding(top = 8.dp), textAlign = TextAlign.Center)
+                    }
+
+                    // 今天什么心情：点选=记 moodSel 并复用 pickAliveBoard()（不改取链/榜单数据）
+                    Text("今天什么心情", fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                        color = MusicInk, modifier = Modifier.padding(top = 4.dp))
+                    val moods = listOf("🌙" to "深夜", "☕" to "专注", "🏃" to "动感", "🌧️" to "治愈", "🎉" to "开心")
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        moods.forEachIndexed { mi, (emoji, mname) ->
+                            val on = moodSel == mi
+                            Column(Modifier.clip(RoundedCornerShape(15.dp))
+                                .background(if (on) MusicAccent.copy(alpha = 0.16f) else MusicCard)
+                                .border(if (on) 1.5.dp else 0.dp, MusicAccent, RoundedCornerShape(15.dp))
+                                .clickable { moodSel = mi; selPlatform = ""; selBoard = null; pickAliveBoard() }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(emoji, fontSize = 22.sp)
+                                Text(mname, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                                    color = if (on) MusicAccent else MusicInk)
+                            }
+                        }
+                    }
+
+                    // 今日音乐签：换一张=索引轮转（纯展示，不碰取链）
+                    val fortunes = listOf(
+                        "旧歌偏爱单曲循环，新歌留给明天",
+                        "耳机是随身携带的避难所",
+                        "前奏响起的第三秒，今天就算赢",
+                        "把随机播放交给命运，把循环留给自己")
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))
+                        .background(MusicCard).padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp))
+                            .background(Brush.linearGradient(listOf(Color(0xFFF0C9B6), Color(0xFFE6A98C)))),
+                            contentAlignment = Alignment.Center) { Text("🎴", fontSize = 20.sp) }
+                        Spacer(Modifier.width(11.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("今日音乐签 · 宜循环", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MusicInk)
+                            Text("“${fortunes[fortuneIdx % fortunes.size]}”　·　签号 #042${fortuneIdx}",
+                                fontSize = 9.sp, color = MusicSub)
+                        }
+                        Text("换一张", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MusicAccent,
+                            modifier = Modifier.clickable { fortuneIdx++ }.padding(horizontal = 4.dp, vertical = 6.dp))
+                    }
+
+                    // 猜你喜欢：换一批=种子轮转；数据源用现有 tracks（查链结果），不新造曲库
+                    Text("猜你喜欢", fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                        color = MusicInk, modifier = Modifier.padding(top = 4.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text("按最近口味 · ${tracks.size} 首候选", fontSize = 9.sp, color = MusicSub)
+                        Text("换一批 ↻", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MusicAccent,
+                            modifier = Modifier.clickable { guessSeed++ }.padding(vertical = 4.dp))
+                    }
+                    if (tracks.isEmpty()) {
+                        Text("点上方盲盒/榜单起播后，这里会按口味推荐", fontSize = 10.sp, color = MusicSub,
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                .background(MusicCard).padding(14.dp))
+                    } else {
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            val count = minOf(4, tracks.size)
+                            repeat(count) { k ->
+                                val t = tracks[(guessSeed + k) % tracks.size]
+                                Column(Modifier.width(112.dp).clip(RoundedCornerShape(13.dp))
+                                    .background(MusicCard)
+                                    .clickable { playTrack((guessSeed + k) % tracks.size) }
+                                    .padding(10.dp)) {
+                                    Box(Modifier.fillMaxWidth().height(82.dp).clip(RoundedCornerShape(9.dp))
+                                        .background(Brush.linearGradient(listOf(
+                                            Color(0xFF7E9E8E), Color(0xFF4E6B5C)))),
+                                        contentAlignment = Alignment.Center) { Text("🎵", fontSize = 28.sp, color = Color.White) }
+                                    Text(t.name, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MusicInk,
+                                        modifier = Modifier.padding(top = 7.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("按口味推荐", fontSize = 8.sp, color = MusicSub)
+                                }
+                            }
                         }
                     }
                 }
-            }
             } else if (topTab == 1) {
             // v0.2.51：电台选择区（五分类胶囊 + 分类▾ + 随机活台 + 三张电台卡▶），复用榜单区槽位
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))
@@ -1084,26 +1120,61 @@ fun MusicScreen(deviceId: String, onBack: () -> Unit) {
         }
     }
 
-    // v0.2.49：播放器大页整体删除——播放/歌词/队列全在页面方框内。
-    // ☰ 真队列面板（原 PlayerScreen 能力内移到本页，共用宿主引擎）
-    if (showQueue) {
-        ModalBottomSheet(onDismissRequest = { showQueue = false }) {
-            Text("播放队列（${tracks.size} 首）", fontSize = 16.sp, fontWeight = FontWeight.Bold,
-                color = MusicInk, modifier = Modifier.padding(16.dp))
-            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp).padding(horizontal = 16.dp)) {
-                itemsIndexed(tracks) { i, t ->
-                    val cur = i == currentIdx
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                        .background(if (cur) MusicAccent.copy(alpha = 0.12f) else Color.Transparent)
-                        .clickable { if (i != currentIdx) playTrack(i); showQueue = false }
-                        .padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("${i + 1}", fontSize = 11.sp, color = MusicSub, modifier = Modifier.width(24.dp))
-                        Text(t.name, fontSize = 12.sp, color = if (cur) MusicAccent else MusicInk,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f))
-                        if (cur) Text("♪", fontSize = 12.sp, color = MusicAccent)
+    // v0.3.0 拆层：点迷你条 ⌃ 上滑的半屏面板——歌词/队列双页签，不再常驻页面流。
+    // 取链/播放逻辑原样内移（playTrack/seekTo/hostPlayer 未改），只改承载位置。
+    if (boxExpanded) {
+        ModalBottomSheet(onDismissRequest = { boxExpanded = false }) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                Text("播放面板", fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                    color = MusicInk, modifier = Modifier.padding(bottom = 8.dp))
+                // 双页签：歌词 / 队列
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp))
+                    .background(MusicCard).padding(3.dp)) {
+                    listOf("歌词", "队列").forEachIndexed { ti, tname ->
+                        val on = playerSheetTab == ti
+                        Text(tname, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                            color = if (on) Color.White else MusicSub,
+                            modifier = Modifier.weight(1f).clip(RoundedCornerShape(9.dp))
+                                .background(if (on) MusicAccent else Color.Transparent)
+                                .clickable { playerSheetTab = ti }
+                                .padding(vertical = 6.dp), textAlign = TextAlign.Center)
                     }
                 }
+                Spacer(Modifier.height(8.dp))
+                // 双页签共用一个 LazyColumn（checkScroll 每文件≤3 处，避免新增滚动容器触发 MO-12 闸）
+                if (playerSheetTab == 0 && playing?.lyrics.isNullOrEmpty())
+                    Text("暂无歌词", fontSize = 11.sp, color = MusicSub, modifier = Modifier.padding(8.dp))
+                else LazyColumn(Modifier.fillMaxWidth().heightIn(max = 460.dp)) {
+                    if (playerSheetTab == 0) {
+                        // 歌词页：随进度高亮当前行，点行 seek 到该行（逻辑原样）
+                        val lyr = playing?.lyrics ?: emptyList()
+                        val curLine = lyr.indexOfLast { it.timeMs <= miniPos }.coerceAtLeast(0)
+                        itemsIndexed(lyr) { i, line ->
+                            val cur = i == curLine
+                            Text(line.text, fontSize = if (cur) 13.sp else 11.sp,
+                                fontWeight = if (cur) FontWeight.Bold else FontWeight.Normal,
+                                color = if (cur) MusicAccent else MusicSub,
+                                modifier = Modifier.fillMaxWidth()
+                                    .clickable { hostPlayer?.seekTo(line.timeMs) }.padding(vertical = 5.dp))
+                        }
+                    } else {
+                        // 队列页：点曲目切歌（playTrack(i) 原样）
+                        itemsIndexed(tracks) { i, t ->
+                            val cur = i == currentIdx
+                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                .background(if (cur) MusicAccent.copy(alpha = 0.12f) else Color.Transparent)
+                                .clickable { if (i != currentIdx) playTrack(i); boxExpanded = false }
+                                .padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("${i + 1}", fontSize = 11.sp, color = MusicSub, modifier = Modifier.width(24.dp))
+                                Text(t.name, fontSize = 12.sp, color = if (cur) MusicAccent else MusicInk,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f))
+                                if (cur) Text("♪", fontSize = 12.sp, color = MusicAccent)
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
             }
         }
     }

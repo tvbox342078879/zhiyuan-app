@@ -1,0 +1,27 @@
+{
+  "version": "v0.2.59",
+  "desc": "音乐主页骨架 v0.3.0：播放/搜索区置顶 + 榜单卡第四格全部入口 + 列表底部留白；版本回填使 version.properties/ENV_ID/tag v0.2.59 三值一致",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.59/code52 + RELEASES 表顶占位行",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.59"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=52"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.59 | 52 |"}
+      ]
+    },
+    {
+      "id": "C36",
+      "desc": "二级全屏页脱离滚动 Column 架构约束仍在（骨架改动未触碰 MainActivity）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "var musicFullscreen by remember { mutableStateOf(false) }"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "onOpenMusic: () -> Unit"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "\"i Music\" -> onOpenMusic()"},
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "var musicOpen by remember"}
+      ]
+    }
+  ],
+  "boundary": "纯 UI 布局位移，无后端/线路/榜单能力变更、未动 OrderStore。骨架仅改 MusicScreen.kt +179/-166，基线 1b29b0e→ec9b97d→eb3c851(wrapper)。版本回填 0.2.58/51→0.2.59/52 使 version.properties/ENV_ID/tag v0.2.59 三值一致，v0.3.0 仅为骨架代号非 versionName。",
+  "previous": "v0.2.58"
+}

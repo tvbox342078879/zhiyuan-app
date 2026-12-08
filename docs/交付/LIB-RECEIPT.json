@@ -1,0 +1,30 @@
+{
+  "_doc": "资料库落仓回执（机制 v1 S4）：每版 APK 上传 WorkBuddy 资料库 i安/APK 夹的 node_id + parent_id + md5 实算值。gate: verify/ship_order_gate.py",
+  "space_id": "dPQlQDHy2BUBWH2Zecy8Kd",
+  "parent_id": "7VFU0secUZrWXqsCtjUgqc",
+  "parent_name": "i安/APK",
+  "note": "资料库拒收 .apk 裸文件，历史正门打包 .zip 上传（内含该版 APK 原名）；S2 基准 md5 取包内 APK 实算，两版一致。",
+  "entries": [
+    {
+      "ver": "0.2.58",
+      "code": 51,
+      "mode": "backfill",
+      "mode_note": "历史版本补交付：S5 台账 md5 于 2026-12-07 该版发布当日已回填（epoch 1796636880），早于本次补的 S3/S4；如实记录真实时间，不伪造时序，故免 s3<=s4<=s5 判，仅判四址齐+md5一致。",
+      "apk": "i安-v0.2.58-infinity架构根治-debug.apk",
+      "uploaded_file": "i安-v0.2.58-infinity架构根治-debug.zip",
+      "node_id": "9VDdX61QTuKzGnnGoBrWfp",
+      "parent_id": "7VFU0secUZrWXqsCtjUgqc",
+      "url": "https://www.workbuddy.cn/space/d/9VDdX61QTuKzGnnGoBrWfp",
+      "md5": "8687743fba3635fe6c701374e0b6fe96",
+      "sha256": "18bde14cd4954fc26c1fb635ab275fae929c03b3aea91ae36a15e3a2447177b4",
+      "order": {
+        "s3_at": 1796747536,
+        "s3_at_note": "Release v0.2.58 published_at=2026-12-08T16:32:16Z",
+        "s4_at": 1796747476,
+        "s4_at_note": "资料库 zip 落盘 2026-12-09T00:31:16+08:00",
+        "s5_at": 1796636880,
+        "s5_at_note": "RELEASES.md 该版 md5 回填 2026-12-07T17:48+08:00（历史值）"
+      }
+    }
+  ]
+}

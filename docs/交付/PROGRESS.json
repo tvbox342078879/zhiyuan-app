@@ -1,7 +1,8 @@
 {
   "plan_version": "v1.2.1",
-  "updated_at": "2026-12-08T14:06+08:00",
-  "updated_by": "",
+  "updated_at": "2026-12-08T17:10+08:00",
+  "updated_by": "iAn",
+  "next": "R-9 后半全量接线（deliver_gate --ticket-gate）→ SEC-1 → HYG-1；ISSUE-001 服务端强制闸待部署+授权（保持 OPEN）",
   "items": {
     "R-1": {
       "status": "PASS",

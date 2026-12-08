@@ -51,6 +51,15 @@ def main():
     rc, tags, _ = git(repo, "tag", "-l", "v" + ver)
     if rc != 0 or "v" + ver not in tags.splitlines():
         fails.append("tag 不互指：缺 tag v%s（版本 %s）" % (ver, ver))
+    # 指向断言（审计侧 COND-PASS②）：打印 tag 实际指向 sha + HEAD sha，让"tag 建完又继续动"当场可见。
+    # 不因 tag≠HEAD 自动 BLOCK：已发布 tag 故意不迁、交付 tag 另打；差格由交付单/审计侧判读。
+    trc, tag_sha, terr = git(repo, "rev-parse", "v%s^{commit}" % ver)
+    hrc, head_sha, _ = git(repo, "rev-parse", "HEAD")
+    print("tag v%s → sha  = %s" % (ver, tag_sha if trc == 0 else "(取不到:%s)" % terr[:40]))
+    print("HEAD → sha     = %s" % (head_sha if hrc == 0 else "(取不到)"))
+    if trc == 0 and hrc == 0:
+        print("tag_at_head    = %s（版本 tag v%s 是否指向当前 HEAD；NO 不自动 BLOCK，见交付单）"
+              % ("YES" if tag_sha == head_sha else "NO", ver))
     if "zhiyuan-app" not in str(env.get("env_id", "")):
         fails.append("env_id 不含 zhiyuan-app（身份错位）")
 

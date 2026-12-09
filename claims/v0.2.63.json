@@ -1,0 +1,114 @@
+{
+  "version": "v0.2.63",
+  "desc": "在 0.2.62 基础上做歌词多源优化（参考分支 feat/lyrics-multisrc 的 4 处改动，只移植歌词不碰取链/输出协议/凭证）：①lrclib/QQ/网易三源并发+单源失败隔离；②score_lyric 补时长项；③多源一致死信号复活；④繁简同分简体优先；⑤QQ 制作名单脏行清理；⑥纯音乐占位判 UNKNOWN。继承 0.2.62 全部功能与判据。版本三联动 0.2.63/code55",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.63/code55 + RELEASES 表顶占位行",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.63"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=55"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.63 | 55 |"},
+        {"type": "behavior", "cmd": "python3 verify/release_check.py", "expect_rc": 0, "expect_out": "版本机检：PASS"}
+      ]
+    },
+    {
+      "id": "LYRIC-MULTI",
+      "desc": "歌词三源并发(lrclib/QQ/网易)+单源失败隔离+时长评分+繁简决胜+脏行清理+纯音乐占位",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "def _src_lrclib("},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "def _src_qq("},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "def _src_wy("},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "def _strip_credits("},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "_INSTR_RE"},
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "_LYRIC_CACHE_TTL = 7 * 86400"},
+        {"type": "contains", "file": "app/src/main/python/music_doctor.py", "needle": "def _dur_delta("},
+        {"type": "contains", "file": "app/src/main/python/music_doctor.py", "needle": "def _trad_ratio("},
+        {"type": "contains", "file": "app/src/main/python/music_doctor.py", "needle": "_SRC_RANK"},
+        {"type": "behavior", "cmd": "cd app/src/main/python && python3 music_doctor.py selftest", "expect_rc": 0, "expect_out": "37/37"},
+        {"type": "behavior", "cmd": "cd app/src/main/python && python3 music_shim.py self_check", "expect_rc": 0, "expect_out": "自检通过"}
+      ],
+      "why_not_behavior": "三源并发/时长评分/繁简决胜为运行时行为：源码锚点12处 + doctor selftest 37/37 + shim self_check + 本机三源实测(OK|50行/时长差11s降分100→84/繁体0.611vs简体0.0选中qq/制作名单6行清到2行/纯音乐INSTR_RE命中/缓存二次0.000s)已覆盖；App 内歌词呈现真机待用户验（adb 无设备）。"
+    },
+    {
+      "id": "UI-REMOVE3",
+      "desc": "取消音乐首页三板块（今天什么心情/今日音乐签/猜你喜欢）+ 状态残留清空（继承0.2.62）",
+      "checks": [
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "今天什么心情"},
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "moodSel"},
+        {"type": "behavior", "cmd": "bash -c '! grep -qE \"今天什么心情|今日音乐签|猜你喜欢|moodSel|fortuneIdx|guessSeed\" app/src/main/java/com/netdisk/app/ui/MusicScreen.kt'", "expect_rc": 0, "expect_out": ""}
+      ],
+      "why_not_behavior": "删除型约束：源码 absent + 全仓 grep 反锁已覆盖三板块文案与三个状态变量清除；UI 呈现真机待用户验（adb 无设备）。"
+    },
+    {
+      "id": "UI-QUEUENEXT",
+      "desc": "播完按 tracks 队列顺序续播 + endedHandled 一次性闸门防连跳（继承0.2.62）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "var endedHandled = false"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "playTrack(currentIdx + 1)"}
+      ],
+      "why_not_behavior": "播放续播属运行时行为：源码闸门锚点 + compileDebugKotlin rc=0 已覆盖连跳防护；播完自动切下一首真机听感待用户验（adb 无设备）。"
+    },
+    {
+      "id": "P9P20P44",
+      "desc": "波1地基：LANES v2 16线 + relay_get 三通道 + 单飞原语判据（继承0.2.61）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "LANES = {"},
+        {"type": "contains", "file": "app/src/main/python/relay_lanes.py", "needle": "def _single_flight("},
+        {"type": "behavior", "cmd": "python3 -m pytest app/src/test/python/test_lanes.py app/src/test/python/test_relay_lanes.py -q", "expect_rc": 0, "expect_out": "14 passed"}
+      ]
+    },
+    {
+      "id": "P10P14",
+      "desc": "波3判定链：四态探针 + 按lane校准GOLD44 + align C4/C5（继承0.2.61）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/lane_probe.py", "needle": "def probe_lane("},
+        {"type": "behavior", "cmd": "python3 verify/probe_align_check.py", "expect_rc": 0, "expect_out": "probe_align：PASS  7/7"},
+        {"type": "behavior", "cmd": "python3 app/src/main/python/lane_calibration.py", "expect_rc": 0, "expect_out": "PASS  GOLD 44 条"}
+      ]
+    },
+    {
+      "id": "P15P19",
+      "desc": "波4调度层（复用_SRC_HEALTH熔断/全冷却回退/档位钳制/物料缓存）判据（继承0.2.61）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/lane_health.py", "needle": "复用 music_shim._SRC_HEALTH"},
+        {"type": "behavior", "cmd": "python3 -m pytest app/src/test/python -q", "expect_rc": 0, "expect_out": "29 passed"}
+      ]
+    },
+    {
+      "id": "P32",
+      "desc": "诊断页 16 条 lane 矩阵全可见 + volatile 标记（继承0.2.61）",
+      "checks": [
+        {"type": "behavior", "cmd": "python3 scripts/check_scroll.py", "expect_rc": 0, "expect_out": "check_scroll] PASS"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/DiagCenter.kt", "needle": "线路矩阵"}
+      ]
+    },
+    {
+      "id": "V-LYRIC",
+      "desc": "手气时间换歌词卡（继承0.2.60未回退）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "val lyr = playing?.lyrics ?: emptyList()"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "hostPlayer?.seekTo(lyr[li].timeMs)"}
+      ],
+      "why_not_behavior": "继承0.2.60音乐页可玩版UI逻辑，源码锚点+编译期检查已覆盖；真机待用户验（adb无设备）。"
+    },
+    {
+      "id": "V-LIBRARY",
+      "desc": "曲库▾ 抽屉：盲盒漫游/登录插件收进展开态（继承0.2.60未回退）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "曲库▾"}
+      ],
+      "why_not_behavior": "继承0.2.60可玩版抽屉结构，源码锚点+编译期检查已覆盖；真机待用户验（adb无设备）。"
+    },
+    {
+      "id": "V-HIDELANE",
+      "desc": "切换线按钮保持隐藏（继承0.2.60未回退）",
+      "checks": [
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "切换线"}
+      ],
+      "why_not_behavior": "继承0.2.60删除型约束，absent断言+反锁闸已覆盖；真机待用户验（adb无设备）。"
+    }
+  ],
+  "boundary": "0.2.63 仅做歌词多源优化，按参考分支 feat/lyrics-multisrc(3c8a633) 的 4 处改动逐字节移植：music_doctor.py(_dur_delta/score_lyric时长项、lyrics_features加参、_SRC_RANK/_trad_ratio/judge_lyrics三级决胜) + music_shim.py(import re、lyrics三源并发+_strip_credits+缓存)。未整文件 checkout——参考分支从早期基线 eb3c851 分出，整取会删掉音源测活45项的 lane_*.py/relay_lanes.py(-1289行)。不碰取链/输出协议/凭证：PythonBridge cmd_music_lyrics→lyrics(name,artist)两参兼容(duration默认None)，输出契约 OK|<条数>LINE.../ERR/UNKNOWN 不变。B-02 运行时行为挂 why_not_behavior（adb无设备）。继承0.2.62全部功能与判据，真机待用户测试后裁决。",
+  "previous": "v0.2.62"
+}

@@ -372,8 +372,13 @@ def main_handler(event, context):
                 from board_store import BoardService
                 from account_store import GithubLedger
                 BoardService(GithubLedger())._auth(p.get("account", ""), p.get("hash", ""))
-                out = probe_engine.judge_batch(items)
-                return _resp(200, "ok", {"results": out})
+                # engine 默认 v1（三态，兼容老端）；写 v2/v3 走四态引擎
+                engine = str(p.get("engine") or "v1").lower()
+                if engine in ("v2", "v3", "四态"):
+                    out = probe_engine.judge4_batch(items)
+                else:
+                    out = probe_engine.judge_batch(items)
+                return _resp(200, "ok", {"results": out, "engine": engine})
             except AccountError as e:
                 return _resp(e.code, e.msg)
             except Exception as ex:

@@ -1,8 +1,8 @@
 {
   "plan_version": "v1.2.1",
-  "updated_at": "2026-12-08T17:10+08:00",
+  "updated_at": "2026-12-09T21:52+08:00",
   "updated_by": "iAn",
-  "next": "R-9 后半全量接线（deliver_gate --ticket-gate）→ SEC-1 → HYG-1；ISSUE-001 服务端强制闸待部署+授权（保持 OPEN）",
+  "next": "旧账 COPY_DRIFT 5 条以 hub inbox/iAn 为真源对齐（DEC-007 ②）",
   "items": {
     "R-1": {
       "status": "PASS",
@@ -88,5 +88,11 @@
       "by": "",
       "at": ""
     }
+  },
+  "heartbeat": {
+    "ts": "2026-12-09T21:52+08:00",
+    "step": "T-6 S段对齐(DEC-007 ①)",
+    "next_step": "旧账 COPY_DRIFT 5 条对齐(DEC-007 ②)",
+    "resume_cmd": "cd /workspace/zhiyuan-app && git fetch origin && git show origin/inbox/iAn:inbox/iAn/INSTR-iAn-20261209-007.md"
   }
 }

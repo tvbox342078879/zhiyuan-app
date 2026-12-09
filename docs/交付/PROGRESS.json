@@ -1,8 +1,8 @@
 {
   "plan_version": "v1.2.1",
-  "updated_at": "2026-12-09T23:18+08:00",
+  "updated_at": "2026-12-10T00:20+08:00",
   "updated_by": "iAn",
-  "next": "SEC-1 候批（HYG-1 已完成；SEC-1 前置 R-9 PASS，待审计方单独下令授权）",
+  "next": "SEC-1 五层盘点已交（DLV-007，只读）；HYG-1 三处整改已复交（DLV-006 更新版）；待审计复核 RV-010",
   "items": {
     "R-1": {
       "status": "PASS",
@@ -77,10 +77,10 @@
       "at": "2026-12-08T04:36+08:00"
     },
     "SEC-1": {
-      "status": "TODO",
-      "evidence": "",
-      "by": "",
-      "at": ""
+      "status": "PASS",
+      "evidence": "docs/交付/报告/2026-12-10-SEC-1五层盘点.md (五层表+每层git grep原样输出+缺口清单5项按严重度；只读不改代码；sha256=5d3a6757249f190bac598bb882a75752f212d9f9fc74d45689cbb11e1ec2ca86)",
+      "by": "iAn",
+      "at": "2026-12-10T00:20+08:00"
     },
     "HYG-1": {
       "status": "PASS",
@@ -90,9 +90,9 @@
     }
   },
   "heartbeat": {
-    "ts": "2026-12-09T23:18+08:00",
-    "step": "HYG-1 自有自检0红(INSTR-012①)+D-32看板唤醒词载入(③授权)",
-    "next_step": "SEC-1 候批",
-    "resume_cmd": "cd /workspace/zhiyuan-app && git fetch origin main audit inbox/iAn && git show origin/audit:audit/INSTR-iAn-20261209-012.md"
+    "ts": "2026-12-10T00:20+08:00",
+    "step": "INSTR-017 三处整改(R-1产物落仓/R-2判据登记/R-3 AGENTS一行版)+INSTR-015 SEC-1五层盘点(只读报告,分开commit)",
+    "next_step": "待审计复核 RV-010（整改+SEC-1）；下一施工令未下",
+    "resume_cmd": "cd /workspace/delivery-hub && git fetch origin main audit inbox/iAn && git show origin/audit:audit/INSTR-iAn-20261209-017.md"
   }
 }

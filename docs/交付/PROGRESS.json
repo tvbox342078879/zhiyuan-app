@@ -1,8 +1,8 @@
 {
   "plan_version": "v1.2.1",
-  "updated_at": "2026-12-09T23:01+08:00",
+  "updated_at": "2026-12-09T23:18+08:00",
   "updated_by": "iAn",
-  "next": "HYG-1（R-9 之后下一个可做项；SEC-1 前置 R-9 已 PASS 但本轮不碰）",
+  "next": "SEC-1 候批（HYG-1 已完成；SEC-1 前置 R-9 PASS，待审计方单独下令授权）",
   "items": {
     "R-1": {
       "status": "PASS",
@@ -83,16 +83,16 @@
       "at": ""
     },
     "HYG-1": {
-      "status": "TODO",
-      "evidence": "",
-      "by": "",
-      "at": ""
+      "status": "PASS",
+      "evidence": "cmd:python3 verify/capability_check.py -> rc=0(PASS 36/36); verify/deliver_gate.py --selftest -> 6/6; verify/ship_delivery.py --selftest -> 7/7 (iAn自有自检0红)",
+      "by": "iAn",
+      "at": "2026-12-09T23:18+08:00"
     }
   },
   "heartbeat": {
-    "ts": "2026-12-09T23:01+08:00",
-    "step": "R-9 三支闸接入 deliver_gate 完成(INSTR-011)",
-    "next_step": "HYG-1 自有自检 0 红",
-    "resume_cmd": "cd /workspace/zhiyuan-app && git fetch origin main audit inbox/iAn && git show origin/audit:audit/INSTR-iAn-20261209-011.md"
+    "ts": "2026-12-09T23:18+08:00",
+    "step": "HYG-1 自有自检0红(INSTR-012①)+D-32看板唤醒词载入(③授权)",
+    "next_step": "SEC-1 候批",
+    "resume_cmd": "cd /workspace/zhiyuan-app && git fetch origin main audit inbox/iAn && git show origin/audit:audit/INSTR-iAn-20261209-012.md"
   }
 }

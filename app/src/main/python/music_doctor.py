@@ -518,6 +518,13 @@ def score_lyric(item, name, artist, want_duration=None):
             score -= 8
         else:
             score -= 30
+    # 繁体扣分：lrclib 常给港台繁体版，同曲简体版更易读。只靠决胜第二级生效太晚——
+    # 繁体条目时长更准时分数更高，简体版永远轮不到（实测《晴天》选中繁体 58 行）。
+    _t = (item.get("syncedLyrics") or "") + (item.get("plainLyrics") or "")
+    if _t:
+        _tr = sum(1 for ch in _t if ch in _TRAD_HINT) / float(len(_t))
+        if _tr > 0.003:
+            score -= 15
     return max(0.0, min(100.0, score))
 
 

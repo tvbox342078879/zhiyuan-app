@@ -18,7 +18,7 @@ import os
 import re
 import sys
 
-EXEMPT = ("不在本仓", "副本", "520 通用层", "项目文件")
+EXEMPT = ("不在本仓", "副本", "520 通用层", "520 侧", "520 真源", "项目文件", "临时路径")
 PAT = re.compile(r"`([^`]+)`|([\u4e00-\u9fa5A-Za-z0-9_./-]+\.(?:md|txt|json|py))")
 SUFFIX = (".md", ".txt", ".json", ".py")
 
@@ -49,6 +49,8 @@ def main(root="."):
                             print(f"OK   {rel}:{i}  {cand}")
                         elif os.path.exists(cand):
                             print(f"OK   {rel}:{i}  {cand}")
+                        elif cand.startswith(("/tmp/", "tmp/")):
+                            print(f"N/A  {rel}:{i}  {cand}  (临时路径，非落点)")
                         elif any(k in line for k in EXEMPT):
                             print(f"N/A  {rel}:{i}  {cand}  (该行已标归属)")
                         else:

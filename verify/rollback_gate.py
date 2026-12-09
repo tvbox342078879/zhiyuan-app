@@ -47,16 +47,28 @@ def main():
                 if len(parts) < 2:
                     continue
                 want, rel = parts[0].lower(), parts[1]
-                fp = pathlib.Path(a.repo) / rel
                 n += 1
-                if not fp.is_file():
-                    bad += 1
-                    print("SHA MISS  文件缺失: %s" % rel)
-                    continue
-                h = hashlib.sha256(fp.read_bytes()).hexdigest()
+                # 指纹是「回滚目标 ref 的快照」的指纹，不是工作区当前态。
+                # 早期实现读工作区文件：版本一升（v0.2.58→v0.2.59）指纹即漂移，
+                # 回滚演练永远假红。改为先从 ref 快照取，取不到再回退工作区。
+                pblob = subprocess.run(
+                    ["git", "show", "%s:%s" % (a.ref, rel)],
+                    cwd=a.repo, capture_output=True,
+                )
+                if pblob.returncode == 0:
+                    h = hashlib.sha256(pblob.stdout).hexdigest()
+                    src = "ref"
+                else:
+                    fp = pathlib.Path(a.repo) / rel
+                    if not fp.is_file():
+                        bad += 1
+                        print("SHA MISS  文件缺失: %s（工作区与 ref 快照均无）" % rel)
+                        continue
+                    h = hashlib.sha256(fp.read_bytes()).hexdigest()
+                    src = "worktree"
                 if h != want:
                     bad += 1
-                    print("SHA BAD   %s 期望%s 实得%s" % (rel, want[:12], h[:12]))
+                    print("SHA BAD  %s[%s] 期望%s 实得%s" % (rel, src, want[:12], h[:12]))
             print("SHA256 校验 %d 项，失败 %d 项" % (n, bad))
             if n == 0:
                 fails.append("清单无有效条目: %s" % mp)

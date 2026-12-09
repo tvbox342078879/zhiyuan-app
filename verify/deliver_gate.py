@@ -49,6 +49,13 @@ def run_ticket_gate(plan_path: str, handoff_report: str = None) -> int:
         return 1
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(plan_path))))
     failed = []
+    # R-9 反门：闸单闸名集合必须与源码登记的三支一致，删一支即 BLOCK。
+    # 早期实现只遍历 gates，删掉 rollback 后剩两支全绿 = 假绿（违反 fail-closed）。
+    gate_names = {g.get("name") for g in gates}
+    missing_gates = set(GATE_SCRIPTS) - gate_names
+    if missing_gates:
+        failed.append("闸单缺支 %s（须与 GATE_SCRIPTS 三支齐：%s）" % (
+            ", ".join(sorted(missing_gates)), ", ".join(sorted(GATE_SCRIPTS))))
     for g in gates:
         name = g.get('name', '?')
         script = GATE_SCRIPTS.get(name)

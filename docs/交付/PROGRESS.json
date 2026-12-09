@@ -1,8 +1,8 @@
 {
   "plan_version": "v1.2.1",
-  "updated_at": "2026-12-09T22:30+08:00",
+  "updated_at": "2026-12-09T23:01+08:00",
   "updated_by": "iAn",
-  "next": "DEC-009 三条判据已闭合；DEC-007 ③ T-2 六模块单 / ④ T-3 真机 B 组待下轮",
+  "next": "HYG-1（R-9 之后下一个可做项；SEC-1 前置 R-9 已 PASS 但本轮不碰）",
   "items": {
     "R-1": {
       "status": "PASS",
@@ -53,10 +53,10 @@
       "at": "2026-12-08T14:06+08:00"
     },
     "R-9": {
-      "status": "TODO",
-      "evidence": "",
-      "by": "",
-      "at": ""
+      "status": "PASS",
+      "evidence": "file:verify/deliver_gate.py:35",
+      "by": "iAn",
+      "at": "2026-12-09T23:01+08:00"
     },
     "R-10": {
       "status": "TODO",
@@ -90,9 +90,9 @@
     }
   },
   "heartbeat": {
-    "ts": "2026-12-09T22:30+08:00",
-    "step": "DEC-009 闭合(rules_version=v1.9+判据2语义+判据3 hub缺件登记)",
-    "next_step": "DEC-007 ③ T-2 六模块单",
-    "resume_cmd": "cd /workspace/zhiyuan-app && git fetch origin main audit inbox/iAn && git show origin/audit:audit/INSTR-iAn-20261209-009.md"
+    "ts": "2026-12-09T23:01+08:00",
+    "step": "R-9 三支闸接入 deliver_gate 完成(INSTR-011)",
+    "next_step": "HYG-1 自有自检 0 红",
+    "resume_cmd": "cd /workspace/zhiyuan-app && git fetch origin main audit inbox/iAn && git show origin/audit:audit/INSTR-iAn-20261209-011.md"
   }
 }

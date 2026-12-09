@@ -1,0 +1,8 @@
+{
+  "env_id": "zhiyuan-app-main",
+  "role": "i安 模型（施工）· 知源 Android 客户端",
+  "version": "v0.2.58",
+  "repo": "tvbox342078879/zhiyuan-app",
+  "branch": "main",
+  "note": "身份认领真源；改动须走单（actor: iAn）。env_id 必须含 zhiyuan-app，否则 whoami 判身份错位"
+}

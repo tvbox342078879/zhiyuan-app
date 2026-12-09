@@ -91,6 +91,87 @@ check("批量·id同序保留", [r["id"] for r in batch] == ["a", "b", "c", "d"]
 check("批量·每条含deathCause", all("deathCause" in r for r in batch))
 pe._probe_stream = _orig_stream
 
+# ── 7. 四态引擎 v3（音源/直链场景；正反都有）──
+check("v3·用途·二进制扩展→audio", pe._purpose4("https://x.com/a.FLAC?v=1") == "audio")
+check("v3·用途·取链接口→audio", pe._purpose4("https://mcp.x.com/share/tx.php?id=1") == "audio")
+check("v3·用途·配置文件→config", pe._purpose4("https://gitee.com/x/raw/master/wubian.json") == "config")
+check("v3·用途·普通页→endpoint", pe._purpose4("https://example.com/post/1") == "endpoint")
+
+check("v3·魔数·flac", pe._sniff_binary(b"fLaC\x00\x01" + b"\x00" * 8) == "flac")
+check("v3·魔数·mp3ID3", pe._sniff_binary(b"ID3\x04" + b"\x00" * 8) == "mp3/aac")
+check("v3·魔数·mp4", pe._sniff_binary(b"\x00\x00\x00\x18ftypM4A") == "mp4/m4a")
+check("v3·魔数·html不算", pe._sniff_binary(b"<html>x</html>") is None)
+
+check("v3·分类·flac→playable",
+      pe._classify4(206, b"fLaC" + b"\x00" * 60, "application/octet-stream", "audio")[0] == pe.PLAYABLE)
+check("v3·分类·404→dead", pe._classify4(404, b"nf", "text/plain", "audio")[0] == pe.DEAD)
+check("v3·分类·403→unknown", pe._classify4(403, b"", "", "audio")[0] == pe.UNKNOWN)
+check("v3·分类·503→unknown", pe._classify4(503, b"bad", "text/html", "audio")[0] == pe.UNKNOWN)
+check("v3·分类·429→unknown", pe._classify4(429, b"", "", "audio")[0] == pe.UNKNOWN)
+check("v3·分类·短中文文案→alive不判死",
+      pe._classify4(200, "请输入歌曲id".encode(), "text/plain", "audio")[0] == pe.ALIVE)
+check("v3·分类·配置JSON→alive",
+      pe._classify4(200, b'{"code":0,"ver":"x"}', "application/json", "config")[0] == pe.ALIVE)
+check("v3·分类·空200→unknown", pe._classify4(200, b"", "text/plain", "audio")[0] == pe.UNKNOWN)
+check("v3·分类·html200→unknown",
+      pe._classify4(200, b"<html>login</html>", "text/html", "audio")[0] == pe.UNKNOWN)
+
+
+# 假 fetch：URL → 响应四元组，用于解链与 JSON 升态
+def _mk_fetch(mapping):
+    def _f(url, timeout=None):
+        if url in mapping:
+            return mapping[url]
+        return (404, b"nf", "text/plain", None)
+    return _f
+
+
+_chain = _mk_fetch({
+    "https://mcp.x.com/share/tx.php?id=1": (302, b"", "application/json",
+                                            "https://cdn.kw.cn/a/xx.flac"),
+    "https://cdn.kw.cn/a/xx.flac": (200, b"fLaC" + b"\x00" * 100,
+                                    "application/octet-stream", None),
+})
+r = pe.judge4("https://mcp.x.com/share/tx.php?id=1", _fetch=_chain)
+check("v3·解链·302+flac→playable", r["state"] == pe.PLAYABLE, str(r))
+check("v3·解链·detail含302→", "302→" in r["detail"], r["detail"])
+
+_jsonl = _mk_fetch({
+    "https://api.x.cn/geturl": (200, b'{"code":200,"url":"https://cdn.kw.cn/b/y.flac"}',
+                                "application/json", None),
+    "https://cdn.kw.cn/b/y.flac": (206, b"fLaC" + b"\x00" * 100, "audio/flac", None),
+})
+r = pe.judge4("https://api.x.cn/geturl", _fetch=_jsonl)
+check("v3·JSON.url→playable", r["state"] == pe.PLAYABLE, str(r))
+
+_bad = _mk_fetch({
+    "https://api.x.cn/geturl": (200, b'{"code":200,"url":"https://cdn.kw.cn/z.flac"}',
+                                "application/json", None),
+    "https://cdn.kw.cn/z.flac": (404, b"nf", "text/plain", None),
+})
+r = pe.judge4("https://api.x.cn/geturl", _fetch=_bad)
+check("v3·JSON.url目标死→alive不判死", r["state"] == pe.ALIVE, str(r))
+
+# DNS 分档：探不到且域名解析不了 → DNS-NXDOMAIN（不笼统算网络不可达）
+
+
+def _boom4(url, timeout=None):
+    raise OSError("simulated down")
+
+
+r = pe.judge4("https://nx-nonexistent-domain-abcxyz.top/a.mp3", _fetch=_boom4)
+check("v3·DNS无解析→DNS-NXDOMAIN", r["deathCause"] == "DNS-NXDOMAIN", str(r))
+r = pe.judge4("https://127.0.0.1/a.mp3", _fetch=_boom4)
+check("v3·能解析但连不上→网络不可达", r["deathCause"] == "网络不可达", str(r))
+
+# 批量：同序 + id 保留 + 串行
+_b = _mk_fetch({"https://cdn.kw.cn/c.flac": (206, b"fLaC" + b"\x00" * 50, "audio/flac", None)})
+pe._fetch_range = _b
+b4 = pe.judge4_batch([{"id": "a", "link": "https://cdn.kw.cn/c.flac"},
+                      {"id": "b", "link": "https://cdn.kw.cn/none.flac"}])
+check("v3·批量·同序保留id", [x["id"] for x in b4] == ["a", "b"], str([x["id"] for x in b4]))
+check("v3·批量·首条playable", b4[0]["state"] == pe.PLAYABLE, str(b4[0]))
+
 # ── 汇总 ──
 allok = True
 for name, ok, detail in CASES:

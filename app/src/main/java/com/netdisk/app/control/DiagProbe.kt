@@ -30,12 +30,14 @@ data class ProbeResult(
 
 /**
  * 深诊结构化结果（v0.2.36，对齐 music_doctor.judge_full / probe_alive.judge_deep 字段）。
- * state 三态 alive/dead/unknown 不折叠（B-02）；unknown 不洗绿，必须带死因。
+ * state 五态 playable/alive/dead/unknown/skip 不折叠（B-02）；unknown 不洗绿，必须带死因。
+ * v0.3.0 四态：新增 playable（真出音频字节），bytes/container 为 playable 必填证据。
+ * 老版本兼容：stateZh 有值优先展示；读到 playable 但无 stateZh 时回落显示「可用」。
  * deepTier/deepProbe 明说"验到哪一档"，不做"必验到底"的假承诺。
  */
 data class DeepResult(
     val module: String,
-    val state: String,              // alive / dead / unknown / skip
+    val state: String,              // playable / alive / dead / unknown / skip
     val stateZh: String = "",
     val deathCause: String = "",    // 死因分型：反爬412/超时/需登录/DNS...
     val confidence: Double = 0.0,   // 置信度 0..1
@@ -44,6 +46,8 @@ data class DeepResult(
     val deepTier: String = "none",  // 验到哪一档 A/B/C
     val deepProbe: String = "",     // 用了哪个深诊判据
     val raw: String = "",           // 原始报告（可复制）
+    val bytes: Int = 0,             // P11：playable 必填，真出流字节数
+    val container: String = "",     // P11：playable 必填，魔数嗅探容器 flac/mp3/wav...
 ) {
     companion object {
         /** 默认：该模块不支持/无需深诊。skip 不算失败（设计如此）。 */
@@ -55,6 +59,20 @@ data class DeepResult(
             module = module, state = "unknown", stateZh = "无法判定", detail = why,
             confidence = 0.0, deathCause = why, raw = raw
         )
+        /** 可播放（P11）：真出音频字节，bytes/container 必填。 */
+        fun playable(module: String, bytes: Int, container: String, detail: String = "") = DeepResult(
+            module = module, state = "playable", stateZh = "可播放", detail = detail,
+            bytes = bytes, container = container, confidence = 1.0
+        )
+        /** 老版本读到新 state 的回落显示：playable→可用，其余原样；stateZh 有值优先。 */
+        fun displayZh(d: DeepResult): String = d.stateZh.ifBlank {
+            when (d.state) { "playable" -> "可用"; "alive" -> "端点存活"; "dead" -> "失效"; "unknown" -> "无法判定"; else -> "无需深诊" }
+        }
+
+        /** 四态配色（P11）：可播放绿 / 端点存活黄 / 无法判定灰 / 失效红。 */
+        fun stateTone(state: String): String = when (state) {
+            "playable" -> "green"; "alive" -> "yellow"; "unknown" -> "gray"; "dead" -> "red"; else -> "gray"
+        }
     }
 }
 

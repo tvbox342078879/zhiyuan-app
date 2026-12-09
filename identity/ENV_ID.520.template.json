@@ -1,0 +1,8 @@
+{
+  "env_id": "520pro-main",
+  "role": "520 模型（施工）· 源仓规则闭环主线",
+  "version": "v0.8.91",
+  "repo": "tvbox342078879/520pro",
+  "branch": "main",
+  "note": "已有且已 PASS，勿改 env_id 前缀（520pro 必须在里面）；只随版本号更新"
+}

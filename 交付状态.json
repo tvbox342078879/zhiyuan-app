@@ -1,12 +1,12 @@
 {
-  "ver": "0.2.60",
-  "code": 52,
-  "apk_path": "/workspace/交付/i安-v0.2.60-音乐主页骨架-debug.apk",
-  "md5": "cdf7a3faebd3df90efba7fd59680b176",
-  "size": 77495997,
+  "ver": "0.2.61",
+  "code": 53,
+  "apk_path": "/workspace/交付/i安-v0.2.61-音源测活终版-debug.apk",
+  "md5": "ce58f66319ab78722df7a0933c8387c0",
+  "size": 75876689,
   "ship_state": "COMPLETE",
   "可交付": true,
   "note": "机检通过，机器凭据 COMPLETE，可交付已验证",
-  "updated_at": 1796752135,
+  "updated_at": 1796795617,
   "not-for-release": true
 }

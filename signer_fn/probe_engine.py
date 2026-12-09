@@ -10,6 +10,7 @@
 v0.7.74 移植 probe-hub 判据思想（非搬库脚本）：直链走 Range 真出流探测 + death_cause 死因分型；
 分型只归类原因不改判定，端侧零发版（端侧只读 state/detail/provider/stateZh，新增 deathCause 为可选字段）。
 """
+import json
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -271,3 +272,209 @@ def judge_batch(items, max_workers=MAX_WORKERS):
             except Exception:
                 pass
     return [r for r in results if r]
+
+
+# ══════════════════════════════════════════════════════════════════
+# 四态引擎 v3（2026-12-09 新增，服务音源/直链场景；v1 三态全部保留）
+# 为什么加：三态分不出「端点活着」与「能拿出音频」；61 条真值集回放证实
+#   19 条 alive 里只有 5 条真能出字节，其余只是回了 200。
+# 铁律不变：看不懂一律 unknown；dead 仍只认 404/410。
+# ══════════════════════════════════════════════════════════════════
+PLAYABLE = "playable"
+STATE_ZH4 = {PLAYABLE: "可播放", ALIVE: "端点存活",
+             UNKNOWN: "无法判定", DEAD: "失效"}
+
+# 音频/视频容器魔数（不看 Content-Type，服务端会说谎）
+_BIN_EXT4 = (".flac", ".mp3", ".m4a", ".aac", ".wav", ".ogg", ".mp4", ".m3u8")
+_CONFIG_HINT = (".json", "/rconfig", "versionh2", "init.conf", "/config")
+_API_HINT = (".php", ".aspx", "/api/", "api.php", "geturl", "resolve",
+             "musicu.fcg", "/v4s/url/")
+_BIZ_MARKERS = ("请输入", "缺少", "无版权", "暂无", "未找到", "not found", "invalid",
+                "无数据", "参数错误", "不支持", "rate limit", "频繁", "请提供")
+_URL_KEYS = ("url", "link", "src", "play_url", "playUrl")
+
+
+def _sniff_binary(raw):
+    """按首字节判容器，绕开 content-type 与扩展名。"""
+    if not raw or len(raw) < 4:
+        return None
+    if raw[:4] == b"fLaC":
+        return "flac"
+    if raw[:3] == b"ID3" or (raw[0] == 0xFF and (raw[1] & 0xE0) == 0xE0):
+        return "mp3/aac"
+    if raw[:4] == b"RIFF":
+        return "wav"
+    if raw[:4] == b"OggS":
+        return "ogg"
+    if raw[4:8] == b"ftyp":
+        return "mp4/m4a"
+    if raw.lstrip()[:1] == b"#":
+        return "m3u8"
+    return None
+
+
+def _dns_ok(url):
+    """域名能否解析：区分「域名废了」与「我这台机器断网」。"""
+    import socket
+    try:
+        from urllib.parse import urlparse
+        host = urlparse(url).hostname
+        if not host:
+            return True
+        socket.gethostbyname(host)
+        return True
+    except Exception:
+        return False
+
+
+def _fetch_range(url, timeout=TIMEOUT):
+    """单发 Range 探测，返回 (status, bytes1024, ctype, location)。
+
+    与 _probe_stream 的区别：不抛 HTTPError，把状态码交回调用方分类；
+    并取 Location，供解链用。
+    """
+    req = urllib.request.Request(url, headers={
+        "User-Agent": UA, "Range": "bytes=0-1023", "Accept": "*/*",
+    })
+    try:
+        r = urllib.request.urlopen(req, timeout=timeout)
+        raw = r.read(1024)
+        return (getattr(r, "status", r.getcode()), raw,
+                r.headers.get("Content-Type", ""), r.headers.get("Location"))
+    except urllib.error.HTTPError as ex:
+        try:
+            raw = ex.read(1024)
+        except Exception:
+            raw = b""
+        return (ex.code, raw, ex.headers.get("Content-Type", ""),
+                ex.headers.get("Location"))
+
+
+def _purpose4(url):
+    """按用途分流：要直链 / 要配置 / 只看端点。"""
+    from urllib.parse import urlparse
+    q = (url or "").lower()
+    p = (urlparse(url).path or "").lower()
+    if any(p.endswith(e) for e in _BIN_EXT4):
+        return "audio"
+    if any(h in q for h in _CONFIG_HINT):
+        return "config"
+    if any(h in q for h in _API_HINT):
+        return "audio"
+    return "endpoint"
+
+
+def _classify4(status, raw, ctype, purpose):
+    """纯分类内核（不联网），供 judge4 与 selftest 共用。
+
+    返回 (state, detail, cause, link)。link 为 JSON 里的直链（未截断），
+    由 judge4 决定是否解链 —— 不从 detail 字符串反解，避免截断。
+    """
+    if status in DEAD_CODES:
+        return DEAD, "HTTP %d" % status, "资源已删除", None
+    if status in UNKNOWN_CODES:
+        return UNKNOWN, "HTTP %d（需鉴权/反爬/限流）" % status, "反爬拦截", None
+    if status >= 500:
+        return UNKNOWN, "HTTP %d" % status, "服务端故障", None
+
+    kind = _sniff_binary(raw)
+    if kind:
+        return PLAYABLE, "真出流 %s %d 字节" % (kind, len(raw)), "", None
+
+    txt = (raw or b"").decode("utf-8", "replace")
+    stripped = txt.strip()
+
+    # 非 JSON 的中文业务提示：端点活着，参数/曲目不满足 —— 不判死
+    if stripped[:1] not in ("{", "[") and any(m in txt for m in _BIZ_MARKERS):
+        return ALIVE, "接口活·参数不足：" + stripped[:30], "参数/曲目无效", None
+
+    if stripped[:1] in ("{", "["):
+        try:
+            obj = json.loads(stripped)
+        except Exception:
+            obj = None
+        if obj is not None:
+            found = None
+            if isinstance(obj, dict):
+                for k in _URL_KEYS:
+                    v = obj.get(k)
+                    if isinstance(v, str) and v.startswith("http"):
+                        found = v
+                        break
+                d = obj.get("data")
+                if not found and isinstance(d, dict):
+                    for k in ("url", "link"):
+                        if isinstance(d.get(k), str) and d[k].startswith("http"):
+                            found = d[k]
+                            break
+            if found:
+                return ALIVE, "回包含链接", "待解链", found
+            low = stripped.lower()
+            if any(m in low for m in _BIZ_MARKERS):
+                return ALIVE, "接口活·业务不满足：" + stripped[:30], "参数/曲目无效", None
+            if purpose == "config":
+                return ALIVE, "配置有内容 %d 字节" % len(raw), "", None
+            return ALIVE, "接口活·回包无直链：" + stripped[:30], "接口无结果", None
+
+    if 200 <= status < 300:
+        if len(raw) == 0:
+            return UNKNOWN, "空内容", "需渲染/空内容", None
+        if "html" in (ctype or "").lower():
+            return UNKNOWN, "返回网页非资源", "需渲染/空内容", None
+        if purpose == "config":
+            return ALIVE, "配置有内容 %d 字节" % len(raw), "", None
+        return ALIVE, "HTTP %d %d 字节" % (status, len(raw)), "", None
+    return UNKNOWN, "HTTP %d" % status, "未定", None
+
+
+def judge4(url, _depth=0, _fetch=None):
+    """四态入口：解链 + 魔数 + 用途分流 + DNS 分档。_fetch 可注入（自检用）。"""
+    _fetch = _fetch or _fetch_range
+    purpose = _purpose4(url)
+    out = {"state": UNKNOWN, "detail": "", "provider": purpose,
+           "stateZh": "", "deathCause": "", "engine": "v3"}
+
+    def fin(state, detail, cause=""):
+        out["state"] = state
+        out["detail"] = detail
+        out["deathCause"] = cause
+        out["stateZh"] = STATE_ZH4.get(state, "无法判定")
+        return dict(out)
+
+    try:
+        status, raw, ctype, loc = _fetch(url)
+    except Exception as ex:
+        if not _dns_ok(url):
+            return fin(UNKNOWN, "DNS 无法解析", "DNS-NXDOMAIN")
+        return fin(UNKNOWN, "超时/连接失败:" + type(ex).__name__, "网络不可达")
+
+    # 解链：3xx + Location → 判目标（iAn 旧引擎缺这条，把真 FLAC 判成死）
+    if status in (301, 302, 303, 307, 308) and loc and _depth < 2:
+        if str(loc).startswith("http"):
+            r = judge4(loc, _depth + 1, _fetch)
+            r["detail"] = "302→" + r["detail"]
+            r["provider"] = purpose + "→" + r["provider"]
+            return r
+        return fin(UNKNOWN, "302 至非 http 目标", "重定向异常")
+
+    state, detail, cause, link = _classify4(status, raw, ctype, purpose)
+
+    # JSON 里带链接且可播 → 升为 playable（link 未截断）
+    if link and _depth < 2:
+        r = judge4(link, _depth + 1, _fetch)
+        if r["state"] == PLAYABLE:
+            return fin(PLAYABLE, "JSON.url→" + r["detail"], "")
+        return fin(ALIVE, "回包含链接但目标不可播：" + r["detail"],
+                   r["deathCause"] or "链接不可播")
+    return fin(state, detail, cause)
+
+
+def judge4_batch(items, max_workers=1):
+    """四态批量：默认串行（并发会打出 429/400 假码，实测 8 处）。"""
+    items = items or []
+    out = []
+    for it in items:
+        r = judge4(it.get("link", ""))
+        r["id"] = it.get("id", "")
+        out.append(r)
+    return out

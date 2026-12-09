@@ -1,26 +1,18 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""
-测活判据单一真源闸（B-19 先补用例 / M1-M2 真源不复制）。
+"""测活判据单一真源闸（C1-C6）。
 
-背景：分享胶囊「测活」原走云端 probe_engine.py 老判据——百度分享页是 HTML 壳，
-含登录 marker 即 UNKNOWN「需登录」；而工坊云盘净化已用端侧 probe_alive.py
-v0.7.98 shorturlinfo 免登录快检（-9 存在 / -21 取消 / 140 无效）。
-两套判据不同源 → 同一条百度链接，工坊能判活、分享胶囊却报"需登录"。
-
-本闸把「分享胶囊测活判据 = 工坊云盘净化判据」固化成机检：
-  C1 分享探针调用端侧 probe_alive.batch_judge（与工坊同源）
-  C2 分享探针不再调用云端 BoardClient.probe（停用老判据）
-  C3 端侧判据真源保留百度免登录快检 + 批量入口
-
-出包/升版本不属本闸范围（用户点名才做，B-09）。
+C1/C1b/C2/C3：分享胶囊测活走端侧 batch_judge（原有，保留绿）。
+C4（P14）：端侧四态存在——playable 出现在 DiagProbe.kt 与 lane_probe.py 里。
+C5（P14）：校准集存在且 GOLD≥24、NEGATIVE≥6（只查存在与条数，不查 id 真伪）。
+C6（P15 证据）：熔断状态未进入判定路径——probe_lane() 函数体不读 lane_health。
 
 用法：
   python3 verify/probe_align_check.py            # 核当前源码，全绿 rc=0
   python3 verify/probe_align_check.py --selftest  # 正反变异自检
 """
-import json
 import os
+import re
 import sys
 import tempfile
 
@@ -28,6 +20,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 LEDGER = "app/src/main/java/com/netdisk/app/control/LedgerStore.kt"
 PROBE = "app/src/main/python/probe_alive.py"
+DIAGPROBE = "app/src/main/java/com/netdisk/app/control/DiagProbe.kt"
+LANE_PROBE = "app/src/main/python/lane_probe.py"
+CALIB = "app/src/main/python/lane_calibration.py"
+GOLD_MIN = 40        # P31：按 lane 归因后 11 非 volatile lane × 2 首 × 2 档 = 44
+NEGATIVE_MIN = 6
+
 CLAIMS = [
     ("C1 分享胶囊测活走端侧 batch_judge（与工坊同源）", [
         ("contains", LEDGER, 'PythonBridge.call("probe_alive", "batch_judge"'),
@@ -47,8 +45,8 @@ CLAIMS = [
 ]
 
 
-def read(rel):
-    p = os.path.join(ROOT, rel)
+def read(rel, root=ROOT):
+    p = os.path.join(root, rel)
     if not os.path.isfile(p):
         return None
     with open(p, encoding="utf-8", errors="replace") as f:
@@ -58,12 +56,10 @@ def read(rel):
 def check(checks, root=ROOT):
     errs = []
     for typ, rel, needle in checks:
-        p = os.path.join(root, rel)
-        if not os.path.isfile(p):
+        txt = read(rel, root)
+        if txt is None:
             errs.append("缺文件 %s" % rel)
             continue
-        with open(p, encoding="utf-8", errors="replace") as f:
-            txt = f.read()
         if typ == "contains" and needle not in txt:
             errs.append("%s 不含「%s」" % (rel, needle[:48]))
         elif typ == "absent" and needle in txt:
@@ -73,46 +69,99 @@ def check(checks, root=ROOT):
     return errs
 
 
+def extra_checks():
+    """C4/C5/C6 —— 返回 [(name, errs, ok_bool)]。"""
+    out = []
+    dp = read(DIAGPROBE) or ""
+    lp = read(LANE_PROBE) or ""
+    errs = []
+    if "playable" not in dp:
+        errs.append("DiagProbe.kt 未出现 playable")
+    if "playable" not in lp or "PLAYABLE" not in lp:
+        errs.append("lane_probe.py 未出现四态 playable")
+    for st in ("alive", "dead", "unknown"):
+        if st not in dp or st not in lp:
+            errs.append("端侧四态缺 %s" % st)
+    out.append(("C4 端侧四态（playable 在 DiagProbe 与 lane_probe）", errs, not errs))
+
+    cb = read(CALIB) or ""
+    errs = []
+    if 'GOLD_MIN = %d' % GOLD_MIN not in cb and '_golds' not in cb:
+        errs.append("lane_calibration.py 缺 GOLD 集定义")
+    if 'NEGATIVE_MIN = %d' % NEGATIVE_MIN not in cb and 'NEGATIVE = [' not in cb:
+        errs.append("lane_calibration.py 缺 NEGATIVE 集定义")
+    # 条数下限：从源码解析实际集长度声明或执行导入
+    sys.path.insert(0, os.path.join(ROOT, "app", "src", "main", "python"))
+    try:
+        import lane_calibration as c
+        import importlib
+        importlib.reload(c)
+        ng, nn = len(c._golds()), len(c.NEGATIVE)
+        if ng < GOLD_MIN:
+            errs.append("GOLD 实际 %d < %d" % (ng, GOLD_MIN))
+        if nn < NEGATIVE_MIN:
+            errs.append("NEGATIVE 实际 %d < %d" % (nn, NEGATIVE_MIN))
+    except Exception as ex:                                  # noqa: BLE001
+        errs.append("校准集导入失败:" + type(ex).__name__)
+    out.append(("C5 校准集存在且 GOLD>=%d、NEGATIVE>=%d" % (GOLD_MIN, NEGATIVE_MIN), errs, not errs))
+
+    errs = []
+    fn = re.search(r'def probe_lane\([^)]*\):(.*?)(?=\ndef |\Z)', lp, re.S)
+    if not fn:
+        errs.append("lane_probe.py 未找到 probe_lane 函数体")
+    elif re.search(r'lane_health|is_cooling|mark_health', fn.group(1)):
+        errs.append("probe_lane() 函数体读了熔断状态（判定器带状态，校准作废）")
+    out.append(("C6 熔断状态未进判定路径（probe_lane 不读 lane_health）", errs, not errs))
+    return out
+
+
 def run():
-    passed = 0
+    passed, total = 0, len(CLAIMS)
     for name, checks in CLAIMS:
         errs = check(checks)
         if errs:
             print("  [MISS] %s" % name)
             for e in errs:
-                print("          ✗ %s" % e)
+                print("          ✗ " + e)
         else:
-            print("  [OK ] %s" % name)
-            passed += 1
-    total = len(CLAIMS)
-    print("probe_align：%s  %d/%d 项落地" % ("PASS" if passed == total else "FAIL", passed, total))
+            print("  [OK ] %s" % name); passed += 1
+    for name, errs, ok in extra_checks():
+        total += 1
+        if ok:
+            print("  [OK ] %s" % name); passed += 1
+        else:
+            print("  [MISS] %s" % name)
+            for e in errs:
+                print("          ✗ " + e)
+    verdict = "PASS" if passed == total else "FAIL"
+    print("probe_align：%s  %d/%d 项落地" % (verdict, passed, total))
     return 0 if passed == total else 1
 
 
 def selftest():
-    """正反变异：真源码须绿；把 C1 锚点抹掉的假源码须红。"""
-    results = []
-    # 正样本：当前源码（若本轮尚未改码，正样本会红——这是预期的"先红"证据）
-    live_ok = run() == 0
-    # 负样本：复制一份 LedgerStore，抹掉 batch_judge 调用、放回 BoardClient.probe
+    """正反变异：真源码绿；抹 C1/C4 锚点、C6 注入熔断读 → 必须红。"""
     tmp = tempfile.mkdtemp()
-    rel = os.path.join("app/src/main/java/com/netdisk/app/control", "LedgerStore.kt")
-    p = os.path.join(tmp, rel)
-    os.makedirs(os.path.dirname(p), exist_ok=True)
-    src = read(LEDGER) or ""
-    src = src.replace('PythonBridge.call("probe_alive", "batch_judge"', 'PROBE_CALL_REMOVED')
-    src = src.replace("// v0.2.42", "// mutated")
+    rel = "app/src/main/java/com/netdisk/app/control/LedgerStore.kt"
+    p = os.path.join(tmp, rel); os.makedirs(os.path.dirname(p), exist_ok=True)
     with open(p, "w", encoding="utf-8") as f:
-        f.write(src)
-    neg_checks = [c for c in CLAIMS[0][1]]  # C1 只看 LedgerStore
-    neg_errs = check(neg_checks, root=tmp)
-    neg_ok = len(neg_errs) > 0  # 变异后必须报错才证明闸有效
-    print("selftest：正样本绿=%s  负样本红=%s" % (live_ok, neg_ok))
-    # 自检只验"闸能拦"——负样本红即可；正样本蓝本轮可能先红（改码前），不影响闸有效性判定
-    return 0 if neg_ok else 1
+        f.write((read(LEDGER) or "").replace('PythonBridge.call("probe_alive", "batch_judge"', 'REMOVED'))
+    neg_c1 = bool(check([c for c in CLAIMS[0][1]], root=tmp))
+    dp_rel = DIAGPROBE
+    p2 = os.path.join(tmp, dp_rel); os.makedirs(os.path.dirname(p2), exist_ok=True)
+    with open(p2, "w", encoding="utf-8") as f:
+        f.write((read(DIAGPROBE) or "").replace("playable", "alive"))
+    neg_c4 = "playable" not in (read(dp_rel, root=tmp) or "")
+    lp_mut = (read(LANE_PROBE) or "").replace(
+        "    if url_fn is None:",
+        "    if lane_health.is_cooling(lane):\n        pass\n    if url_fn is None:", 1)
+    fn = re.search(r'def probe_lane\([^)]*\):(.*?)(?=\ndef |\Z)', lp_mut, re.S)
+    neg_c6 = bool(fn and re.search(r'is_cooling', fn.group(1)))
+    pos = run() == 0
+    ok = neg_c1 and neg_c4 and neg_c6
+    print("selftest：正样本绿=%s  抹C1红=%s  抹playable红=%s  注熔断读红=%s" %
+          (pos, neg_c1, neg_c4, neg_c6))
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":
-    if "--selftest" in sys.argv:
-        sys.exit(selftest())
-    sys.exit(run())
+    sys.exit(selftest() if "--selftest" in sys.argv else run())

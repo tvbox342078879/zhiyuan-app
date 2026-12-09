@@ -1,0 +1,87 @@
+{
+  "version": "v0.2.61",
+  "desc": "音源测活终版45项（施工表-音源测活终版-20261209.md 单册唯一真源）：波1 LANES v2 16线+relay_get+单飞；波2 五通道救活(5sing/qq五通道/kuwo主备/kg cookie/netease验真)；波3 判定链(四态探针+按lane校准GOLD44+诊断页+align C4/C5+m3u8)；波4 调度(复用_SRC_HEALTH熔断+全冷却回退+档位钳制+物料缓存)；波5 遥测+LANES断言+lane矩阵+策略下发/单飞轮询。继承0.2.60音乐页可玩版全部功能。版本三联动0.2.61/code53",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.61/code53 + RELEASES 表顶占位行",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.61"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=53"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.61 | 53 |"},
+        {"type": "behavior", "cmd": "python3 verify/release_check.py", "expect_rc": 0, "expect_out": "版本机检：PASS"}
+      ]
+    },
+    {
+      "id": "C36",
+      "desc": "二级全屏页脱离滚动 Column 架构约束仍在（音乐页未触碰 MainActivity）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "var musicFullscreen by remember { mutableStateOf(false) }"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "onOpenMusic: () -> Unit"},
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "var musicOpen by remember"}
+      ],
+      "why_not_behavior": "架构约束为源码声明级，编译期 Kotlin 类型检查 + scripts/check_scroll.py 真跑已覆盖，真机导航待办"
+    },
+    {
+      "id": "P9P20P44",
+      "desc": "波1地基：LANES v2 16线 + relay_get 三通道 + 单飞原语判据",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "LANES = {"},
+        {"type": "contains", "file": "app/src/main/python/relay_lanes.py", "needle": "def _single_flight("},
+        {"type": "behavior", "cmd": "python3 -m pytest app/src/test/python/test_lanes.py app/src/test/python/test_relay_lanes.py -q", "expect_rc": 0, "expect_out": "14 passed"}
+      ]
+    },
+    {
+      "id": "P10P14",
+      "desc": "波3判定链：四态探针 + 按lane校准GOLD44 + align C4/C5 + m3u8判据",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/lane_probe.py", "needle": "def probe_lane("},
+        {"type": "behavior", "cmd": "python3 verify/probe_align_check.py", "expect_rc": 0, "expect_out": "probe_align：PASS  7/7"},
+        {"type": "behavior", "cmd": "python3 app/src/main/python/lane_calibration.py", "expect_rc": 0, "expect_out": "PASS  GOLD 44 条"}
+      ]
+    },
+    {
+      "id": "P15P19",
+      "desc": "波4调度层（复用_SRC_HEALTH熔断 / 全冷却回退 / 档位钳制 / 物料缓存）判据全绿",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/lane_health.py", "needle": "复用 music_shim._SRC_HEALTH"},
+        {"type": "behavior", "cmd": "python3 -m pytest app/src/test/python -q", "expect_rc": 0, "expect_out": "29 passed"}
+      ]
+    },
+    {
+      "id": "P32",
+      "desc": "诊断页 16 条 lane 矩阵全可见 + volatile 标记（含界滚动白名单）",
+      "checks": [
+        {"type": "behavior", "cmd": "python3 scripts/check_scroll.py", "expect_rc": 0, "expect_out": "check_scroll] PASS"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/DiagCenter.kt", "needle": "线路矩阵"}
+      ]
+    },
+    {
+      "id": "V-LYRIC",
+      "desc": "手气时间换歌词卡：复用 playing?.lyrics + miniPos 高亮 + 点行 seek（继承0.2.60未回退）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "val lyr = playing?.lyrics ?: emptyList()"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "hostPlayer?.seekTo(lyr[li].timeMs)"}
+      ],
+      "why_not_behavior": "继承0.2.60音乐页可玩版UI逻辑，源码声明级断言+编译期Kotlin类型检查已覆盖歌词卡复用playing?.lyrics与seekTo绑定；交互点行seek效果真机待用户验（adb无设备）。"
+    },
+    {
+      "id": "V-LIBRARY",
+      "desc": "曲库▾ 抽屉：盲盒漫游/登录插件收进展开态（继承0.2.60未回退）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "曲库▾"}
+      ],
+      "why_not_behavior": "继承0.2.60音乐页可玩版抽屉结构，源码声明级断言+编译期检查已覆盖；抽屉展开态交互真机待用户验（adb无设备）。"
+    },
+    {
+      "id": "V-HIDELANE",
+      "desc": "切换线按钮保持隐藏：手动选线 sourceExpanded 入口已清除 + 底栏留白保留",
+      "checks": [
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "切换线"}
+      ],
+      "why_not_behavior": "继承0.2.60的删除型约束（手动选线入口已清除），absent断言+ui_word_check反锁闸已覆盖；底栏留白视觉真机待用户验（adb无设备）。"
+    }
+  ],
+  "boundary": "音源测活终版45项：判定器 probe_lane() 无状态（不读熔断/缓存/竞速/不上报，C6机检固化），只答真假四态、同URL两次一致；有状态逻辑全在调度层。P15复用既有_SRC_HEALTH不新建第二套。songid 一律 search() 现场拿（不手填），校准按lane归因GOLD44（volatile不进），假阴性≤10%、假阳性=0。P39/P40策略层只改排序与上限、不改判定；disabled只提示更新不自毁停服。B-02多行为项挂真跑闸，架构/UI写why_not_behavior。三份证据：qq五通道首字节(fLaC/ftyp/\\xff\\fb)、5sing code1001→ok|206ID3、熔断未进判定路径(C6)。真机三项（安装/导航/音源实听）adb无设备，待用户测试后裁决。",
+  "previous": "v0.2.60"
+}

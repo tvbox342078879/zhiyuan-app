@@ -18,6 +18,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.netdisk.app.control.*
+import com.netdisk.app.bridge.PythonBridge
+import com.netdisk.app.core.OpResult
 import com.netdisk.app.core.Role
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -53,6 +55,11 @@ fun DiagCenterScreen(role: Role, license: com.netdisk.app.core.LicenseInfo, devi
     var report by remember { mutableStateOf("") }
     var deepResult by remember { mutableStateOf<DeepResult?>(null) }       // v0.2.36 当前模块深诊结果
     var deepModule by remember { mutableStateOf("") }                     // 正在深诊的模块名
+    var calib by remember { mutableStateOf<org.json.JSONObject?>(null) }  // P13 线路校准结果
+    var calibExpanded by remember { mutableStateOf(false) }               // P13 逐条证据折叠
+    var calibRunning by remember { mutableStateOf(false) }
+    var lanesMatrix by remember { mutableStateOf<org.json.JSONObject?>(null) } // P32 16条lane矩阵
+    var lanesExpanded by remember { mutableStateOf(false) }
     var diagQuick by remember { mutableStateOf(true) }   // 默认快速（只搜索），可切全链
     var authExpanded by remember { mutableStateOf(false) } // v0.2.38：授权区默认收起，主操作优先
     var rawExpanded by remember { mutableStateOf(false) }  // v0.2.38：原始 JSON 默认折叠
@@ -93,6 +100,43 @@ fun DiagCenterScreen(role: Role, license: com.netdisk.app.core.LicenseInfo, devi
             }
         }
     }
+
+    /** P13：线路校准 —— 走 lane_calibration.calibration_json，一次拿摘要+逐条证据。 */
+    fun runCalibration() {
+        if (busy || calibRunning) return
+        calibRunning = true
+        msg = "线路校准中（逐线 search 留证 + 判定内核复核，约数秒）…"
+        scope.launch {
+            val obj = withContext(Dispatchers.IO) {
+                try {
+                    val r = PythonBridge.call("lane_calibration", "calibration_json")
+                    val s = when (r) {
+                        is OpResult.Ok -> r.data
+                        else -> ""
+                    }
+                    if (s.isNotBlank()) org.json.JSONObject(s) else null
+                } catch (t: Throwable) { null }
+            }
+            calib = obj
+            calibRunning = false
+            msg = if (obj != null) "线路校准完成：${obj.optString("summary")}" else "线路校准失败（判据不可用）"
+        }
+    }
+
+    /** P32：16 条 lane 矩阵 —— 走 music_shim.lanes_json，全量可见 + volatile 标记。 */
+    fun loadLanesMatrix() {
+        scope.launch {
+            val obj = withContext(Dispatchers.IO) {
+                try {
+                    val r = PythonBridge.call("music_shim", "lanes_json")
+                    val s = when (r) { is OpResult.Ok -> r.data; else -> "" }
+                    if (s.isNotBlank()) org.json.JSONObject(s) else null
+                } catch (t: Throwable) { null }
+            }
+            lanesMatrix = obj
+        }
+    }
+    LaunchedEffect(Unit) { loadLanesMatrix() }
 
     fun genReport() {
         if (!authState.authorized) { msg = "请先输入授权码（或找作者要码）"; return }
@@ -160,14 +204,106 @@ fun DiagCenterScreen(role: Role, license: com.netdisk.app.core.LicenseInfo, devi
             }
         }
 
+        // ①b 线路校准（P13）：假阴性/假阳性/时间，点开看逐条证据（平台/音质/state/detail）
+        PanelCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("线路校准", style = MaterialTheme.typography.titleSmall, color = DiagPrimary,
+                        modifier = Modifier.weight(1f))
+                    TextButton(onClick = { runCalibration() }, enabled = !busy && !calibRunning) {
+                        Text(if (calibRunning) "校准中…" else if (calib == null) "跑一次" else "重跑", fontSize = 11.sp)
+                    }
+                }
+                if (calib != null) {
+                    val c = calib!!
+                    val fn = c.optInt("fn"); val fp = c.optInt("fp")
+                    val gold = c.optInt("gold"); val neg = c.optInt("negative")
+                    val pass = fp == 0 && gold > 0 && fn * 10 <= gold
+                    Text("假阴性 $fn/$gold · 假阳性 $fp/$neg · ${c.optString("summary").substringBefore("  GOLD")}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (pass) DiagOK else DiagBAD)
+                } else {
+                    DiagInfoHint("四态判定器的准绳：GOLD 44 条（11 条非 volatile lane×2 首×2 档）本该可播，NEGATIVE 6 条不可播。点「跑一次」复核。")
+                }
+                TextButton(onClick = { calibExpanded = !calibExpanded }, enabled = calib != null) {
+                    Text(if (calibExpanded) "收起逐条证据" else "展开逐条证据", fontSize = 11.sp)
+                }
+                if (calibExpanded && calib != null) {
+                    val arr = calib!!.optJSONArray("rows")
+                    Box(Modifier.fillMaxWidth().heightIn(max = 200.dp).background(Color(0xFFF6F3E8), RoundedCornerShape(10.dp))
+                        .padding(8.dp).verticalScroll(rememberScrollState())) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            if (arr != null) for (i in 0 until arr.length()) {
+                                val r = arr.optJSONObject(i) ?: continue
+                                val st = r.optString("state")
+                                val stColor = when (st) {
+                                    "playable" -> DiagOK; "alive" -> DiagWARN
+                                    "dead" -> DiagBAD; "unknown" -> Color.Gray
+                                    else -> Color.Gray
+                                }
+                                Text("${r.optString("type")} ${r.optString("lane")}/${r.optString("fmt")} " +
+                                    "songid=${r.optString("songid").ifBlank { "-" }} → ${r.optString("state")}",
+                                    fontSize = 10.sp, color = stColor)
+                                Text("  ${r.optString("detail")}", fontSize = 9.sp, color = Color.Gray)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ①c 线路矩阵（P32）：16 条 lane 全可见，volatile 有标记
+        PanelCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("线路矩阵", style = MaterialTheme.typography.titleSmall, color = DiagPrimary,
+                        modifier = Modifier.weight(1f))
+                    TextButton(onClick = { lanesExpanded = !lanesExpanded }, enabled = lanesMatrix != null) {
+                        Text(if (lanesExpanded) "收起" else "展开全部", fontSize = 11.sp)
+                    }
+                }
+                if (lanesMatrix == null) {
+                    DiagInfoHint("16 条取链线路加载中…")
+                } else {
+                    val m = lanesMatrix!!
+                    val rows = m.optJSONArray("rows")
+                    val volCnt = (0 until (rows?.length() ?: 0)).count { rows?.optJSONObject(it)?.optBoolean("volatile") == true }
+                    Text("共 ${m.optInt("total")} 条 · 其中 $volCnt 条 volatile（波动线路，不进校准基线）",
+                        style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                    if (lanesExpanded && rows != null) {
+                        Box(Modifier.fillMaxWidth().heightIn(max = 220.dp).background(Color(0xFFF6F3E8), RoundedCornerShape(10.dp))
+                            .padding(8.dp).verticalScroll(rememberScrollState())) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                for (i in 0 until rows.length()) {
+                                    val r = rows.optJSONObject(i) ?: continue
+                                    val vol = r.optBoolean("volatile")
+                                    val fmts = (0 until (r.optJSONArray("formats")?.length() ?: 0))
+                                        .joinToString("/") { r.optJSONArray("formats")!!.optString(it) }
+                                    Text("${r.optString("platform")}/${r.optString("lane")} " +
+                                        "[${r.optString("kind")}] $fmts" +
+                                        (if (vol) " · volatile" else "") +
+                                        (if (r.optString("note").isNotBlank()) " · ${r.optString("note")}" else ""),
+                                        fontSize = 10.sp,
+                                        color = if (vol) DiagWARN else DiagOK)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // ② 深诊下钻面板（v0.2.38：结论卡片化置顶，原始 JSON 折叠——不再让一屏 raw 淹没结论）
         if (deepResult != null) {
             val d = deepResult!!
             val conclusionColor = when (d.state) {
-                "alive" -> DiagOK
-                "dead" -> DiagBAD
-                "skip" -> Color.Gray
-                else -> DiagWARN
+                "playable" -> DiagOK        // P11 四色：可播放绿
+                "alive" -> DiagWARN         // 端点存活黄
+                "unknown" -> Color.Gray     // 无法判定灰
+                "dead" -> DiagBAD           // 失效红
+                else -> Color.Gray
             }
             PanelCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

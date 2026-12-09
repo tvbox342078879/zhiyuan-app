@@ -8,6 +8,7 @@
 
 | 版本 | code | 日期 | 做了什么 · 为什么 | APK | md5 | 机检 |
 |---|---|---|---|---|---|---|
+| 0.2.61 | 53 | 2026-12-09 | 音源测活终版45项：波1 LANES v2 16线+relay_get三通道+单飞；波2 救活五通道(5sing竖线#编码/qq五通道/kuwo主备真rid/kg cookie区分/netease换可用端点)；波3 判定链四态探针+按lane校准GOLD44+align C4/C5+m3u8；波4 调度复用_SRC_HEALTH不新建第二套+全冷却回退+档位钳制+物料缓存；波5 遥测+lane矩阵volatile标记+策略policy.json/单飞轮询。判定器无状态铁律不破。判据 pytest29/29 align7/7 calibration GOLD44 check_scroll 编译rc=0 | i安-v0.2.61-音源测活终版-debug.apk | ce58f66319ab78722df7a0933c8387c0 | ⏳ |
 | 0.2.60 | 52 | 2026-12-09 | 音乐页可玩版(骨架v0.3.0基础上)：切换线按钮隐藏、手气时间换歌词卡(playing?.lyrics+miniPos+seekTo，点行seek/±1行高亮/⌃全词进原歌词页)、盲盒漫游与登录插件收进曲库▾抽屉；榜单/六平台/随机/全量/登录插件功能原样保留仅换槽位。含骨架三锚点(contentPadding bottom=96dp/第四格全部/pickAliveBoard)。仅改MusicScreen.kt +325/-254，未动OrderStore/业务逻辑。从 wip/music-skeleton-v030 编出，区别于 main 的 0.2.58(无骨架)。判据C1-C36+V-LYRIC/V-LIBRARY/V-HIDELANE | i安-v0.2.60-音乐主页骨架-debug.apk | cdf7a3faebd3df90efba7fd59680b176 | ⏳ |
 | 0.2.58 | 51 | 2026-12-07 | infinity 第二次同栈崩溃架构根治：musicFullscreen 提升到 AppShell 顶层，MusicScreen 在滚动 Column 之外渲染拿有限屏高（旧实现埋在工坊 tab 的 verticalScroll 内，内部 return 切不断 infinite 约束）。判据C1-C36 | i安-v0.2.58-infinity架构根治-debug.apk | 8687743fba3635fe6c701374e0b6fe96 | ⏳ |
 | 0.2.57 | 50 | 2026-12-07 | infinity 崩溃根治：移除展开态播放框内部 verticalScroll，改普通 Column 随根 LazyColumn 整体滚动。判据C1-C35 | i安-v0.2.57-infinity崩溃根治-debug.apk | ce72dd1a965d0bf1357568e032818cff | ✅全绿 |

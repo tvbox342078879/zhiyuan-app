@@ -31,6 +31,7 @@ music_shim.py — 取链内核：多源 fallback（搜歌 -> 逐源取链 -> 可
  隔离：本模块只读网络，不写任何文件、不碰知源其他模块。
 """
 import sys
+import os
 import json
 import html as _html
 import time as _time
@@ -51,6 +52,152 @@ RETRIES = 3
 MIGU_UA = "Android_migu/7.41.13 okhttp/3.12.13"
 MIGU_CHANNEL = "0146832"
 MIGU_VERSION = "7.41.13"
+
+# ── P42 档位上限钳制（洛雪19.js:1355-1361 取证，13 档）─────────────────────
+# 未知档不降级：rq/cap 任一不在表 → 原样透传（避免误伤新增音质）。
+# 只影响「去哪取」，不碰四态判定（施工表红线10：策略层不改判定结果）。
+_QUALITY_RANK = {
+    "standard": 0, "128k": 1, "192k": 2, "320k": 3, "flac": 4, "hires": 5,
+    "flac24bit": 6, "dolby": 7, "atmos": 7, "atmos_plus": 7, "jyeffect": 7,
+    "sky": 7, "jymaster": 8, "master": 8,
+}
+# 档位别名归一（供钳制比较；不改写返回值，仅比较用）
+_QUALITY_ALIAS = {"pq": "320k", "hq": "320k", "sq": "flac", "lr": "flac24bit",
+                  "exhigh": "320k", "lossless": "flac", "higher": "flac"}
+
+
+def _cap_quality(q, cap):
+    """P42：返回 (实际取档, 是否被钳制)。未知档或未知上限 → 原样不降级。
+    q=用户请求档，cap=策略/源上限。用户档 > cap 才降到 cap；相等/更低保持。
+    被钳制时调用方在 detail 标注 quality_capped（非整条失败，白丢活线）。
+    """
+    qn = _QUALITY_ALIAS.get(str(q or "").lower(), str(q or "").lower())
+    cn = _QUALITY_ALIAS.get(str(cap or "").lower(), str(cap or "").lower())
+    if not cap or qn not in _QUALITY_RANK or cn not in _QUALITY_RANK:
+        return q, False                      # 未知档原样透传，不降级
+    if _QUALITY_RANK[qn] > _QUALITY_RANK[cn]:
+        return cap, True
+    return q, False
+
+
+# ── P39/P40 策略下发层（洛雪19.js:1347-1478 取证）────────────────────────
+# 只改排序与上限，不改判定（P10 铁律不破）；disabled 只提示更新、不自毁停服。
+POLICY_PATH = os.environ.get("MUSIC_POLICY_PATH", "") or os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "policy.json")
+_POLICY_TTL_S = 24 * 3600
+_policy = {"maxQuality": "", "disabled": False, "priority": {}, "version": "",
+           "fetched_at": 0.0, "source": ""}
+
+
+def _load_policy():
+    """从 policy.json 载入策略；带 fetched_at，超 24h 视为失效但仍可用旧值（stale）。
+    返回 _policy（全局）。文件不存在/损坏 → 保持默认，不抛。
+    """
+    global _policy
+    try:
+        with open(POLICY_PATH, encoding="utf-8") as f:
+            d = json.load(f)
+        if isinstance(d, dict):
+            _policy.update({k: d[k] for k in ("maxQuality", "disabled", "priority", "version",
+                                              "fetched_at", "source") if k in d})
+    except Exception:                                        # noqa: BLE001
+        pass
+    return _policy
+
+
+def policy_stale():
+    """策略是否过期（>24h）。过期仍可用旧值，只提示更新、不自毁停服。"""
+    fa = _policy.get("fetched_at") or 0.0
+    return bool(fa) and (_time.time() - fa) > _POLICY_TTL_S
+
+
+def _save_policy(d):
+    """落盘策略（P39 授权）；写入 _policy 并持久化，fetched_at 自动补当前时间。"""
+    global _policy
+    d = dict(d or {})
+    d.setdefault("fetched_at", _time.time())
+    _policy.update({k: d[k] for k in ("maxQuality", "disabled", "priority", "version",
+                                      "fetched_at", "source") if k in d})
+    try:
+        with open(POLICY_PATH, "w", encoding="utf-8") as f:
+            json.dump(_policy, f, ensure_ascii=False)
+    except Exception:                                        # noqa: BLE001
+        pass                                                  # 落盘失败不影响内存态
+    return _policy
+
+
+def _policy_disabled():
+    """P39：策略禁用（只提示更新，不自毁停服）。宽松解析 bool/数字/字符串。"""
+    v = _policy.get("disabled")
+    if isinstance(v, bool):
+        return v
+    if isinstance(v, (int, float)):
+        return v != 0
+    return str(v or "").lower() in ("1", "true", "yes", "on")
+
+
+def _apply_priority(candidates, platform):
+    """P39：候选排序过策略 priority（未记录接口排尾、无数据保持原序）。
+    candidates 为 lane_id 或 (lane_id, fn) 列表；priority[platform] 是有序 lane 名数组。
+    """
+    order = (_policy.get("priority") or {}).get(platform)
+    if not order or not isinstance(order, list):
+        return list(candidates)
+    rank = {name: i for i, name in enumerate(order)}
+    def key(x):
+        name = x[0] if isinstance(x, (tuple, list)) else x
+        return (rank.get(str(name), len(rank)),)
+    return sorted(candidates, key=key)
+
+
+# ---- P40 策略轮询：单飞 + no_notify + 失败去重 ----
+_POLICY_FAILS = 0                 # 连续失败次数
+_POLICY_POLL_STOPPED = False      # 连续 3 次失败停止轮询（恢复时不补发历史）
+_POLICY_DIAG = []                 # diag 提示（面板悬停可见，不刷屏）
+
+
+def fetch_policy(endpoint, get_fn=None, force=False):
+    """P40：策略拉取走 P44 单飞；第二次起带 no_notify=1（不吞管理员推送）；
+    连续失败 3 次停止轮询并写 diag；恢复时不补发历史消息。失败只上报一次。
+    返回 (policy_dict, meta)；meta 含 no_notify / stopped / diag。
+    """
+    global _POLICY_FAILS, _POLICY_POLL_STOPPED
+    if _POLICY_POLL_STOPPED and not force:
+        return _policy, {"no_notify": True, "stopped": True, "diag": list(_POLICY_DIAG)}
+    import relay_lanes as rl
+
+    def _do():
+        global _POLICY_FAILS, _POLICY_POLL_STOPPED
+        no_notify = _POLICY_FAILS > 0 or bool(_policy.get("fetched_at"))  # 首次 False，之后 True
+        if get_fn is None:
+            def get_fn_inner():
+                sep = "&" if "?" in endpoint else "?"
+                u = endpoint + sep + urllib.parse.urlencode({"no_notify": 1 if no_notify else 0})
+                req = urllib.request.Request(u, headers={"User-Agent": UA_WEB})
+                return json.loads(urllib.request.urlopen(req, timeout=8).read().decode("utf-8", "replace"))
+            getter = get_fn_inner
+        else:
+            getter = get_fn
+        try:
+            d = getter() or {}
+        except Exception:                                    # noqa: BLE001
+            d = None
+        if not isinstance(d, dict) or not d:
+            _POLICY_FAILS += 1
+            if _POLICY_FAILS == 1:                           # 失败只上报一次（去重）
+                _POLICY_DIAG.append("策略拉取失败（用旧值）")
+            if _POLICY_FAILS >= 3 and not _POLICY_POLL_STOPPED:
+                _POLICY_POLL_STOPPED = True
+                _POLICY_DIAG.append("策略连续失败3次，停止轮询（旧值仍可用）")
+            return _policy, {"no_notify": no_notify, "stopped": _POLICY_POLL_STOPPED,
+                             "diag": list(_POLICY_DIAG), "ok": False}
+        _POLICY_FAILS = 0
+        _POLICY_POLL_STOPPED = False
+        _save_policy(d)                                      # 成功落盘（带 fetched_at）
+        return _policy, {"no_notify": no_notify, "stopped": False,
+                         "diag": list(_POLICY_DIAG), "ok": True}
+
+    return rl._single_flight("policy_fetch", _do)
 
 
 # ── P2 v0.2.52：音源登录 Cookie 注入（有 Cookie 走登录态、无则回落匿名）────────────
@@ -294,16 +441,26 @@ def _kugou_search(kw, page=1):
 
 
 def _kugou_url(songid):
+    """酷狗取链（P34）：按域名取登录 Cookie，非空带 Cookie 头；无 cookie 行为一字不变。
+    detail 区分「需要付费（无 cookie）」与「需要付费（cookie 无效）」——
+    判据：无 cookie 时 4 首结果与基线逐条一致（孤勇者伴奏 ok，其余 3 首 ERR|需要付费）。"""
     u = "http://m.kugou.com/app/i/getSongInfo.php?" + urllib.parse.urlencode(
         {"cmd": "playInfo", "hash": songid})
+    h = {"User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X)",
+         "Referer": "http://m.kugou.com/"}
+    ck = _cookie_for("http://m.kugou.com/")                # P34：显式按域名取 cookie
+    if ck:
+        h["Cookie"] = ck
     try:
-        j = _get_json(u, {"User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X)",
-                          "Referer": "http://m.kugou.com/"})
+        j = _get_json(u, h)
     except Exception as e:                                   # noqa: BLE001
         return "UNKNOWN|kugou songinfo 失败: %s" % str(e)[:70]
     err = str(j.get("error") or "")
     link = str(j.get("url") or "")
     if err or not link.startswith("http"):
+        if "付费" in err or "pay" in err.lower():
+            # 有 cookie 仍付费 → cookie 无效；无 cookie → 基线原样（一字不变）
+            return "ERR|kugou 需要付费（cookie 无效）" if ck else "ERR|kugou 需要付费"
         return "ERR|kugou %s" % (err or "未返回直链")
     return "ok|" + link
 
@@ -364,7 +521,7 @@ def _kuwo_search(kw, page=1):
 def _fivesing_search(kw, page=1):
     """5sing 单曲搜索（music-lib/fivesing/song.go，2026-12-06 实测）。
     type=0 是单曲（type=1 是歌单，返回 songListId 无 songid——旧版 bug 根因）。
-    字段：songId/songName/singer/typeEname(yc|fc|bz)，songid 带 '|type' 供取链拆用。"""
+    字段：songId/songName/singer/typeEname(yc|fc|bz)，songid 带 '#type' 供取链拆用（P30：# 不被 TSV clean() 洗掉）。"""
     u = "http://search.5sing.kugou.com/home/json?" + urllib.parse.urlencode(
         {"keyword": kw, "sort": "1", "page": str(page), "filter": "0", "type": "0"})
     try:
@@ -384,7 +541,7 @@ def _fivesing_search(kw, page=1):
         title = re.sub(r"<[^>]+>", "", str(it.get("songName") or ""))
         artist = re.sub(r"<[^>]+>", "", str(it.get("singer") or ""))
         out.append({"platform": "5sing", "name": title, "artist": artist,
-                    "songid": sid + "|" + stype, "pic": "", "copyrightId": "",
+                    "songid": sid + "#" + stype, "pic": "", "copyrightId": "",
                     "resourceType": stype, "album_id": ""})
     return out
 
@@ -546,16 +703,31 @@ _NE_HEADERS = {"User-Agent": UA_WEB, "Referer": "https://music.163.com/",
 
 
 def _netease_search(kw, page=1):
-    """网易云搜索 -> list[{platform,name,artist,songid,...}]。风控/失败返回 []（三态如实）。"""
-    body = _ne_weapi({"s": kw, "type": 1, "offset": (page - 1) * 20,
-                      "limit": 20, "csrf_token": ""})
+    """网易云搜索 -> list[{platform,name,artist,songid,...}]。风控/失败返回 []（三态如实）。
+    P33 验真：本机代理下 weapi 回空 body（JSONDecodeError），但 api/search/get/web 端点
+    实测 code=200/20 首（2026-12-09）。改为主用 web 端点、weapi 降为回退——按「保留真实
+    可用的」原则，不把本机测不出写成线路死。两通道都失败才返回 []。
+    """
+    d = None
+    # 主用：明文 web 端点（本机代理实测可用）
     try:
-        req = urllib.request.Request("https://music.163.com/weapi/search/get",
-                                     data=body, headers=_NE_HEADERS)
+        u = "https://music.163.com/api/search/get/web?" + urllib.parse.urlencode(
+            {"s": kw, "type": 1, "offset": (page - 1) * 20, "limit": 20})
+        req = urllib.request.Request(u, headers=dict(_NE_HEADERS, Referer="https://music.163.com/"))
         d = json.loads(urllib.request.urlopen(req, timeout=TIMEOUT).read().decode("utf-8", "replace"))
     except Exception:                                        # noqa: BLE001
-        return []
-    if d.get("code") != 200:
+        d = None
+    # 回退：weapi 加密端点
+    if not d or d.get("code") != 200:
+        try:
+            body = _ne_weapi({"s": kw, "type": 1, "offset": (page - 1) * 20,
+                              "limit": 20, "csrf_token": ""})
+            req = urllib.request.Request("https://music.163.com/weapi/search/get",
+                                         data=body, headers=_NE_HEADERS)
+            d = json.loads(urllib.request.urlopen(req, timeout=TIMEOUT).read().decode("utf-8", "replace"))
+        except Exception:                                    # noqa: BLE001
+            return []
+    if not d or d.get("code") != 200:
         return []   # -462 风控 等：真阴性/无法判定，均不伪造
     songs = (d.get("result") or {}).get("songs") or []
     out = []
@@ -655,11 +827,90 @@ def _kuwo_url(songid, want="flac"):
     return last or "UNKNOWN|kuwo 取链无响应"
 
 
+def _kuwo_url_fallback(songid, want="flac"):
+    """酷我备域（P17，nmobi.kuwo.cn）：主域 mobi.kuwo.cn DNS/连接层失败时切此域。
+    与主域同源同数据、域名不同；实测两域均能对真 rid 出 playable。
+    4xx/5xx 不切（那是接口问题，非域名问题）——由 lane_probe 的取链层判。"""
+    import random
+    user = "C_APK_fb_%d%d" % (int(_time.time() * 1000000) % 100000000000, random.randint(0, 999999))
+    order = ["128kmp3", "320kmp3", "flac", "2000kflac"]
+    if want == "320":
+        order = ["320kmp3", "128kmp3", "flac", "2000kflac"]
+    elif want in ("flac", "hifi"):
+        order = ["2000kflac", "flac", "320kmp3", "128kmp3"]
+    last = ""
+    for br in order:
+        q = {"f": "web", "source": "kwplayercar_ar_6.0.0.9_B_jiakong_vh.apk",
+             "from": "PC", "type": "convert_url_with_sign", "br": br,
+             "rid": str(songid), "user": user}
+        u = "https://nmobi.kuwo.cn/mobi.s?" + urllib.parse.urlencode(q)
+        try:
+            j = _get_json(u, {"User-Agent": "Mozilla/5.0"})
+        except Exception as e:                               # noqa: BLE001
+            last = "UNKNOWN|kuwo备域请求失败: %s" % str(e)[:60]
+            continue
+        link = str((j.get("data") or {}).get("url") or "")
+        if link.startswith("http"):
+            return "ok|" + link
+        last = "ERR|kuwo备域 %s 未返回直链" % br
+    return last or "UNKNOWN|kuwo备域无响应"
+
+
+def _qq_url(songid, *args, **kwargs):
+    """兼容旧签名：转发到五通道选路（P27）。"""
+    return _qq_url_channels(songid)
+
+
+def _qq_url_channels(songid, fmt="flac"):
+    """P27 QQ 五通道取链（含 P21）：按施工表顺序选路，取首个真出链的通道。
+    顺序 vkeys(flac) → s01s(flac/m4a) → cyapi(m4a) → yuafeng(mp3) → mcp(flac/mp3)。
+    按 fmt 过滤可用档位后取前 2 条优先；全失败按 state 优先级返回：UNKNOWN（无法判定）
+    优先于 ERR（明确失败），不伪造直链。四态判定归 lane_probe，本函数只选路。
+    2026-12-09 五通道实测全部 ok| + 206（fLaC/ftyp/\\xff\\fb），见施工表证据①。
+    """
+    channels = [
+        ("qq_vkeys", {"flac", "320k", "flac24bit"}),
+        ("qq_s01s", {"flac", "m4a", "320k"}),
+        ("qq_cyapi", {"m4a", "320k"}),
+        ("qq_yuafeng", {"mp3", "128k", "320k"}),
+        ("qq_mcp", {"flac", "mp3", "320k"}),
+    ]
+    cfg = LANES.get("qq", {}).get("lanes", [])
+    fn_by_lane = {c["lane"]: c["fn"] for c in cfg}
+    fmt = (fmt or "flac").lower()
+    wanted = [(lane, fn_by_lane[lane]) for lane, fmts in channels
+              if lane in fn_by_lane and (fmt in fmts or fmt in ("pq", "hq", "standard"))]
+    if not wanted:
+        wanted = [(lane, fn_by_lane[lane]) for lane, _ in channels if lane in fn_by_lane]
+    last_unknown = ""
+    last_err = ""
+    for lane, fn in wanted:              # 全遍历：打死前两条自动降到末条（施工表 P27）
+        try:
+            r = fn(str(songid), fmt)
+        except Exception as e:                               # noqa: BLE001
+            r = "UNKNOWN|%s 取链异常:%s" % (lane, type(e).__name__)
+        if isinstance(r, str) and r.startswith("ok|"):
+            return r
+        if isinstance(r, str) and r.startswith("UNKNOWN|"):
+            last_unknown = r
+        else:
+            last_err = r or ("ERR|%s 无结果" % lane)
+    # 全失败按 state 优先级：UNKNOWN（无法判定，不冤枉线路）优先于 ERR
+    if last_unknown:
+        return last_unknown
+    return last_err or "ERR|QQ 五通道均无有效直链"
+
+
 def _fivesing_url(songid, songtype="bz"):
-    """5sing 取链（music-lib/fivesing fetchAudioLinks，2026-12-06 本沙箱实测 code=1000）。
-    mobileapi getSongUrl + 仅 UA 匿名可取 sq/hq/lq 三档，各带 backup 兜底。
-    songid 可从搜索/歌单解析得到；songtype 为 yc/fc/bz。
+    """5sing 取链（P30 修复）：songid 内部用 `#` 分隔 songtype（避免 TSV 的 clean() 洗掉竖线）。
+    本函数同时认 `#` 与 `|` 及已拆好的纯 id——这是 P30 唯一改动点。
     返回 'ok|直链' / 'ERR|...' / 'UNKNOWN|...'。"""
+    raw = str(songid)
+    if "#" in raw or "|" in raw:
+        sep = "#" if "#" in raw else "|"
+        sid, _, st = raw.partition(sep)
+        if sid:
+            songid, songtype = sid, (st or songtype)
     u = "http://mobileapi.5sing.kugou.com/song/getSongUrl?" + urllib.parse.urlencode(
         {"songid": str(songid), "songtype": songtype})
     try:
@@ -1083,10 +1334,14 @@ def url_auto(platform, songid, copyright_id="", resource_type="2", album_id="", 
     多源 fallback 的核心判定在 url_best：本函数处理指定源。
     """
     platform = (platform or "").lower()
+    if _policy_disabled():                       # P39：策略禁用只提示更新，首行返回（不自毁停服）
+        return "ERR|policy_disabled"
     if platform == "migu":
         return _migu_url(songid, copyright_id, tone, resource_type)
     if platform == "kugou":
         return _kugou_url(songid)
+    if platform == "qq":                        # P27：QQ 五通道（按 fmt 选前2，全失败按 state 优先级返回）
+        return _qq_url_channels(songid, tone)
     if platform == "qianqian":                  # P1：千千取链走酷狗同源 hash
         return _kugou_url(songid)
     if platform == "missevan":                  # P1：猫耳 m3u8/音频
@@ -1098,7 +1353,16 @@ def url_auto(platform, songid, copyright_id="", resource_type="2", album_id="", 
         sid, _, stype = str(songid).partition("|")
         return _fivesing_url(sid, stype or "bz")
     if platform == "netease":
-        return _netease_url(songid)
+        # P33：官方 eapi 本机代理常回空/风控；失败回退已验真的 mcp_wy relay（206 fLaC/ID3）。
+        # 取链层回退不影响判定器无状态铁律（probe_lane 只答真假、不读这里）。
+        r = _netease_url(songid)
+        if isinstance(r, str) and r.startswith("ok|"):
+            return r
+        import relay_lanes as _rl
+        rr = _rl.relay_get("mcp_wy", params={"id": str(songid)})
+        if isinstance(rr, str) and rr.startswith("ok|"):
+            return rr
+        return r   # 两条都失败：如实返回官方错误（不伪造）
     if platform == "gray":
         return _gray_url(songid, resource_type, copyright_id)  # resource_type=time, copyright_id=sign
     return "ERR|未知平台: %s" % platform
@@ -1735,6 +1999,96 @@ def self_check():
     return "OK|music_shim 自检通过（单源+多源+逐环自愈+具体原因补强）"
 
 
+# ===========================================================================
+# 音源测活终版 · LANES v2（施工表 §二，16 条 lane，取代旧 8 条版）
+# ---------------------------------------------------------------------------
+# 结构：LANES[platform] = {id_kind, search, lanes:[{lane,kind,fn,formats,volatile}]}
+# - id_kind 归 lane 不归 platform（施工表 §二纪律）；
+# - qianqian 是 kugou 同后端同 hash 的别名，只留 search 标签，不建 lane；
+# - volatile 通道参与竞速但排序靠后、不进 GOLD（O5 规则）；
+# - 中转 fn 走 relay_lanes.relay_get（P20），不自建 lx 宿主、不抄伪装 UA。
+# 判据：app/src/test/python/test_lanes.py（P9/P23/P25）。
+# ===========================================================================
+def _relay_fn(host, path=None):
+    """生成 relay 取链 fn(songid, fmt) -> 'ok|url'（P20/P27 通道统一入口）。"""
+    import relay_lanes as rl
+    def fn(songid, fmt="320k"):
+        return rl.relay_get(host, params={"id": str(songid)}, json_path=path)
+    fn.__name__ = "relay_" + host
+    return fn
+
+
+def _mcp_raw_fn(host):
+    """mcp 系列：服务端已 302 跟链并直接出音频流，取最终 URL（__final_url__）。"""
+    import relay_lanes as rl
+    def fn(songid, fmt="320k"):
+        return rl.relay_get(host, params={"id": str(songid)}, json_path="__final_url__")
+    fn.__name__ = "mcp_" + host
+    return fn
+
+
+LANES = {
+    "migu": {"id_kind": "mg_id", "search": _migu_search, "lanes": [
+        {"lane": "migu_official", "kind": "official", "fn": _migu_url,
+         "formats": ["128k", "320k", "flac"], "volatile": False},
+    ]},
+    "kuwo": {"id_kind": "kw_rid", "search": _kuwo_search, "lanes": [
+        {"lane": "kuwo_official", "kind": "official", "fn": _kuwo_url,
+         "formats": ["128k", "320k", "flac"], "volatile": False},
+        {"lane": "kuwo_nmobi", "kind": "official", "fn": _kuwo_url_fallback,
+         "formats": ["128k", "320k", "flac"], "volatile": False},
+        {"lane": "kuwo_mcp", "kind": "relay", "fn": _mcp_raw_fn("mcp_kw"),
+         "formats": ["128k", "flac"], "volatile": True},
+    ]},
+    "qq": {"id_kind": "qq_mid", "search": _qq_search, "lanes": [
+        {"lane": "qq_vkeys", "kind": "relay", "fn": _relay_fn("vkeys"),
+         "formats": ["flac"], "volatile": False},
+        {"lane": "qq_s01s", "kind": "relay", "fn": _relay_fn("s01s"),
+         "formats": ["flac", "m4a"], "volatile": False},
+        {"lane": "qq_cyapi", "kind": "relay", "fn": _relay_fn("cyapi"),
+         "formats": ["m4a"], "volatile": False},
+        {"lane": "qq_yuafeng", "kind": "relay", "fn": _relay_fn("yuafeng"),
+         "formats": ["mp3"], "volatile": False},
+        {"lane": "qq_mcp", "kind": "relay", "fn": _mcp_raw_fn("mcp_tx"),
+         "formats": ["flac", "mp3"], "volatile": True},
+    ]},
+    "netease": {"id_kind": "wy_id", "search": _netease_search, "lanes": [
+        {"lane": "wy_official", "kind": "official", "fn": _netease_url,
+         "formats": ["128k", "320k", "flac"], "volatile": False, "note": "待真机复测"},
+        {"lane": "wy_mcp", "kind": "relay", "fn": _mcp_raw_fn("mcp_wy"),
+         "formats": ["128k", "flac"], "volatile": True},
+    ]},
+    "kugou": {"id_kind": "kg_hash", "search": _kugou_search, "lanes": [
+        {"lane": "kg_official", "kind": "official", "fn": _kugou_url,
+         "formats": ["128k", "320k", "flac"], "volatile": False, "paid_gated": True},
+        {"lane": "kg_mcp", "kind": "relay", "fn": _mcp_raw_fn("mcp_kg"),
+         "formats": ["128k", "flac"], "volatile": True},
+    ]},
+    "5sing": {"id_kind": "site_id", "search": _fivesing_search, "lanes": [
+        {"lane": "5sing_official", "kind": "official", "fn": _fivesing_url,
+         "formats": ["128k", "320k", "flac"], "volatile": False},
+    ]},
+    "gray": {"id_kind": "site_id", "search": _gray_search, "lanes": [
+        {"lane": "gray_official", "kind": "relay", "fn": _gray_url,
+         "formats": ["flac"], "volatile": True},
+    ]},
+    "missevan": {"id_kind": "sound_id", "search": _missevan_search, "lanes": [
+        {"lane": "missevan_m3u8", "kind": "official", "fn": _missevan_url,
+         "formats": ["m3u8"], "volatile": False, "note": "待真机复测"},
+    ]},
+}
+
+
+def lanes_keys():
+    """返回 platform key 列表（稳定序，供端侧/判据消费）。"""
+    return list(LANES.keys())
+
+
+def all_lanes():
+    """返回全部 (platform, lane_cfg) 平铺列表（16 条）。"""
+    return [(p, ln) for p, cfg in LANES.items() for ln in cfg["lanes"]]
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "self_check"
     if cmd == "search":
@@ -1747,6 +2101,15 @@ if __name__ == "__main__":
     elif cmd == "url_auto":
         # url_auto <platform> <songid> [copyrightId] [resourceType] [albumId] [tone]
         print(url_auto(*sys.argv[2:]))
+    elif cmd == "lanes_json":
+        # P32：诊断页 lane 矩阵数据源（16 条全量，含 volatile 标记，不含 fn 对象）
+        rows = []
+        for platform, cfg in LANES.items():
+            for ln in cfg["lanes"]:
+                rows.append({"platform": platform, "lane": ln["lane"], "kind": ln.get("kind", ""),
+                             "id_kind": cfg.get("id_kind", ""), "formats": ln.get("formats", []),
+                             "volatile": bool(ln.get("volatile")), "note": ln.get("note", "")})
+        print(json.dumps({"total": len(rows), "rows": rows}, ensure_ascii=False))
     elif cmd == "url_best":
         # url_best <关键词> [歌手] [tone] [want]
         print(url_best(*sys.argv[2:]))

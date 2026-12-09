@@ -43,7 +43,7 @@ ALLOW = {
     ('MainActivity.kt', 'PurifyCleanDialog'):  (1, 'AlertDialog 独立窗口 + heightIn(max=360.dp) 有界滚动，不嵌 AppShell'),
     ('MainActivity.kt', 'InviteCenterDialog'): (1, 'Dialog 独立窗口'),
     ('ImLivePanel.kt', 'ImLivePanel'):         (1, '首页 tab 内 LazyColumn 自持滚动，首页不套外层 pageScroll'),
-    ('DiagCenter.kt', 'DiagCenterScreen'):     (2, '两处 Box(height=200/220.dp) 有界滚动，maxHeight 有限：诊断包预览 + i Music 诊断结果'),
+    ('DiagCenter.kt', 'DiagCenterScreen'):     (4, '四处 Box(heightIn(max=180/200/220.dp)) 有界滚动，maxHeight 有限：原始报告折叠 + P13 线路校准逐条证据 + P32 线路矩阵(220) + 诊断包预览；均不嵌 AppShell 外层（DiagCenter 是 AppShell 滚动 Column 的子页，内层 Box 拿有限高度）'),
     ('MusicScreen.kt', 'MusicScreen'):         (3, 'v0.2.58 架构根治：musicFullscreen 状态提升到 AppShell，MusicScreen 在滚动 Column 之外与 Box(fillMaxSize) 直接子级渲染、拿有限屏高（旧注释声称「本页 if(musicOpen){MusicScreen();return} 不嵌外层」是错误断言——内部 return 切不断宿主 verticalScroll 的 infinite 约束，两次真机崩溃实证）。本页全页单一 LazyColumn(fillMaxSize)+顶部区 item{}+三态 itemsIndexed 同槽（消除 weight 高度竞争）；队列与播客剧集 ModalBottomSheet 内 heightIn(max=420.dp) 有界；v0.2.57 移除展开态播放框内部 verticalScroll，展开态改普通 Column 随页面整体滚动'),
 }
 

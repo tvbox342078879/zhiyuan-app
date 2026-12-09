@@ -1,12 +1,12 @@
 {
-  "ver": "0.2.62",
-  "code": 54,
-  "apk_path": "/workspace/交付/i安-v0.2.62-音源测活UI修复-debug.apk",
-  "md5": "cf54f89e2e4d9108d78c484b69067963",
-  "size": 75860305,
+  "ver": "0.2.63",
+  "code": 55,
+  "apk_path": "/workspace/交付/i安-v0.2.63-歌词多源优化-debug.apk",
+  "md5": "7d8f5a3900b926a1478ac1ee3345bd87",
+  "size": 75876685,
   "ship_state": "COMPLETE",
   "可交付": true,
   "note": "机检通过，机器凭据 COMPLETE，可交付已验证",
-  "updated_at": 1796805879,
+  "updated_at": 1796807613,
   "not-for-release": true
 }

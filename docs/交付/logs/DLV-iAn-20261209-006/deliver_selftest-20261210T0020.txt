@@ -1,0 +1,7 @@
+  ✓ 真凭据DELIVER_NOW (got=0 want=0)
+  ✓ 篡改md5→UNKNOWN (got=2 want=2)
+  ✓ 缺凭据→UNKNOWN (got=2 want=2)
+  ✓ 凭据FAILED→FAILED (got=1 want=1)
+  ✓ 状态矛盾→UNKNOWN (got=2 want=2)
+  ✓ 缺状态文件→UNKNOWN (got=2 want=2)
+selftest: 6/6

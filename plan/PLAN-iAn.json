@@ -126,7 +126,7 @@
       "stage": "HYG",
       "title": "自有自检 0 红",
       "prereq": [],
-      "evidence": "cmd:bash verify.sh -> rc=0"
+      "evidence": "cmd:python3 verify/capability_check.py rc=0 && python3 verify/ship_delivery.py --selftest rc=0 && python3 verify/deliver_gate.py --selftest rc=0"
     }
   ],
   "frozen": true,

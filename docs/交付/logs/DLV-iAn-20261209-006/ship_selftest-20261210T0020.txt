@@ -1,0 +1,8 @@
+  [OK ] 真凭据+真APK       expect=COMPLETE got=COMPLETE
+  [OK ] rc!=0          expect=FAILED got=FAILED
+  [OK ] 无凭据            expect=UNKNOWN got=UNKNOWN
+  [OK ] md5 被改         expect=UNKNOWN got=UNKNOWN
+  [OK ] APK 丢失         expect=UNKNOWN got=UNKNOWN
+  [OK ] 按版本名自动找        /tmp/ship_delivery_st_pzrgayv4/ship_result_v999.json
+  [OK ] 找不到凭据          LOGDIR=/tmp/ship_delivery_st_pzrgayv4 下未找到 v0.0.0 凭据（试过去点名/带点名）
+ship_delivery selftest: 7/7

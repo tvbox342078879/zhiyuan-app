@@ -1,0 +1,37 @@
+  OK   T1 modes 三态齐全
+  OK   T1 平台 >=4（quark/uc/baidu/xunlei）
+  OK   T1 动作 15 项（v0.4.3 +压缩/解压；v0.7.95 +转存）
+  OK   T2 quark 重命名 native
+  OK   T2 quark 上传 native
+  OK   T2 uc 新建 native
+  OK   T3 baidu 分享 native（v0.1.6 已取证契约）
+  OK   T3 baidu 新建 native（v0.7.52 web 契约真身）
+  OK   T3 baidu 上传 web 降级
+  OK   T4 xunlei 删除 web 降级
+  OK   T4 未知平台 fail-closed web
+  OK   T5 set_capabilities 注入成功
+  OK   T5 shim quark 上传 native
+  OK   T5 shim baidu 新建 native
+  OK   T5 shim 未知平台 fail-closed web
+  OK   T5 _write_guard native 放行
+  OK   T5 _write_guard baidu 新建 native 放行
+  OK   T5 _write_guard web 返回 WEB| 降级（非硬禁 ERR|）
+  OK   T6 shim 入口接百度新建分流
+  OK   T6 百度新建契约 /api/create?a=commit
+  OK   T6 百度新建契约 channel=chunlei
+  OK   T6 百度新建契约 web=1
+  OK   T6 百度新建契约 app_id=250528
+  OK   T6 百度新建契约 bdstoken=
+  OK   T6 百度新建契约 clienttype=0
+  OK   T6 百度新建契约 'isdir': '1'
+  OK   T6 百度新建契约 'block_list'
+  OK   T6 百度新建契约 base + '/' + name
+  OK   T7 百度新建入口分流到真身并返回 ok
+  OK   T7 百度新建 URL 契约（/api/create）
+  OK   T7 百度新建参数契约
+  OK   T7 百度新建 path=完整路径（防 errno=2 回归）
+  OK   T7 百度新建 isdir=1
+  OK   T7 百度新建 block_list=[]
+  OK   T7 百度新建根目录归一（无双斜杠）
+  OK   T7 百度新建 errno=2 不吞码（真机那次）
+capability_check：PASS 36/36 三端同源语义一致

@@ -1,0 +1,18 @@
+===C2 四态判据命中(probe_engine._classify4)===
+playable#1 => state=playable detail=真出流 flac 8 字节 cause=
+playable#2 => state=playable detail=真出流 mp3/aac 7 字节 cause=
+alive   #1 => state=alive detail=接口活·参数不足：请输入歌曲id cause=参数/曲目无效
+alive   #2 => state=alive detail=回包含链接 cause=待解链
+unknown #1 => state=unknown detail=HTTP 403（需鉴权/反爬/限流） cause=反爬拦截
+unknown #2 => state=unknown detail=HTTP 429（需鉴权/反爬/限流） cause=反爬拦截
+dead    #1 => state=dead detail=HTTP 404 cause=资源已删除
+dead    #2 => state=dead detail=HTTP 410 cause=资源已删除
+===C3 熔断(3次失败→冷却600s→半开)===
+fail#1 ts=1796815255.829 streak=1 open_until_delta=-1796815255.8
+fail#2 ts=1796815255.829 streak=2 open_until_delta=-1796815255.8
+fail#3 ts=1796815255.829 streak=3 open_until_delta=600.0
+threshold=3 cooldown=600s rank_after=(3, 0, 0)
+halfopen rank=(3, 0, 0)
+recover ts=1796815255.829 streak=0 open_until=0.0 ok=1
+===C4 缓存二次取链耗时===
+miss=None 0.000001s | hit=ok|http://x/a.mp3 0.000033s | ratio=0.0x

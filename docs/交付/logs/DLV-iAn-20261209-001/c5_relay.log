@@ -1,0 +1,6 @@
+===C5 relay 实拉字节===
+vkeys ts=1796815256.315 0.22s => ok|http://ws.stream.qqmusic.qq.com/AI00001diEF43yBtZk.flac?guid=0&vkey=01FF936721E8FF26346A7EEDEDF29
+mcp_wy ts=1796815256.910 0.59s => ERR|relay mcp_wy json_path=url 无有效直链
+mcp_kw ts=1796815257.108 0.20s => ok|https://mcp.nianxinxz.com/share/ceshi/kw.php?id=0039MnYb0qxYhV&level=exhigh&type=mp3
+===C5 P44 单飞证据===
+并发6次调用 fn实际执行=1 结果集合={'VAL'} settle后再调=VAL

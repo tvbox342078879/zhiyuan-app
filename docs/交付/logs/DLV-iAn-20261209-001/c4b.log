@@ -1,0 +1,3 @@
+===C4b 同歌二次取链缓存命中(真实取链vs缓存)===
+首次取链 0.193s => ok|http://ws.stream.qqmusic.qq.com/AI00001diEF43yBtZk.flac?g
+二次命中 0.000068s hits+1 => ok|http://ws.stream.qqmusic.qq.com/AI00001diEF43yBtZk.flac?g | 加速比=2838x

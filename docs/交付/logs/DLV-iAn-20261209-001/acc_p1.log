@@ -1,0 +1,237 @@
+### 1_doctor
+  ✅ 异常分类 timeout → timeout (want timeout )
+  ✅ 异常分类 dns → dns (want dns )
+  ✅ 异常分类 invalid → invalid (want invalid )
+  ✅ 搜索有结果=alive → alive (want alive )
+  ✅ 搜索真阴性=alive → alive (want alive )
+  ✅ 搜索全失败=unknown → unknown (want unknown )
+  ✅ 搜索空词=fail → fail (want fail )
+  ✅ 搜索瘦接口 → alive (want alive )
+  ✅ 验活真音频=alive → alive (want alive )
+  ✅ 验活瘦接口 → True (want True )
+  ✅ 验活HTML假活=dead → dead (want dead )
+  ✅ 验活404=dead → dead (want dead )
+  ✅ 验活超时=unknown → unknown (want unknown )
+  ✅ 验活方法降级=alive → alive (want alive )
+  ✅ 验活降级有牙 → True (want True )
+  ✅ 帧头MP3 → mp3/id3 (want mp3/id3 )
+  ✅ 帧头fLaC无损 → 999 (want 999 )
+  ✅ 帧头MP3码率 → 128 (want 128 )
+  ✅ 帧头HTML非音频 → 0 (want 0 )
+  ✅ 帧头字节不足=unknown → -1 (want -1 )
+  ✅ 试听freeTrialInfo → True (want True )
+  ✅ 完整音频无试听 → False (want False )
+  ✅ 签名TTL缩短 → True (want True )
+  ✅ 无签名用默认TTL → 21600 (want 21600 )
+  ✅ 假音频帧头信号 → True (want True )
+  ✅ 假音频判死dead → dead (want dead )
+  ✅ 歌名规范化 → 告白气球 (want 告白气球 )
+  ✅ Jaro 自等 → 1.0 (want 1.0 )
+  ✅ Jaro 不同 → True (want True )
+  ✅ 歌词选高分 → lrclib (want lrclib )
+  ✅ 歌词高分达阈值 → True (want True )
+  ✅ 歌词错版拒收 → True (want True )
+  ✅ 歌词判据=alive → alive (want alive )
+  ✅ 缓存撤销命中 → True (want True )
+  ✅ 缓存撤销精确 → ['k2'] (want ['k2'] )
+  ✅ 缓存撤销幂等 → False (want False )
+  ✅ 缓存坏链判据=fail → fail (want fail )
+music_doctor selftest: 37/37
+RC=0
+### 2_selfcheck
+  ✅ 异常分类 timeout → timeout (want timeout )
+  ✅ 异常分类 dns → dns (want dns )
+  ✅ 异常分类 invalid → invalid (want invalid )
+  ✅ 搜索有结果=alive → alive (want alive )
+  ✅ 搜索真阴性=alive → alive (want alive )
+  ✅ 搜索全失败=unknown → unknown (want unknown )
+  ✅ 搜索空词=fail → fail (want fail )
+  ✅ 搜索瘦接口 → alive (want alive )
+  ✅ 验活真音频=alive → alive (want alive )
+  ✅ 验活瘦接口 → True (want True )
+  ✅ 验活HTML假活=dead → dead (want dead )
+  ✅ 验活404=dead → dead (want dead )
+  ✅ 验活超时=unknown → unknown (want unknown )
+  ✅ 验活方法降级=alive → alive (want alive )
+  ✅ 验活降级有牙 → True (want True )
+  ✅ 帧头MP3 → mp3/id3 (want mp3/id3 )
+  ✅ 帧头fLaC无损 → 999 (want 999 )
+  ✅ 帧头MP3码率 → 128 (want 128 )
+  ✅ 帧头HTML非音频 → 0 (want 0 )
+  ✅ 帧头字节不足=unknown → -1 (want -1 )
+  ✅ 试听freeTrialInfo → True (want True )
+  ✅ 完整音频无试听 → False (want False )
+  ✅ 签名TTL缩短 → True (want True )
+  ✅ 无签名用默认TTL → 21600 (want 21600 )
+  ✅ 假音频帧头信号 → True (want True )
+  ✅ 假音频判死dead → dead (want dead )
+  ✅ 歌名规范化 → 告白气球 (want 告白气球 )
+  ✅ Jaro 自等 → 1.0 (want 1.0 )
+  ✅ Jaro 不同 → True (want True )
+  ✅ 歌词选高分 → lrclib (want lrclib )
+  ✅ 歌词高分达阈值 → True (want True )
+  ✅ 歌词错版拒收 → True (want True )
+  ✅ 歌词判据=alive → alive (want alive )
+  ✅ 缓存撤销命中 → True (want True )
+  ✅ 缓存撤销精确 → ['k2'] (want ['k2'] )
+  ✅ 缓存撤销幂等 → False (want False )
+  ✅ 缓存坏链判据=fail → fail (want fail )
+music_doctor selftest: 37/37
+OK|music_shim 自检通过（单源+多源+逐环自愈+具体原因补强）
+RC=0
+### 3_晴天
+OK|50
+LINE|29260|故事的小黄花
+LINE|32710|从出生那年就飘着
+LINE|36240|童年的荡秋千
+LINE|39750|隨记忆一直晃到現在
+LINE|42910|Re So So Si Do Si La
+LINE|45930|So La Si Si Si Si La Si La So
+LINE|49870|吹着前奏望着天空
+LINE|53200|我想起花瓣试着掉落
+LINE|56720|为你翹課的那一天
+LINE|58830|花落的那一天
+LINE|60600|教室的那一間
+LINE|62320|我怎麽看不见
+LINE|64120|消失的下雨天
+LINE|65810|我好想再淋一遍
+LINE|69990|沒想到失去的勇气我还留着
+LINE|76120|好想再问一遍
+LINE|77970|你会等待还是離开
+LINE|84910|刮风这天我试过握着你手
+LINE|90450|但偏偏雨漸漸大到我看你不见
+LINE|98880|还要多久我才能在你身边
+LINE|105440|等到放晴的那天也許我会比較好一点
+LINE|112870|从前从前有个人爱你很久
+LINE|118540|但偏偏风漸漸把距離吹得好远
+LINE|126940|好不容易又能再多爱一天
+LINE|133500|但故事的最后你好像还是说了拜拜
+LINE|154900|为你翹課的那一天
+LINE|156880|花落的那一天
+LINE|158660|教室的那一間
+LINE|160390|我怎麽看不见
+LINE|162150|消失的下雨天
+LINE|163870|我好想再淋一遍
+LINE|168000|沒想到失去的勇气我还留着
+LINE|174150|好想再问一遍
+LINE|176030|你会等待还是離开
+LINE|182920|刮风这天我试过握着你手
+LINE|188490|但偏偏雨漸漸大到我看你不见
+LINE|196940|还要多久我才能在你身边
+LINE|203430|等到放晴的那天也許我会比較好一点
+LINE|210870|从前从前有个人爱你很久
+LINE|217140|偏偏风漸漸把距離吹得好远
+LINE|224880|好不容易又能再多爱一天
+LINE|231420|但故事的最后你好像还是说了拜拜
+LINE|238490|刮风这天我试过握着你手
+LINE|241970|但偏偏雨漸漸大到我看你不见
+LINE|245650|还要多久我才能够在你身边
+LINE|249070|等到放晴那天也許我会比較好一点
+LINE|252920|从前从前有个人爱你很久
+LINE|255910|但偏偏雨漸漸把距離吹得好远
+LINE|259380|好不容易又能再多爱一天
+LINE|262860|但故事的最后你好像还是说了拜
+RC=0
+### 4_告白气球
+OK|40
+LINE|23750|塞纳河畔 左岸的咖啡
+LINE|26640|我手一杯 品尝你的美
+LINE|29700|留下唇印的嘴 whoa
+LINE|34760|花店玫瑰 名字写錯谁?
+LINE|37220|告白气球 风吹到对街
+LINE|40470|微笑在天上飞 (该你们)
+LINE|44440|你说你有点難追 想让我知難而退
+LINE|49890|礼物不需挑最贵 只要香榭的落叶
+LINE|54920|營造浪漫的約会 不害怕搞砸一切
+LINE|60450|擁有你就擁有 全世界
+LINE|65430|亲爱的 爱上你 从那天起
+LINE|71710|甜蜜的很輕易 whoa
+LINE|76360|亲爱的 別任性 你的眼睛
+LINE|82460|在说我愿意
+LINE|88550|下面的朋友准備好了吗?
+LINE|109210|塞纳河畔 左岸的咖啡
+LINE|112270|我手一杯 品尝你的美
+LINE|115220|留下唇印的嘴 whoo
+LINE|119990|花店玫瑰 名字写錯谁?
+LINE|122630|告白气球 风吹到对街
+LINE|125820|微笑在天上飞 whoa
+LINE|129770|你说你有点難追 想让我知難而退
+LINE|134990|礼物不需挑最贵 只要香榭的落叶
+LINE|140300|營造浪漫的約会 不害怕搞砸一切
+LINE|145810|擁有你就擁有 全世界
+LINE|150820|亲爱的 爱上你 从那天起
+LINE|157120|甜蜜的很輕易
+LINE|161710|亲爱的 別任性 你的眼睛
+LINE|167690|在说我愿意
+LINE|172260|亲爱的 爱上你 恋爱日记
+LINE|178460|飘香水的回忆 whoa
+LINE|183050|一整瓶 的梦境 全都有你
+LINE|189120|攪拌在一起
+LINE|193780|亲爱的別任性 你的眼睛
+LINE|202110|在说我愿意
+LINE|208120|謝謝
+LINE|209650|(亲爱的 爱上你 从那天起)
+LINE|209940|(甜蜜的很輕易)
+LINE|210510|(亲爱的 別任性 你的眼睛)
+LINE|211160|(在说我愿意)
+RC=0
+### 5_Hello
+OK|48
+LINE|5840|Hello, it's me
+LINE|11400|I was wondering if after all these years you'd like to meet
+LINE|17860|To go over everything
+LINE|23210|They say that time's supposed to heal ya, but I ain't done much healing
+LINE|30370|Hello, can you hear me?
+LINE|35930|I'm in California dreaming about who we used to be
+LINE|42080|When we were younger and free
+LINE|47910|I've forgotten how it felt before the world fell at our feet
+LINE|53640|There's such a difference between us
+LINE|60320|And a million miles
+LINE|66510|Hello from the other side
+LINE|72660|I must've called a thousand times
+LINE|78260|To tell you I'm sorry for everything that I've done
+LINE|83850|But when I call, you never seem to be home
+LINE|91010|Hello from the outside
+LINE|97170|At least I can say that I've tried
+LINE|102620|To tell you I'm sorry for breaking your heart
+LINE|108490|But it don't matter, it clearly doesn't tear you apart anymore
+LINE|121130|Hello, how are you?
+LINE|126820|It's so typical of me to talk about myself, I'm sorry
+LINE|133370|I hope that you're well
+LINE|138700|Did you ever make it out of that town where nothing ever happened?
+LINE|145200|It's no secret that the both of us
+LINE|152010|Are running out of time
+LINE|157430|So hello from the other side (other side)
+LINE|163820|I must've called a thousand times (thousand times)
+LINE|169400|To tell you I'm sorry for everything that I've done
+LINE|174990|But when I call, you never seem to be home
+LINE|182560|Hello from the outside (outside)
+LINE|187660|At least I can say that I've tried (I've tried)
+LINE|193740|To tell you I'm sorry for breaking your heart
+LINE|199210|But it don't matter, it clearly doesn't tear you apart anymore
+LINE|206670|(Highs, highs, highs, highs)
+LINE|209310|Ooh (lows, lows, lows, lows), anymore
+LINE|213620|(Highs, highs, highs, highs)
+LINE|215640|Ooh (lows, lows, lows, lows), anymore
+LINE|219740|(Highs, highs, highs, highs)
+LINE|222310|Ooh (lows, lows, lows, lows), anymore
+LINE|225350|(Highs, highs, highs, highs)
+LINE|227580|Anymore (lows, lows, lows, lows)
+LINE|231030|Hello from the other side (other side)
+LINE|236760|I must've called a thousand times (thousand times)
+LINE|242150|To tell you I'm sorry for everything that I've done
+LINE|247990|But when I call, you never seem to be home
+LINE|255620|Hello from the outside (outside)
+LINE|261060|At least I can say that I've tried (I've tried)
+LINE|266470|To tell you I'm sorry for breaking your heart
+LINE|272550|But it don't matter, it clearly doesn't tear you apart anymore
+RC=0
+### 6_菊次郎
+UNKNOWN|该曲无填词（纯音乐或平台未收录）
+RC=0
+### 7_不存在
+UNKNOWN|最高分49<80，疑似错版/翻唱，已拒收(wy)
+RC=0
+### 8_空名
+ERR|歌名为空
+RC=0

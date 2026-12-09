@@ -1,0 +1,7 @@
+===C3b 真实源(kuwo)熔断降权分支===
+t0=1796815278.303 rank=(0, 0, 0)
+fail#1 ts=1796815278.303 streak=1 open_delta=-1796815278.3 rank=(0, 1, 0)
+fail#2 ts=1796815278.303 streak=2 open_delta=-1796815278.3 rank=(0, 2, 0)
+fail#3 ts=1796815278.303 streak=3 open_delta=600.0 rank=(2, 3, 0)
+halfopen ts=1796815278.303 rank=(0, 3, 0)(应回落非熔断)
+recover ts=1796815278.303 streak=0 open_until=0.0 rank=(0, 3, -1)

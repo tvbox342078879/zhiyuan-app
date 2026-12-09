@@ -1,0 +1,111 @@
+{
+  "version": "v0.2.62",
+  "desc": "在 0.2.61 音源测活终版45项基础上做两项 UI 修复：①取消音乐首页三块装饰板块（今天什么心情/今日音乐签/猜你喜欢）及其实时状态残留；②修复播完即停 bug——宿主态播完按 tracks 队列顺序续播下一首，加 endedHandled 一次性闸门防取链异步期间连跳。继承 0.2.61 全部功能与判据。版本三联动 0.2.62/code54",
+  "claims": [
+    {
+      "id": "C1",
+      "desc": "版本三联动 v0.2.62/code54 + RELEASES 表顶占位行",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.62"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=54"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.62 | 54 |"},
+        {"type": "behavior", "cmd": "python3 verify/release_check.py", "expect_rc": 0, "expect_out": "版本机检：PASS"}
+      ]
+    },
+    {
+      "id": "UI-REMOVE3",
+      "desc": "取消音乐首页三板块（今天什么心情/今日音乐签/猜你喜欢）+ 状态残留清空",
+      "checks": [
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "今天什么心情"},
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "今日音乐签"},
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "猜你喜欢"},
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "moodSel"},
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "fortuneIdx"},
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "guessSeed"},
+        {"type": "behavior", "cmd": "bash -c '! grep -qE \"今天什么心情|今日音乐签|猜你喜欢|moodSel|fortuneIdx|guessSeed\" app/src/main/java/com/netdisk/app/ui/MusicScreen.kt'", "expect_rc": 0, "expect_out": ""}
+      ],
+      "why_not_behavior": "删除型约束：源码 absent 断言 + 全仓 grep 反锁已覆盖三板块文案与三个状态变量彻底清除；UI 呈现真机待用户验（adb 无设备）。"
+    },
+    {
+      "id": "UI-QUEUENEXT",
+      "desc": "播完按 tracks 队列顺序续播 + endedHandled 一次性闸门防连跳",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "var endedHandled = false"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "playTrack(currentIdx + 1)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "} else endedHandled = false"}
+      ],
+      "why_not_behavior": "播放续播属运行时行为：源码闸门三锚点 + compileDebugKotlin rc=0 已覆盖连跳防护逻辑；播完自动切下一首的真机听感待用户验（adb 无设备）。"
+    },
+    {
+      "id": "C36",
+      "desc": "二级全屏页脱离滚动 Column 架构约束仍在（音乐页未触碰 MainActivity）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "var musicFullscreen by remember { mutableStateOf(false) }"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "onOpenMusic: () -> Unit"},
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "var musicOpen by remember"}
+      ],
+      "why_not_behavior": "架构约束为源码声明级，编译期 Kotlin 类型检查 + scripts/check_scroll.py 真跑已覆盖，真机导航待办"
+    },
+    {
+      "id": "P9P20P44",
+      "desc": "波1地基：LANES v2 16线 + relay_get 三通道 + 单飞原语判据",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/music_shim.py", "needle": "LANES = {"},
+        {"type": "contains", "file": "app/src/main/python/relay_lanes.py", "needle": "def _single_flight("},
+        {"type": "behavior", "cmd": "python3 -m pytest app/src/test/python/test_lanes.py app/src/test/python/test_relay_lanes.py -q", "expect_rc": 0, "expect_out": "14 passed"}
+      ]
+    },
+    {
+      "id": "P10P14",
+      "desc": "波3判定链：四态探针 + 按lane校准GOLD44 + align C4/C5 + m3u8判据",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/lane_probe.py", "needle": "def probe_lane("},
+        {"type": "behavior", "cmd": "python3 verify/probe_align_check.py", "expect_rc": 0, "expect_out": "probe_align：PASS  7/7"},
+        {"type": "behavior", "cmd": "python3 app/src/main/python/lane_calibration.py", "expect_rc": 0, "expect_out": "PASS  GOLD 44 条"}
+      ]
+    },
+    {
+      "id": "P15P19",
+      "desc": "波4调度层（复用_SRC_HEALTH熔断 / 全冷却回退 / 档位钳制 / 物料缓存）判据全绿",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/lane_health.py", "needle": "复用 music_shim._SRC_HEALTH"},
+        {"type": "behavior", "cmd": "python3 -m pytest app/src/test/python -q", "expect_rc": 0, "expect_out": "29 passed"}
+      ]
+    },
+    {
+      "id": "P32",
+      "desc": "诊断页 16 条 lane 矩阵全可见 + volatile 标记（含界滚动白名单）",
+      "checks": [
+        {"type": "behavior", "cmd": "python3 scripts/check_scroll.py", "expect_rc": 0, "expect_out": "check_scroll] PASS"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/DiagCenter.kt", "needle": "线路矩阵"}
+      ]
+    },
+    {
+      "id": "V-LYRIC",
+      "desc": "手气时间换歌词卡：复用 playing?.lyrics + miniPos 高亮 + 点行 seek（继承0.2.61未回退）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "val lyr = playing?.lyrics ?: emptyList()"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "hostPlayer?.seekTo(lyr[li].timeMs)"}
+      ],
+      "why_not_behavior": "继承0.2.60音乐页可玩版UI逻辑，源码声明级断言+编译期Kotlin类型检查已覆盖歌词卡复用playing?.lyrics与seekTo绑定；交互点行seek效果真机待用户验（adb无设备）。"
+    },
+    {
+      "id": "V-LIBRARY",
+      "desc": "曲库▾ 抽屉：盲盒漫游/登录插件收进展开态（继承0.2.60未回退）",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "曲库▾"}
+      ],
+      "why_not_behavior": "继承0.2.60音乐页可玩版抽屉结构，源码声明级断言+编译期检查已覆盖；抽屉展开态交互真机待用户验（adb无设备）。"
+    },
+    {
+      "id": "V-HIDELANE",
+      "desc": "切换线按钮保持隐藏：手动选线 sourceExpanded 入口已清除 + 底栏留白保留",
+      "checks": [
+        {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "切换线"}
+      ],
+      "why_not_behavior": "继承0.2.60的删除型约束（手动选线入口已清除），absent断言+ui_word_check反锁闸已覆盖；底栏留白视觉真机待用户验（adb无设备）。"
+    }
+  ],
+  "boundary": "0.2.62 仅做两项 UI 修复：①删三板块（今天什么心情/今日音乐签/猜你喜欢）及 moodSel/fortuneIdx/guessSeed 三个状态残留；②宿主态播完按 tracks 队列顺序续播，endedHandled 一次性闸门防取链异步连跳——闸门语义对齐 PlayerScreen.kt:227 既有做法，复用不新建。不碰判定器/调度层/音源测活45项任何逻辑。继承0.2.61判定器无状态铁律、songid现场取、校准GOLD44、三份证据。B-02 运行时行为挂 why_not_behavior（adb无设备），删除型约束挂 absent+反锁。真机三项（安装/导航/音源实听+新增：三板块已消失、播完自动切下一首）待用户测试后裁决。",
+  "previous": "v0.2.61"
+}

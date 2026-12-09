@@ -474,8 +474,21 @@ def jaro_winkler(a, b):
     return jaro + prefix * 0.1 * (1 - jaro)
 
 
-def score_lyric(item, name, artist):
-    """单候选评分 0-100（对齐 fly-island：歌名 Jaro-Winkler + 歌手配对 + 版本词惩罚）。"""
+def _dur_delta(cand_dur, want_dur):
+    """候选时长与目标时长差（秒）。任一缺失返回 None（不判、不加不扣）。"""
+    try:
+        c = float(cand_dur)
+        w = float(want_dur)
+    except (TypeError, ValueError):
+        return None
+    if c <= 0 or w <= 0:
+        return None
+    return abs(c - w)
+
+
+def score_lyric(item, name, artist, want_duration=None):
+    """单候选评分 0-100（歌名 Jaro-Winkler + 歌手配对 + 版本词惩罚 + 时长差）。
+    want_duration 有值时启用时长项——补 v0.2.55 前 docstring 声称"时长强约束"但实现缺失的缺口。"""
     cand_name = norm_title(item.get("name") or "")
     want_name = norm_title(name)
     score = jaro_winkler(want_name, cand_name) * 100
@@ -496,14 +509,23 @@ def score_lyric(item, name, artist):
     # 有同步歌词是硬加分（行级兜底也认，但逐字优先在这里由候选顺序体现）
     if item.get("syncedLyrics") or item.get("lyrics"):
         score += 8
+    # 时长约束（≤1s 同曲 +8；1~4s 轻度降权 −8；>4s 大概率错版 −30）
+    dd = _dur_delta(item.get("duration"), want_duration)
+    if dd is not None:
+        if dd <= 1.0:
+            score += 8
+        elif dd <= 4.0:
+            score -= 8
+        else:
+            score -= 30
     return max(0.0, min(100.0, score))
 
 
-def lyrics_features(candidates, name, artist):
-    """采歌词环特征。candidates: [{name,artist,syncedLyrics/plain,source}]。"""
+def lyrics_features(candidates, name, artist, want_duration=None):
+    """采歌词环特征。candidates: [{name,artist,syncedLyrics/plain,source,duration}]。"""
     scored = []
     for it in candidates or []:
-        scored.append({"item": it, "score": round(score_lyric(it, name, artist), 1)})
+        scored.append({"item": it, "score": round(score_lyric(it, name, artist, want_duration), 1)})
     scored.sort(key=lambda x: x["score"], reverse=True)
     feat = {
         "ring": "lyrics", "name": name or "", "artist": artist or "",
@@ -531,13 +553,33 @@ def judge_lyrics_full(feat, candidates=None):
     return _full(feat, "unknown", "歌词")
 
 
-def judge_lyrics(candidates, name, artist):
-    """瘦接口：多候选中选最高分且达阈值者，返回 (best_item or None, score)。"""
-    feat = lyrics_features(candidates, name, artist)
+_SRC_RANK = {"lrclib": 3, "qq": 2, "wy": 1}   # 第三级决胜：同分同繁简时按源优先
+# 二级决胜用：高频繁体字表（lrclib 中文歌词多为港台上传的繁体，实测《晴天》命中「故事的小黃花」；
+# QQ 同曲是简体「故事的小黄花」。同分时优先简体，用户读起来才不被"黄/黃"绊住。）
+_TRAD_HINT = set("這從過說個們來時會對後學國語點麼發應該讓給還見話問問題東車長門開關聽頭無為與僅雖當認識覺得邊處氣聲樂愛戀夢歡頭髮裡著還這樣那樣嗎妳葉")
+
+
+def _trad_ratio(text):
+    """候选歌词的繁体字占比 0~1（无中文字符的纯外文候选恒 0，不受影响）。"""
+    t = text or ""
+    if not t:
+        return 0.0
+    return sum(1 for ch in t if ch in _TRAD_HINT) / float(max(1, len(t)))
+
+
+def judge_lyrics(candidates, name, artist, want_duration=None):
+    """瘦接口：多候选中选最高分且达阈值者，返回 (best_item or None, score)。
+    三级决胜：分数 → 简体优先 → 源优先。并发完成顺序不确定，不加决胜会随机出繁体词。"""
+    feat = lyrics_features(candidates, name, artist, want_duration)
     if feat["topScore"] < 80:
         return None, feat["topScore"]
-    scored = sorted([(score_lyric(it, name, artist), it) for it in (candidates or [])],
-                    key=lambda x: x[0], reverse=True)
+
+    def _key(it):
+        return (score_lyric(it, name, artist, want_duration),
+                -_trad_ratio((it.get("syncedLyrics") or "") + (it.get("plainLyrics") or "")),
+                _SRC_RANK.get(it.get("source"), 0))
+    scored = sorted([(score_lyric(it, name, artist, want_duration), it) for it in (candidates or [])],
+                    key=lambda x: _key(x[1]), reverse=True)
     return scored[0][1], scored[0][0]
 
 

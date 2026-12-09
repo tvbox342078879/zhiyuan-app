@@ -38,6 +38,7 @@ import time as _time
 import urllib.request
 import urllib.parse
 import xml.etree.ElementTree as _ET
+import re
 
 # ---------------------------------------------------------------------------
 # 公共配置
@@ -1780,21 +1781,17 @@ def _lyric_query_variants(name, artist):
     return out[:4]
 
 
-def lyrics(name, artist=""):
-    """歌词环（逐环自愈 v0.2.29）：多关键词变体 + 多候选评分选优 + 内核死因分型。
+# ── v0.2.55 歌词多源环：lrclib / QQ / 网易 三源并发 + 评分含时长 + 内存缓存 ──
+_LYRIC_CACHE = {}                     # (norm_title, norm_artist) -> (payload, ts)
+_LYRIC_CACHE_TTL = 7 * 86400          # 7 天（进程内有效，重启即失，与 _URL_CACHE 同风格零落盘）
+_LYRIC_CACHE_CAP = 500
+_LYRIC_SRC_BUDGET = 14                # 三源并发总预算（秒）
 
-    本环自带三件套：
-      判定   music_doctor.judge_lyrics(cands, name, artist) 评分阈值80，错版/翻唱不误收
-      兜底   关键词变体（原样→去版本→去feat→仅歌名）依次重试；lrclib 无果不直接判死
-      自证   music_doctor.selftest 覆盖高分选优/错版拒收/规范化/Jaro 评分
-    输出契约不变：OK|<条数>\nLINE|... / ERR|... / UNKNOWN|...
-    """
+
+def _src_lrclib(name, artist):
+    """lrclib 源（原名/artist 直查，免搜索；带 duration 可做时长校验）。"""
     import music_doctor as md
-    name = clean(name).strip()
-    if not name:
-        return "ERR|歌名为空"
-    artist = clean(artist).strip()
-    all_cands = []
+    cands = []
     last_err = ""
     for tn, ta in _lyric_query_variants(name, artist):
         params = {"track_name": tn}
@@ -1803,46 +1800,200 @@ def lyrics(name, artist=""):
         url_q = "https://lrclib.net/api/search?" + urllib.parse.urlencode(params)
         try:
             arr = _get_json(url_q, {"User-Agent": "netdisk-music/1.0"}, timeout=20)
-        except Exception as e:                               # noqa: BLE001
+        except Exception as e:                           # noqa: BLE001 换变体，不判死
             last_err = str(e)[:60]
-            continue                                         # 换下一组关键词，不直接判死
+            continue
         if not isinstance(arr, list):
             continue
         for it in arr:
             if not isinstance(it, dict):
                 continue
-            all_cands.append({
+            cands.append({
                 "name": it.get("trackName") or tn,
                 "artist": it.get("artistName") or ta,
                 "syncedLyrics": it.get("syncedLyrics") or "",
                 "plainLyrics": it.get("plainLyrics") or "",
                 "source": "lrclib",
+                "duration": it.get("duration"),
             })
-        # 已有高分候选即停，省请求（业内"≥90 分不再试后面词"）
-        if all_cands:
-            best, sc = md.judge_lyrics(all_cands, name, artist)
+        if cands:                                        # 已有高分候选即停，省请求
+            best, sc = md.judge_lyrics(cands, name, artist)
             if best is not None and sc >= 90:
                 break
-    if not all_cands:
-        return "UNKNOWN|歌词库无匹配%s" % (("(%s)" % last_err) if last_err else "")
+    if not cands:
+        raise RuntimeError(last_err or "无候选")
+    return cands
 
-    feat = md.lyrics_features(all_cands, name, artist)
-    best, score = md.judge_lyrics(all_cands, name, artist)
+
+def _src_qq(name, artist, want_duration=None):
+    """QQ 源：search_for_qq_cp 拿 songmid -> fcg_query_lyric_new(nobase64=1) 明文 LRC。
+    两跳省请求：先对搜索候选评分挑 1 条，只对这条取词（实测 retcode=0，63 行）。"""
+    import music_doctor as md
+    q = (name + " " + (artist or "")).strip()
+    d = _get_json("https://c.y.qq.com/soso/fcgi-bin/search_for_qq_cp?" + urllib.parse.urlencode(
+        {"w": q, "format": "json", "n": 4, "p": 1, "cr": 1}),
+        {"Referer": "https://y.qq.com/"}, timeout=8)
+    lst = (((d or {}).get("data") or {}).get("song") or {}).get("list") or []
+    cands = []
+    for it in lst[:4]:
+        mid = it.get("songmid") or it.get("mid")
+        if not mid:
+            continue
+        cands.append({
+            "name": it.get("songname") or "",
+            "artist": "&".join([s.get("name") or "" for s in (it.get("singer") or [])]),
+            "syncedLyrics": "", "plainLyrics": "", "source": "qq",
+            "duration": it.get("interval"), "_mid": mid,
+        })
+    if not cands:
+        raise RuntimeError("搜索无结果")
+    best = max(cands, key=lambda x: md.score_lyric(x, name, artist, want_duration))
+    mid = best.pop("_mid")
+    d2 = _get_json("https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg?" + urllib.parse.urlencode(
+        {"songmid": mid, "format": "json", "nobase64": 1, "g_tk": 5381}),
+        {"Referer": "https://y.qq.com/"}, timeout=8)
+    ly = ((d2 or {}).get("lyric") or "").replace("\\n", "\n")
+    if not ly.strip():
+        raise RuntimeError("该曲无歌词正文")
+    best["syncedLyrics"] = ly
+    return [best]
+
+
+def _src_wy(name, artist, want_duration=None):
+    """网易源：api/search/get 拿 songid -> api/song/lyric(lv=1) 明文 LRC。
+    实测搜索排序不可靠（首条常是「原唱XX」翻唱版），必须先评分+时长筛，再只取一条词。"""
+    import music_doctor as md
+    q = (name + " " + (artist or "")).strip()
+    d = _get_json("https://music.163.com/api/search/get?" + urllib.parse.urlencode(
+        {"s": q, "type": 1, "limit": 6, "offset": 0}),
+        {"Referer": "https://music.163.com/"}, timeout=8)
+    songs = ((d or {}).get("result") or {}).get("songs") or []
+    cands = []
+    for s in songs[:6]:
+        sid = s.get("id")
+        if not sid:
+            continue
+        dur = (s.get("duration") or 0) / 1000.0 or None
+        cands.append({
+            "name": s.get("name") or "",
+            "artist": "&".join([a.get("name") or "" for a in (s.get("artists") or [])]),
+            "syncedLyrics": "", "plainLyrics": "", "source": "wy",
+            "duration": dur, "_id": sid,
+        })
+    if not cands:
+        raise RuntimeError("搜索无结果")
+    best = max(cands, key=lambda x: md.score_lyric(x, name, artist, want_duration))
+    sid = best.pop("_id")
+    d2 = _get_json("https://music.163.com/api/song/lyric?" + urllib.parse.urlencode(
+        {"id": sid, "lv": 1, "kv": 1, "tv": -1}),
+        {"Referer": "https://music.163.com/"}, timeout=8)
+    ly = (((d2 or {}).get("lrc") or {}).get("lyric") or "").replace("\\n", "\n")
+    if not ly.strip():
+        raise RuntimeError("该曲无歌词正文")
+    best["syncedLyrics"] = ly
+    return [best]
+
+
+_CREDIT_RE = re.compile(r"^(作词|作曲|编曲|词|曲|制作人|监制|出品|录音|混音|母带|吉他|贝斯|鼓|和声|合声|弦乐|统筹|企划|发行|OP|SP|版权|原唱|翻唱|演唱|填词|谱曲)[\s:：]")
+_CREDIT_HINT = re.compile(r"(词|曲|编|制作|监制|出品|录音|混音|母带|吉他|贝斯|鼓|和声|合声|弦乐|助理|工程|演唱|统筹|企划)")
+_INSTR_RE = re.compile(r"(纯音乐|没有填词|暂无歌词|無歌詞|请欣赏|instrumental)", re.I)
+_TITLE_RE = re.compile(r"^.{1,30}\s-\s.{1,30}\([^)]{0,30}\)$")
+
+
+def _strip_credits(rows):
+    """剔除歌词开头的制作名单块与"歌名 - 歌手 (英文名)"标题行。
+
+    为什么不能只靠词表：实测 QQ《晴天》开头是「合声：/合声编写：/录音助理：/录音工程：」
+    这类派生写法，词表永远追不全。改用结构性规则：**开头连续块**内，短行 + 含冒号 + 命中
+    制作提示词 → 删；遇到第一行不带冒号的正文即停手（后面再出现"他说：..."不会被误删）。
+    中段只做严格前缀删除，防制作块被一行歌词打断后残余。
+    """
+    out, head = [], True
+    for ms, txt in rows:
+        s = (txt or "").strip()
+        if not s:
+            continue
+        if head:
+            if _TITLE_RE.match(s):
+                continue
+            if len(s) <= 40 and ("：" in s or ":" in s) and _CREDIT_HINT.search(s):
+                continue
+            head = False
+        out.append((ms, s))
+    out = [(m, s) for m, s in out if not (len(s) <= 30 and _CREDIT_RE.match(s))]
+    return out
+
+
+def lyrics(name, artist="", duration=None):
+    """歌词环 v0.2.55：三源并发（lrclib / QQ / 网易）+ 评分选优（含时长校验）+ 内存缓存。
+
+    改动要点（全部有实测依据）：
+      多源  lrclib 单源故障即整体 UNKNOWN 的老问题：三源并发，单源失败隔离
+      时长  lrclib duration / QQ interval / 网易 duration 统一进 score_lyric，>4s 判错版
+      省钱  两跳源（QQ/网易）先评分挑 1 条再取词，不做 4 条 × 2 跳
+      缓存  同 (歌名,歌手) 7 天内直出，避免重复打 lrclib（它有 UA 限流）
+      契约  输出不变：OK|<条数>\\nLINE|毫秒|文本 / ERR| / UNKNOWN|
+    """
+    import music_doctor as md
+    name = clean(name).strip()
+    if not name:
+        return "ERR|歌名为空"
+    artist = clean(artist).strip()
+    key = (md.norm_title(name), md.norm_title(artist))
+    hit = _LYRIC_CACHE.get(key)
+    if hit and _time.time() - hit[1] < _LYRIC_CACHE_TTL:
+        return hit[0]
+
+    cands, errs = [], []
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+    try:
+        pool = ThreadPoolExecutor(max_workers=3)
+        try:
+            futs = {pool.submit(_src_lrclib, name, artist): "lrclib",
+                    pool.submit(_src_qq, name, artist, duration): "qq",
+                    pool.submit(_src_wy, name, artist, duration): "wy"}
+            for fut in as_completed(futs, timeout=_LYRIC_SRC_BUDGET):
+                tag = futs[fut]
+                try:
+                    cands += fut.result() or []
+                except Exception as e:                    # noqa: BLE001 单源失败隔离
+                    errs.append("%s:%s" % (tag, str(e)[:40]))
+        except Exception:                                 # noqa: BLE001 总预算到，收已完成
+            pass
+        finally:
+            pool.shutdown(wait=False)
+    except Exception:                                     # noqa: BLE001 线程池不可用→串行降级
+        for fn, tag in ((_src_lrclib, "lrclib"), (_src_qq, "qq"), (_src_wy, "wy")):
+            try:
+                cands += fn(name, artist) or []
+            except Exception as e2:                       # noqa: BLE001
+                errs.append("%s:%s" % (tag, str(e2)[:40]))
+
+    if not cands:
+        return "UNKNOWN|三源均无候选%s" % (("(%s)" % "; ".join(errs[:3])) if errs else "")
+    best, score = md.judge_lyrics(cands, name, artist, duration)
     if best is None:
-        r = json.loads(md.judge_lyrics_full(feat, all_cands))
-        return "UNKNOWN|%s（最高分%.0f<80，疑似错版/翻唱，已拒收）" % (r["deathCause"] or "匹配度不足", feat["topScore"])
+        srcs = "/".join(sorted({c.get("source") for c in cands}))
+        return "UNKNOWN|最高分%.0f<80，疑似错版/翻唱，已拒收(%s)" % (score, srcs)
     synced = best.get("syncedLyrics") or ""
     plain = best.get("plainLyrics") or ""
     if not synced.strip() and not plain.strip():
         return "UNKNOWN|选中条目无歌词正文"
     rows = _parse_lrc(synced) if synced.strip() else _parse_lrc(plain)
-    if not rows and synced.strip():                  # 同步歌词解析失败→尝试纯文本兜底
+    if not rows and synced.strip():                       # 同步歌词解析失败→纯文本兜底
         rows = _parse_lrc(plain)
+    rows = _strip_credits(rows)                           # 去制作名单/标题行（QQ 词必带）
     if not rows:
         return "UNKNOWN|歌词解析为空"
+    if len(rows) <= 2 and all(_INSTR_RE.search(t) for _, t in rows):
+        return "UNKNOWN|该曲为纯音乐（无填词）"        # 平台占位提示行，不是歌词
     lines = ["OK|%d" % len(rows)]
     lines += ["LINE|%d|%s" % (ms, txt) for ms, txt in rows]
-    return "\n".join(lines)
+    payload = "\n".join(lines)
+    _LYRIC_CACHE[key] = (payload, _time.time())
+    while len(_LYRIC_CACHE) > _LYRIC_CACHE_CAP:           # FIFO 淘汰（dict 保插入序）
+        _LYRIC_CACHE.pop(next(iter(_LYRIC_CACHE)), None)
+    return payload
 
 
 # ── v0.2.53 播客第二批：RSS feed -> 剧集直链（xml.etree 标准库，零新依赖） ──

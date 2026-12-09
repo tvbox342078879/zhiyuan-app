@@ -190,11 +190,8 @@ fun MusicScreen(deviceId: String, onBack: () -> Unit) {
     // v0.2.49：播放方框（搜索+黑胶+进度+控制+歌词）
     var boxExpanded by remember { mutableStateOf(false) }  // v0.2.54：默认收起给列表腾高度，点「展开」看进度/歌词
     var playerSheetTab by remember { mutableIntStateOf(0) }
-    // v0.3.0 可玩版：曲库槽位开关 + 可玩模块状态
+    // v0.3.0 可玩版：曲库槽位开关
     var libraryExpanded by remember { mutableStateOf(false) }
-    var moodSel by remember { mutableIntStateOf(-1) }
-    var fortuneIdx by remember { mutableIntStateOf(0) }
-    var guessSeed by remember { mutableIntStateOf(0) }
     var showQueue by remember { mutableStateOf(false) }
     // v0.2.51：顶部「歌曲/电台」切换（0=歌曲 1=电台），共用同一套选择区/播放方框/列表
     var topTab by remember { mutableIntStateOf(0) }
@@ -505,6 +502,9 @@ fun MusicScreen(deviceId: String, onBack: () -> Unit) {
 
     // 宿主走时：进度轮询 + 播完自动下一首（v0.2.49 播放全在方框，无大页可抢）
     LaunchedEffect(hostPlayer) {
+        // v0.2.62：队列顺序续播闸门。取链异步期间 player 仍 STATE_ENDED，
+        // 无闸门则每 600ms 重触发 playTrack(currentIdx+1) 连跳到末尾停住（表现为"播完就停"）。
+        var endedHandled = false
         while (isActive) {
             val p = hostPlayer
             if (p != null && playing != null) {
@@ -515,9 +515,15 @@ fun MusicScreen(deviceId: String, onBack: () -> Unit) {
                 if (dur != miniDur) miniDur = dur
                 val playingNow = p.playWhenReady && p.playbackState == Player.STATE_READY
                 if (playingNow != miniPlaying) miniPlaying = playingNow
-                // v0.2.54 P0-4：仅歌曲态自动续播；播完停住不串到电台/播客
-                if (topTab == 0 && p.playbackState == Player.STATE_ENDED && dur > 0L
-                    && currentIdx >= 0 && currentIdx < tracks.size - 1) playTrack(currentIdx + 1)
+                // v0.2.62：仅歌曲态播完按队列顺序续播下一首；不串到电台/播客。
+                // endedHandled 一次性闸门：播完只触发一次，取链/切歌期间不重复；新曲起播后复位。
+                if (p.playbackState == Player.STATE_ENDED) {
+                    if (!endedHandled) {
+                        endedHandled = true
+                        if (topTab == 0 && dur > 0L && currentIdx >= 0 && currentIdx < tracks.size - 1)
+                            playTrack(currentIdx + 1)
+                    }
+                } else endedHandled = false
             }
             delay(600)   // v0.2.54：400→600ms 降低重组频率，缓解播放卡顿
         }
@@ -813,83 +819,6 @@ fun MusicScreen(deviceId: String, onBack: () -> Unit) {
                                 .padding(top = 8.dp), textAlign = TextAlign.Center)
                     }
 
-                    // 今天什么心情：点选=记 moodSel 并复用 pickAliveBoard()（不改取链/榜单数据）
-                    Text("今天什么心情", fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                        color = MusicInk, modifier = Modifier.padding(top = 4.dp))
-                    val moods = listOf("🌙" to "深夜", "☕" to "专注", "🏃" to "动感", "🌧️" to "治愈", "🎉" to "开心")
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                        moods.forEachIndexed { mi, (emoji, mname) ->
-                            val on = moodSel == mi
-                            Column(Modifier.clip(RoundedCornerShape(15.dp))
-                                .background(if (on) MusicAccent.copy(alpha = 0.16f) else MusicCard)
-                                .border(if (on) 1.5.dp else 0.dp, MusicAccent, RoundedCornerShape(15.dp))
-                                .clickable { moodSel = mi; selPlatform = ""; selBoard = null; pickAliveBoard() }
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(emoji, fontSize = 22.sp)
-                                Text(mname, fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                                    color = if (on) MusicAccent else MusicInk)
-                            }
-                        }
-                    }
-
-                    // 今日音乐签：换一张=索引轮转（纯展示，不碰取链）
-                    val fortunes = listOf(
-                        "旧歌偏爱单曲循环，新歌留给明天",
-                        "耳机是随身携带的避难所",
-                        "前奏响起的第三秒，今天就算赢",
-                        "把随机播放交给命运，把循环留给自己")
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))
-                        .background(MusicCard).padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp))
-                            .background(Brush.linearGradient(listOf(Color(0xFFF0C9B6), Color(0xFFE6A98C)))),
-                            contentAlignment = Alignment.Center) { Text("🎴", fontSize = 20.sp) }
-                        Spacer(Modifier.width(11.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text("今日音乐签 · 宜循环", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MusicInk)
-                            Text("“${fortunes[fortuneIdx % fortunes.size]}”　·　签号 #042${fortuneIdx}",
-                                fontSize = 9.sp, color = MusicSub)
-                        }
-                        Text("换一张", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MusicAccent,
-                            modifier = Modifier.clickable { fortuneIdx++ }.padding(horizontal = 4.dp, vertical = 6.dp))
-                    }
-
-                    // 猜你喜欢：换一批=种子轮转；数据源用现有 tracks（查链结果），不新造曲库
-                    Text("猜你喜欢", fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                        color = MusicInk, modifier = Modifier.padding(top = 4.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Text("按最近口味 · ${tracks.size} 首候选", fontSize = 9.sp, color = MusicSub)
-                        Text("换一批 ↻", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MusicAccent,
-                            modifier = Modifier.clickable { guessSeed++ }.padding(vertical = 4.dp))
-                    }
-                    if (tracks.isEmpty()) {
-                        Text("点上方盲盒/榜单起播后，这里会按口味推荐", fontSize = 10.sp, color = MusicSub,
-                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                                .background(MusicCard).padding(14.dp))
-                    } else {
-                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            val count = minOf(4, tracks.size)
-                            repeat(count) { k ->
-                                val t = tracks[(guessSeed + k) % tracks.size]
-                                Column(Modifier.width(112.dp).clip(RoundedCornerShape(13.dp))
-                                    .background(MusicCard)
-                                    .clickable { playTrack((guessSeed + k) % tracks.size) }
-                                    .padding(10.dp)) {
-                                    Box(Modifier.fillMaxWidth().height(82.dp).clip(RoundedCornerShape(9.dp))
-                                        .background(Brush.linearGradient(listOf(
-                                            Color(0xFF7E9E8E), Color(0xFF4E6B5C)))),
-                                        contentAlignment = Alignment.Center) { Text("🎵", fontSize = 28.sp, color = Color.White) }
-                                    Text(t.name, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MusicInk,
-                                        modifier = Modifier.padding(top = 7.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text("按口味推荐", fontSize = 8.sp, color = MusicSub)
-                                }
-                            }
-                        }
-                    }
                 }
             } else if (topTab == 1) {
             // v0.2.51：电台选择区（五分类胶囊 + 分类▾ + 随机活台 + 三张电台卡▶），复用榜单区槽位

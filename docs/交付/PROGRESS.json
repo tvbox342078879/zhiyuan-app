@@ -1,8 +1,8 @@
 {
   "plan_version": "v1.2.1",
-  "updated_at": "2026-12-09T22:03+08:00",
+  "updated_at": "2026-12-09T22:30+08:00",
   "updated_by": "iAn",
-  "next": "DEC-007 ② 旧账 COPY_DRIFT 5 条以 hub 为真源对齐（注意 hub 004/005/006 缺失）",
+  "next": "DEC-009 三条判据已闭合；DEC-007 ③ T-2 六模块单 / ④ T-3 真机 B 组待下轮",
   "items": {
     "R-1": {
       "status": "PASS",
@@ -90,9 +90,9 @@
     }
   },
   "heartbeat": {
-    "ts": "2026-12-09T22:03+08:00",
-    "step": "DEC-008 T-6 收尾(头部三处)",
-    "next_step": "DEC-007 ② 旧账对齐",
-    "resume_cmd": "cd /workspace/zhiyuan-app && git fetch origin && git show origin/inbox/iAn:inbox/iAn/INSTR-iAn-20261209-007.md"
+    "ts": "2026-12-09T22:30+08:00",
+    "step": "DEC-009 闭合(rules_version=v1.9+判据2语义+判据3 hub缺件登记)",
+    "next_step": "DEC-007 ③ T-2 六模块单",
+    "resume_cmd": "cd /workspace/zhiyuan-app && git fetch origin main audit inbox/iAn && git show origin/audit:audit/INSTR-iAn-20261209-009.md"
   }
 }

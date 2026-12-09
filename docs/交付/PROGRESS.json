@@ -1,8 +1,8 @@
 {
   "plan_version": "v1.2.1",
-  "updated_at": "2026-12-09T21:52+08:00",
+  "updated_at": "2026-12-09T22:03+08:00",
   "updated_by": "iAn",
-  "next": "旧账 COPY_DRIFT 5 条以 hub inbox/iAn 为真源对齐（DEC-007 ②）",
+  "next": "DEC-007 ② 旧账 COPY_DRIFT 5 条以 hub 为真源对齐（注意 hub 004/005/006 缺失）",
   "items": {
     "R-1": {
       "status": "PASS",
@@ -90,9 +90,9 @@
     }
   },
   "heartbeat": {
-    "ts": "2026-12-09T21:52+08:00",
-    "step": "T-6 S段对齐(DEC-007 ①)",
-    "next_step": "旧账 COPY_DRIFT 5 条对齐(DEC-007 ②)",
+    "ts": "2026-12-09T22:03+08:00",
+    "step": "DEC-008 T-6 收尾(头部三处)",
+    "next_step": "DEC-007 ② 旧账对齐",
     "resume_cmd": "cd /workspace/zhiyuan-app && git fetch origin && git show origin/inbox/iAn:inbox/iAn/INSTR-iAn-20261209-007.md"
   }
 }

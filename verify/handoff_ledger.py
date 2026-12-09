@@ -31,7 +31,18 @@ def find(text, keys):
     return None
 
 
+# B3 selftest 在 main 之前拦截
+if "--selftest" in sys.argv:
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    from _selftest_lib import dual
+    GOOD = ("remote_head: abc1234567890\nlocal_head: abc1234567890\n"
+            "behind: 0\ndeadline: 2026-12-31\nowner: iAn\n")
+    def _pre(d): open(d+"/handoff.md","w",encoding="utf-8").write(GOOD)
+    def _bad(d): open(d+"/handoff.md","w",encoding="utf-8").write(GOOD.replace("owner: iAn\n",""))
+    sys.exit(dual(__file__, [], _bad, expect_good=0, pre_fn=_pre, args=["handoff.md"]))
+
 def main():
+
     if len(sys.argv) < 2:
         print("UNKNOWN 未给 handoff 文件｜需要条件：path")
         return 3

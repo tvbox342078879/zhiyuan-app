@@ -12,14 +12,21 @@
   2. 收尾逐项核，N/N 全绿才 rc=0；缺一项 rc=1，出包命令前置拦下。
   3. --selftest 正反变异：真清单须绿、篡改的假清单须红，验证闸真能拦、不是摆设。
 
+B-01 修复：latest_claim() 不再按文件名语义取最大（会取到与 RELEASES 主线不互认的
+0.7.x 支线），改为读 RELEASES.md 表顶版本 → claims/v<表顶>.json；取不到判 UNKNOWN(rc=2)。
+B-02 升级：断言分三级——文本级(contains/count) < 结构级(exists/order/absent_file)
+< 行为级(type=behavior，真跑脚本断 rc/输出)。仅文本级断言可被一行注释冒充，
+故每个 claim 必须含至少一项 behavior，或写 why_not_behavior 说明理由，否则判红。
+
 用法：
-  python3 verify/claim_gate.py                       # 核最新清单，N/N rc=0
+  python3 verify/claim_gate.py                       # 核与 RELEASES 表顶同版本的清单
   python3 verify/claim_gate.py claims/v0.4.0.json    # 指定清单
   python3 verify/claim_gate.py --selftest            # 正反变异自检
 """
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import uuid
@@ -33,7 +40,7 @@ def _abs(rel):
 
 
 def check_one(c):
-    """返回 (ok, 说明)。未知 type 一律 fail-closed。"""
+    """返回 (ok, 说明)。未知 type 一律 fail-closed。behavior 真跑脚本断 rc/输出。"""
     typ = c.get("type")
     rel = c.get("file", "")
     path = _abs(rel)
@@ -41,6 +48,23 @@ def check_one(c):
         return (os.path.isfile(path), f"存在 {rel}")
     if typ == "absent_file":
         return (not os.path.exists(path), f"文件不存在 {rel}")
+    if typ == "behavior":
+        cmd = c.get("cmd", "")
+        if not cmd:
+            return (False, "behavior 缺 cmd")
+        expect_rc = c.get("expect_rc", 0)
+        try:
+            p = subprocess.run(cmd, shell=True, cwd=ROOT,
+                               capture_output=True, text=True, timeout=90)
+        except subprocess.TimeoutExpired:
+            return (False, f"behavior 超时(90s) cmd={cmd[:60]}")
+        out = (p.stdout or "") + (p.stderr or "")
+        if p.returncode != expect_rc:
+            return (False, f"behavior rc={p.returncode} 期望={expect_rc} cmd={cmd[:60]}")
+        want = c.get("expect_out")
+        if want is not None and want not in out:
+            return (False, f"behavior 输出不含「{want[:40]}」 cmd={cmd[:60]}")
+        return (True, f"behavior rc={p.returncode} 命中「{(want or 'rc匹配')[:40]}」")
     if not os.path.isfile(path):
         return (False, f"缺文件 {rel}")
     with open(path, encoding="utf-8", errors="replace") as f:
@@ -82,15 +106,22 @@ def run(claim_path):
         data = json.load(f)
     claims = data.get("claims", [])
     passed = 0
-    print(f"claim_gate：{data.get('version', '?')} 共 {len(claims)} 项")
+    ver = str(data.get("version", "?") or "?").lstrip("v")
+    print(f"claim_gate：{ver} 共 {len(claims)} 项")
     for cl in claims:
-        results = [check_one(c) for c in cl.get("checks", [])]
-        ok = bool(results) and all(r[0] for r in results)
+        checks = cl.get("checks", [])
+        has_behavior = any(ch.get("type") == "behavior" for ch in checks)
+        why = str(cl.get("why_not_behavior", "") or "").strip()
+        enforce = has_behavior or bool(why)
+        results = [check_one(ch) for ch in checks]
+        ok = enforce and bool(results) and all(r[0] for r in results)
         flag = "OK " if ok else "MISS"
         print(f"  [{flag}] {cl.get('id', '?')} {cl.get('desc', '')}")
         if not ok:
-            for (o, why), chk in zip(results, cl.get("checks", [])):
-                print(f"          {'✓' if o else '✗'} {why}  (type={chk.get('type')})")
+            if not enforce:
+                print("          ✗ 无 behavior 且无 why_not_behavior（纯文本断言可被注释冒充）")
+            for (o, why_txt), chk in zip(results, checks):
+                print(f"          {'✓' if o else '✗'} {why_txt}  (type={chk.get('type')})")
         else:
             passed += 1
     rc = 0 if (claims and passed == len(claims)) else 1
@@ -99,30 +130,39 @@ def run(claim_path):
 
 
 def latest_claim():
+    """B-01：与 RELEASES 表顶同版本才算主线；取不到返回 None（调用处判 UNKNOWN）。"""
     if not os.path.isdir(CLAIMS_DIR):
         return None
-    names = [n for n in os.listdir(CLAIMS_DIR) if n.endswith(".json")]
-
-    def vkey(n):
-        # 语义版本排序：v0.7.10 > v0.7.9（字典序会把 9 当最大，验错版本）
-        import re
-        nums = re.findall(r"\d+", n)
-        return tuple(int(x) for x in nums) if nums else ()
-
-    names.sort(key=vkey)
-    return os.path.join("claims", names[-1]) if names else None
+    rel = os.path.join(ROOT, "RELEASES.md")
+    ver = None
+    if os.path.isfile(rel):
+        with open(rel, encoding="utf-8") as f:
+            for line in f:
+                m = re.match(r"\|\s*(\d+\.\d+\.\d+)\s*\|", line)
+                if m:
+                    ver = m.group(1)
+                    break
+    if not ver:
+        return None
+    p = os.path.join("claims", "v%s.json" % ver)
+    return p if os.path.isfile(os.path.join(ROOT, p)) else None
 
 
 def selftest():
-    """自造全绿/篡改两份清单验证闸能分辨，与真清单施工进度解耦（施工途中真清单本就是红的）。"""
+    """自造全绿/篡改/注释冒充三份清单验证闸能分辨，与真清单施工进度解耦。"""
     print("=== claim_gate 正反变异自检 ===")
     good = {
         "version": "selftest",
         "claims": [
             {"id": "S1", "desc": "正向：锚点在位",
+             "why_not_behavior": "自检专用：静态锚点由 S3 behavior 独立覆盖",
              "checks": [{"type": "contains", "file": "verify/claim_gate.py", "needle": "def selftest"}]},
             {"id": "S2", "desc": "正向：文件存在",
+             "why_not_behavior": "自检专用：存在性由 S3 behavior 独立覆盖",
              "checks": [{"type": "exists", "file": "verify/claim_gate.py"}]},
+            {"id": "S3", "desc": "正向：behavior 真跑",
+             "checks": [{"type": "behavior", "cmd": "python3 -c \"print('CLAIM_GATE_BEHAVIOR_PASS')\"",
+                         "expect_rc": 0, "expect_out": "CLAIM_GATE_BEHAVIOR_PASS"}]},
         ],
     }
     fd, tmp = tempfile.mkstemp(suffix=".json", prefix="claim_selftest_")
@@ -131,16 +171,34 @@ def selftest():
         json.dump(good, f, ensure_ascii=False)
     _, _, rc_good = run(tmp)
     print(f"[正向] 自造全绿清单 rc={rc_good} → 期望 0：{'OK' if rc_good == 0 else 'FAIL'}")
-    # 哨兵必须是运行时随机串、且不出现在源码字面量中，否则篡改后仍会被 contains 命中
+    # 反向1：哨兵必须是运行时随机串、且不出现在源码字面量中，否则篡改后仍会被 contains 命中
     good["claims"][0]["checks"][0]["needle"] = "__sentinel_" + uuid.uuid4().hex + "__"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(good, f, ensure_ascii=False)
     _, _, rc_mut = run(tmp)
+    print(f"[反向1] 篡改文本锚点 rc={rc_mut} → 期望非 0：{'OK' if rc_mut != 0 else 'FAIL'}")
+    # 反向2：注释冒充实现——contains 命中注释行(绿)，behavior 真跑无 PASS 输出(红) → 整项红
+    fake = {
+        "version": "selftest-fixture",
+        "claims": [{
+            "id": "F1",
+            "desc": "注释冒充实现：contains 命中注释行但 behavior 真跑无 PASS 输出",
+            "checks": [
+                {"type": "contains", "file": "verify/claim_comment_only_fixture.py", "needle": "BEHAVIOR_PASS"},
+                {"type": "behavior", "cmd": "python3 verify/claim_comment_only_fixture.py",
+                 "expect_rc": 0, "expect_out": "BEHAVIOR_PASS"},
+            ],
+        }],
+    }
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(fake, f, ensure_ascii=False)
+    _, _, rc_fake = run(tmp)
     os.unlink(tmp)
-    print(f"[反向] 篡改清单 rc={rc_mut} → 期望非 0：{'OK' if rc_mut != 0 else 'FAIL'}")
-    if rc_good != 0 or rc_mut == 0:
+    print(f"[反向2] 注释冒充实现 rc={rc_fake} → 期望非 0：{'OK' if rc_fake != 0 else 'FAIL'}")
+    print("        contains 命中注释行(绿)，behavior 真跑无 PASS 输出(红) → 整项判红")
+    if rc_good != 0 or rc_mut == 0 or rc_fake == 0:
         return 1
-    print("SELFTEST PASS：闸能分辨全绿与漏项，非摆设")
+    print("SELFTEST PASS：闸能分辨全绿/漏项/注释冒充，非摆设")
     return 0
 
 
@@ -152,7 +210,7 @@ if __name__ == "__main__":
     if target is None:
         target = latest_claim()
     if target is None:
-        print("claim_gate：FAIL 无清单（claims/ 下无 json）")
-        sys.exit(1)
+        print("claim_gate：UNKNOWN 取不到与 RELEASES 表顶同版本的 claims（不作缺项处理）")
+        sys.exit(2)
     _, _, rc = run(target)
     sys.exit(rc)

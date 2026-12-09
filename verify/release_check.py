@@ -7,6 +7,27 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+
+# B3 selftest：真输入绿 / 篡改 versionName 红，两 rc 都断言（在检查逻辑之前拦截）
+if "--selftest" in sys.argv:
+    sys.path.insert(0, str(ROOT / "verify"))
+    from _selftest_lib import dual
+
+    def _tamper(d):
+        p = os_path_join(d, "version.properties")
+        s = open(p, encoding="utf-8").read()
+        s = re.sub(r"(?m)^versionName=.*$", "versionName=9.9.9", s, count=1)
+        open(p, "w", encoding="utf-8").write(s)
+
+    def os_path_join(a, b):
+        return a + "/" + b
+
+    sys.exit(dual(__file__, [
+        ("version.properties", "version.properties"),
+        ("RELEASES.md", "RELEASES.md"),
+        ("app/build.gradle.kts", "app/build.gradle.kts"),
+    ], _tamper, expect_good=0))
+
 PROPS = ROOT / "version.properties"
 GRADLE = ROOT / "app" / "build.gradle.kts"
 RELEASES = ROOT / "RELEASES.md"

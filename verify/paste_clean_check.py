@@ -7,6 +7,20 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+if "--selftest" in sys.argv:
+    sys.path.insert(0, str(ROOT / "verify"))
+    from _selftest_lib import dual
+    def _bad(d):
+        p = d + "/app/src/main/python/share_parser.py"
+        s = open(p, encoding="utf-8").read()
+        # 让 clean 恒返回空，样本解析全错
+        s = s.replace("def clean(", "def clean_orig(", 1)
+        s += "\ndef clean(s):\n    return 'ERR|selftest'\n"
+        open(p, "w", encoding="utf-8").write(s)
+    sys.exit(dual(__file__, [
+        ("app/src/main/python/share_parser.py", "app/src/main/python/share_parser.py"),
+    ], _bad, expect_good=0))
+
 sys.path.insert(0, str(ROOT / "app" / "src" / "main" / "python"))
 import share_parser  # noqa: E402
 

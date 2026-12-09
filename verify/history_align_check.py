@@ -18,6 +18,21 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+if "--selftest" in sys.argv:
+    sys.path.insert(0, str(ROOT / "verify"))
+    from _selftest_lib import dual
+    def _bad(d):
+        p = d + "/app/src/main/java/com/netdisk/app/control/ActivityLog.kt"
+        s = open(p, encoding="utf-8").read()
+        s = s.replace("fun download(ctx: Context", "fun download_x(ctx: Context", 1)
+        open(p, "w", encoding="utf-8").write(s)
+    sys.exit(dual(__file__, [
+        ("app/src/main/java/com/netdisk/app/control/ActivityLog.kt", "app/src/main/java/com/netdisk/app/control/ActivityLog.kt"),
+        ("app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "app/src/main/java/com/netdisk/app/ui/MainActivity.kt"),
+        ("app/src/main/java/com/netdisk/app/control/PanDownload.kt", "app/src/main/java/com/netdisk/app/control/PanDownload.kt"),
+        ("app/src/main/java/com/netdisk/app/core/PlatformAdapter.kt", "app/src/main/java/com/netdisk/app/core/PlatformAdapter.kt"),
+    ], _bad, expect_good=0, dirs=[("app/src/main/java/com/netdisk/app/adapters", "app/src/main/java/com/netdisk/app/adapters")]))
+
 ACT = ROOT / "app/src/main/java/com/netdisk/app/control/ActivityLog.kt"
 MAIN = ROOT / "app/src/main/java/com/netdisk/app/ui/MainActivity.kt"
 PAN = ROOT / "app/src/main/java/com/netdisk/app/control/PanDownload.kt"

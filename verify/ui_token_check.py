@@ -15,24 +15,30 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+if "--selftest" in sys.argv:
+    sys.path.insert(0, str(ROOT / "verify"))
+    from _selftest_lib import dual
+    def _fix(d):
+        # 反向：把所有违规圆角 12/20dp 修成 14dp，应转绿(rc=0≠真红rc=1)
+        import pathlib
+        for f in pathlib.Path(d, "app/src/main/java/com/netdisk/app/ui").glob("*.kt"):
+            t=f.read_text(encoding="utf-8")
+            n=re.sub(r"RoundedCornerShape\((?:12|20)\.dp\)", "RoundedCornerShape(14.dp)", t)
+            if n!=t: f.write_text(n,encoding="utf-8")
+    sys.exit(dual(__file__, [], _fix, expect_good=1,
+        dirs=[("app/src/main/java/com/netdisk/app/ui", "app/src/main/java/com/netdisk/app/ui")]))
+
 UI = ROOT / "app" / "src" / "main" / "java" / "com" / "netdisk" / "app" / "ui"
 
 RE_CARD = re.compile(r"(?<![A-Za-z0-9_])(OutlinedCard|Card)\(")
 BAD_COLORS = ["F5F7FA", "F2EFFD", "FFF4E8", "F3F0FF"]
 RE_BAD_RADIUS = re.compile(r"RoundedCornerShape\((12|20)\.dp\)")
 
-# 语义色块特征：命中任一即视为非内容卡，T1/T2/T3 统一放行
 SEMANTIC_PATTERNS = [
-    r"Card\(\s*$",                    # 多行 Card( 且本行仅 Card( —— Dialog/登录表单容器
-    r"Dialog",                         # 弹窗容器
-    r"\bBoxBrush\b",                   # 外层黄底主面板
-    r"pal\.chipBg|pal\.text",          # 权限胶囊/文案
-    r"CRYSTAL_PRIMARY\.copy\(alpha",   # 状态徽章语义色
-    r"T_CODE_BG|T_PRIMARY|T_OK|T_WARN",# 宝藏语义色块
-    r"Color\(0xFFF5F7FA\).*background|background\(Color\(0xFFF5F7FA\)",  # 消息列表背景
-    r"Color\(0xFFF2EFFD\)",            # TraceLog 诊断预览
-    r"Color\.White",                   # Dialog 白卡
-    r"0xFFEEECF7",                     # 五态未选标签
+    r"Card\(\s*$", r"Dialog", r"\bBoxBrush\b", r"pal\.chipBg|pal\.text",
+    r"CRYSTAL_PRIMARY\.copy\(alpha", r"T_CODE_BG|T_PRIMARY|T_OK|T_WARN",
+    r"Color\(0xFFF5F7FA\).*background|background\(Color\(0xFFF5F7FA\)",
+    r"Color\(0xFFF2EFFD\)", r"Color\.White", r"0xFFEEECF7",
 ]
 RE_SEMANTIC = re.compile("|".join(SEMANTIC_PATTERNS))
 

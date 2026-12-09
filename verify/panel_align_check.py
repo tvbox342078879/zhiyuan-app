@@ -24,6 +24,20 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+if "--selftest" in sys.argv:
+    sys.path.insert(0, str(ROOT / "verify"))
+    from _selftest_lib import dual
+    def _bad(d):
+        p = d + "/app/src/main/java/com/netdisk/app/control/PanelActions.kt"
+        s = open(p, encoding="utf-8").read()
+        s = s.replace('PanelAction("detail",', 'PanelAction("detailX",', 1)
+        open(p, "w", encoding="utf-8").write(s)
+    sys.exit(dual(__file__, [
+        ("app/src/main/java/com/netdisk/app/control/PanelActions.kt", "app/src/main/java/com/netdisk/app/control/PanelActions.kt"),
+        ("app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "app/src/main/java/com/netdisk/app/ui/MainActivity.kt"),
+        ("app/src/main/assets/rules/harvest/capabilities.json", "app/src/main/assets/rules/harvest/capabilities.json"),
+    ], _bad, expect_good=0))
+
 ACTIONS = ROOT / "app/src/main/java/com/netdisk/app/control/PanelActions.kt"
 MAIN = ROOT / "app/src/main/java/com/netdisk/app/ui/MainActivity.kt"
 CAPS = ROOT / "app/src/main/assets/rules/harvest/capabilities.json"

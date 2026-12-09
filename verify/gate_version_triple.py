@@ -15,7 +15,23 @@ def git(repo, *args):
     return p.returncode, p.stdout.strip(), p.stderr.strip()
 
 
+# B3 selftest 在 main 之前拦截
+if "--selftest" in sys.argv:
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    from _selftest_lib import dual
+    import subprocess as _sp
+    def _pre(d):
+        _sp.run(["git","init","-q"],cwd=d)
+        open(d+"/version.properties","w").write("versionName=9.9.9\nversionCode=1\n")
+        open(d+"/ENV_ID.json","w").write('{"version":"v9.9.9","env_id":"zhiyuan-app-main"}')
+        _sp.run(["git","add","."],cwd=d)
+        _sp.run(["git","-c","user.email=t@t","-c","user.name=t","commit","-qm","init"],cwd=d)
+        _sp.run(["git","tag","v9.9.9"],cwd=d)
+    def _bad(d): _sp.run(["git","tag","-d","v9.9.9"],cwd=d,capture_output=True)
+    sys.exit(dual(__file__, [], _bad, expect_good=0, pre_fn=_pre, args=["--repo","."]))
+
 def main():
+
     ap = argparse.ArgumentParser()
     ap.add_argument("--repo", default=".")
     a = ap.parse_args()

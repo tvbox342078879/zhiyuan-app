@@ -15,6 +15,19 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if "--selftest" in sys.argv:
+    sys.path.insert(0, os.path.join(ROOT, "verify"))
+    from _selftest_lib import dual
+    def _bad(d):
+        p = d + "/app/src/main/python/hls_engine.py"
+        with open(p, "a", encoding="utf-8") as f:
+            f.write('\n__selftest_undefined_name__\n')
+    sys.exit(dual(__file__, [
+        ("app/src/main/python/pan_shim.py", "app/src/main/python/pan_shim.py"),
+        ("app/src/main/python/hls_engine.py", "app/src/main/python/hls_engine.py"),
+        ("app/src/main/python/dl_engine.py", "app/src/main/python/dl_engine.py"),
+    ], _bad, expect_good=0))
+
 FILES = [
     "app/src/main/python/pan_shim.py",
     "app/src/main/python/hls_engine.py",

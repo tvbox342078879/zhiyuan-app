@@ -4,6 +4,7 @@
 # 输出: PREFLIGHT 领先=<A> 落后=<B> (<remote>/<branch>)
 # rc:   0 通过 / 2 BLOCK(落后>0，禁开工) / 3 UNKNOWN(拉不到远端或浅克隆)
 import subprocess
+import os
 import sys
 import argparse
 
@@ -13,7 +14,28 @@ def run(cmd, cwd):
     return p.returncode, p.stdout.strip(), p.stderr.strip()
 
 
+# B3 selftest 在 main 之前拦截
+if "--selftest" in sys.argv:
+    import os as _os, subprocess as _sp, pathlib as _pl
+    _os.sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+    from _selftest_lib import dual
+    def _pre(d):
+        _sp.run(["git","init","-q"],cwd=d)
+        open(d+"/README.md","w").write("x")
+        _sp.run(["git","add","."],cwd=d)
+        _sp.run(["git","-c","user.email=t@t","-c","user.name=t","commit","-qm","init"],cwd=d)
+        _sp.run(["git","remote","add","origin",d],cwd=d)
+        ref=d+"/.git/refs/remotes/origin/main"
+        _pl.Path(ref).parent.mkdir(parents=True,exist_ok=True)
+        sha=_sp.run(["git","rev-parse","HEAD"],cwd=d,capture_output=True,text=True).stdout.strip()
+        _pl.Path(ref).write_text(sha+"\n")
+    def _bad(d):
+        _pl.Path(d+"/.git/refs/remotes/origin/main").unlink(missing_ok=True)
+    sys.exit(dual(__file__, [], _bad, expect_good=0, pre_fn=_pre,
+                  args=[".","--no-fetch"]))
+
 def main():
+
     ap = argparse.ArgumentParser()
     ap.add_argument("repo", nargs="?", default=".")
     ap.add_argument("--remote", default="origin")

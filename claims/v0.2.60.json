@@ -8,7 +8,8 @@
       "checks": [
         {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.60"},
         {"type": "contains", "file": "version.properties", "needle": "versionCode=52"},
-        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.60 | 52 |"}
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.60 | 52 |"},
+        {"type": "behavior", "cmd": "python3 verify/release_check.py", "expect_rc": 0, "expect_out": "版本机检：PASS"}
       ]
     },
     {
@@ -18,7 +19,8 @@
         {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "var musicFullscreen by remember { mutableStateOf(false) }"},
         {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "onOpenMusic: () -> Unit"},
         {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MainActivity.kt", "needle": "var musicOpen by remember"}
-      ]
+      ],
+      "why_not_behavior": "架构约束为源码声明级（MainActivity 全屏状态/回调签名），无独立可执行行为闸；编译期 Kotlin 类型检查 + scripts/check_scroll.py 真跑已覆盖，真机导航待办"
     },
     {
       "id": "V-LYRIC",
@@ -26,7 +28,8 @@
       "checks": [
         {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "val lyr = playing?.lyrics ?: emptyList()"},
         {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "hostPlayer?.seekTo(lyr[li].timeMs)"},
-        {"type": "count", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "miniPos", "min": 1}
+        {"type": "count", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "miniPos", "min": 1},
+        {"type": "behavior", "cmd": "python3 scripts/check_scroll.py", "expect_rc": 0, "expect_out": "check_scroll] PASS"}
       ]
     },
     {
@@ -36,7 +39,8 @@
         {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "var libraryExpanded by remember { mutableStateOf(false) }"},
         {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "盲盒漫游"},
         {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "pickAliveBoard()"}
-      ]
+      ],
+      "why_not_behavior": "曲库抽屉为 Compose UI 展开态，行为验证需真机交互（当前 adb 无设备）；libraryExpanded + 盲盒漫游 + pickAliveBoard 为最终源码形态，静态锚点已核，真机三项待办"
     },
     {
       "id": "V-HIDELANE",
@@ -44,9 +48,10 @@
       "checks": [
         {"type": "absent", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "sourceExpanded"},
         {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "contentPadding = PaddingValues(bottom = 96.dp)"}
-      ]
+      ],
+      "why_not_behavior": "切换线隐藏为源码静态约束（sourceExpanded absent + 底栏留白保留），无运行时行为可断言；scripts/check_scroll.py 真跑守卫滚动安全"
     }
   ],
-  "boundary": "纯 UI 槽位重排，无后端/线路/榜单能力变更、未动 OrderStore。可玩版把切换线按钮隐藏、手气时间换歌词卡（复用 playing?.lyrics/miniPos/hostPlayer.seekTo，不新造数据）、盲盒漫游与登录插件收进曲库▾抽屉；榜单三卡+第四格全部、六平台、随机、登录/插件配置功能原样保留仅换槽位。歌词卡用 Column 不新增 LazyColumn（check_scroll 已 PASS）。基线 2a6f29e→工作区改动（+325/-254），版本回填 0.2.58/51→0.2.60/52。",
+  "boundary": "纯 UI 槽位重排，无后端/线路/榜单能力变更、未动 OrderStore。可玩版把切换线按钮隐藏、手气时间换歌词卡（复用 playing?.lyrics/miniPos/hostPlayer.seekTo，不新造数据）、盲盒漫游与登录插件收进曲库▾抽屉；榜单三卡+第四格全部、六平台、随机、登录/插件配置功能原样保留仅换槽位。歌词卡用 Column 不新增 LazyColumn（check_scroll 已 PASS）。B-02：C1 挂真跑版本机检 behavior，V-LYRIC 挂真跑 check_scroll behavior，其余写 why_not_behavior 理由。",
   "previous": "v0.2.59"
 }

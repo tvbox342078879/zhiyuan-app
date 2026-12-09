@@ -9,6 +9,17 @@ SourceHealthStore 的能力探测 TTL / 降权算法，用固定样例验证行�
 import sys, json, re, time, unicodedata
 
 PASS = 0
+if "--selftest" in sys.argv:
+    import os as _os
+    _os.sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+    from _selftest_lib import dual
+    def _bad(d):
+        p = d + "/verify/harvest_kernel_check.py"
+        s = open(p, encoding="utf-8").read()
+        s = s.replace("sys.exit(1 if FAIL else 0)", "FAIL += 1\nsys.exit(1 if FAIL else 0)", 1)
+        open(p, "w", encoding="utf-8").write(s)
+    sys.exit(dual(__file__, [], _bad, expect_good=0))
+
 FAIL = 0
 
 def check(name, cond, detail=""):

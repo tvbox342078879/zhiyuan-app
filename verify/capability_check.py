@@ -16,6 +16,19 @@ import os
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if "--selftest" in sys.argv:
+    sys.path.insert(0, os.path.join(ROOT, "verify"))
+    from _selftest_lib import dual
+    def _bad(d):
+        p = d + "/app/src/main/assets/rules/harvest/capabilities.json"
+        s = open(p, encoding="utf-8").read()
+        s = s.replace('"native",\n  "web",\n  "guide"', '"native",\n  "web",\n  "GUIDE"', 1)
+        open(p, "w", encoding="utf-8").write(s)
+    sys.exit(dual(__file__, [
+        ("app/src/main/assets/rules/harvest/capabilities.json", "app/src/main/assets/rules/harvest/capabilities.json"),
+        ("app/src/main/python/pan_shim.py", "app/src/main/python/pan_shim.py"),
+    ], _bad, expect_good=0))
+
 CAP = os.path.join(ROOT, "app", "src", "main", "assets", "rules", "harvest", "capabilities.json")
 SHIM = os.path.join(ROOT, "app", "src", "main", "python", "pan_shim.py")
 

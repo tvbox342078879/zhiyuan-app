@@ -1894,20 +1894,41 @@ def _src_wy(name, artist, want_duration=None):
     return [best]
 
 
-_CREDIT_RE = re.compile(r"^(作词|作曲|编曲|词|曲|制作人|监制|出品|录音|混音|母带|吉他|贝斯|鼓|和声|合声|弦乐|统筹|企划|发行|OP|SP|版权|原唱|翻唱|演唱|填词|谱曲)[\s:：]")
-_CREDIT_HINT = re.compile(r"(词|曲|编|制作|监制|出品|录音|混音|母带|吉他|贝斯|鼓|和声|合声|弦乐|助理|工程|演唱|统筹|企划)")
+# ── 繁转简（歌词专用最小字表）──
+# 为什么必须有：实测 lrclib《晴天》20 条候选全是港台繁体版，QQ 源当日 500 无简体可挑，
+# 只靠"同分优先简体"在只有繁体时无解。本表 172 对，覆盖歌词高频字；未收字保持原样（不误转）。
+_T2S_PAIRS = "黃黄從从飄飘這这過过說说們们來来時时會会對对後后學学國国語语點点麼么發发應应該该讓让給给還还見见話话問问題题東东車车長长門门開开關关聽听頭头無无為为與与僅仅雖虽當当認认識识覺觉邊边處处氣气聲声樂乐愛爱戀恋夢梦歡欢髮发裡里著着樣样嗎吗妳你葉叶傑杰倫伦詞词編编錄录製制個个舊旧歲岁風风雲云陽阳淚泪傷伤記记憶忆願愿誰谁閃闪電电餘余轉转暫暂隻只雙双幾几帶带壞坏塊块夠够歷历經经總总結结續续斷断統统線线練练單单親亲獨独戰战爭争遊游戲戏劇剧詩诗畫画圖图號号筆笔寫写讀读书书紙纸錢钱買买賣卖貴贵費费價价質质類类數数計计標标準准確确實实際际專专业业務务員员組组織织機机體体驗验證证測测試试檢检飛飞馬马鳥鸟魚鱼龍龙鳳凤紅红綠绿藍蓝銀银鐵铁鋼钢絲丝聞闻園园圓圆團团區区醫医藥药廠厂場场臉脸腳脚腦脑腎肾膽胆腸肠蕩荡納纳嚐尝禮礼繫系響响鐘钟燦灿豔艳牆墙癡痴瘋疯嘆叹麗丽嬌娇潔洁淨净涼凉濕湿濃浓淺浅隱隐顯显霧雾靜静遠远鄰邻鄉乡農农產产種种養养蘭兰蘋苹鹽盐醬酱麵面飯饭燒烧憂忧憐怜顏颜驚惊驅驱髒脏麥麦齒齿網网緣缘縣县";
+_T2S = {}
+for _i in range(0, len(_T2S_PAIRS) - 1, 2):
+    _T2S[_T2S_PAIRS[_i]] = _T2S_PAIRS[_i + 1]
+
+
+def _to_simplified(t):
+    """逐字繁转简（未收字原样保留；英文/数字/标点不受影响）。"""
+    if not t:
+        return t
+    return "".join(_T2S.get(c, c) for c in t)
+
+
+_CREDIT_RE = re.compile(r"^(作词|作曲|编曲|词|曲|制作人|监制|出品|录音|混音|母带|吉他|贝斯|鼓|和声|合声|弦乐|统筹|企划|发行|OP|SP|版权|原唱|翻唱|演唱|填词|谱曲|作詞|作曲|編曲|詞|曲|製作|製作人|監製|出品|錄音|混音|母帶|吉他|貝斯|鼓|和聲|合聲|弦樂|統籌|企劃|發行|版權|原唱|翻唱|演唱|填詞|譜曲)[\s:：]")
+_CREDIT_HINT = re.compile(r"(词|曲|编|制作|监制|出品|录音|混音|母带|吉他|贝斯|鼓|和声|合声|弦乐|助理|工程|演唱|统筹|企划|詞|編|製作|監製|錄音|混音|母帶|和聲|合聲|弦樂|統籌|企劃|發行)")
 _INSTR_RE = re.compile(r"(纯音乐|没有填词|暂无歌词|無歌詞|请欣赏|instrumental)", re.I)
 _TITLE_RE = re.compile(r"^.{1,30}\s-\s.{1,30}\([^)]{0,30}\)$")
 
 
-def _strip_credits(rows):
-    """剔除歌词开头的制作名单块与"歌名 - 歌手 (英文名)"标题行。
+def _strip_credits(rows, name=""):
+    """剔除歌词里的制作名单块与"歌名 - 歌手 (英文名)"标题行。
 
     为什么不能只靠词表：实测 QQ《晴天》开头是「合声：/合声编写：/录音助理：/录音工程：」
-    这类派生写法，词表永远追不全。改用结构性规则：**开头连续块**内，短行 + 含冒号 + 命中
-    制作提示词 → 删；遇到第一行不带冒号的正文即停手（后面再出现"他说：..."不会被误删）。
-    中段只做严格前缀删除，防制作块被一行歌词打断后残余。
+    这类派生写法，词表永远追不全。改用结构性规则：
+    ① 开头连续块内，短行 + 含冒号 + 命中制作提示词 → 删；遇第一行不带冒号的正文即停手；
+    ② 中段同样删「角色名 ≤8 字 + 冒号 + 命中制作词」的行——lrclib 的名单常夹在
+       20 秒以后的段落里（实测《晴天》22.5s 处是「錄音助理：劉勇志」），只靠开头规则漏删；
+       角色名长度上限是关键闸，防误删「他說：...」这类正文。
+    ③ 首行与歌名高度相似（≥0.9）判标题行删除——lrclib《告白气球》首行直接是「告白氣球」。
+    ④ 制作词繁简双写：lrclib 给港台版，早期版本只认简体，一条都删不掉。
     """
+    import music_doctor as _md
     out, head = [], True
     for ms, txt in rows:
         s = (txt or "").strip()
@@ -1916,11 +1937,18 @@ def _strip_credits(rows):
         if head:
             if _TITLE_RE.match(s):
                 continue
+            if name and _md.jaro_winkler(_md.norm_title(name), _md.norm_title(s)) >= 0.9:
+                continue
             if len(s) <= 40 and ("：" in s or ":" in s) and _CREDIT_HINT.search(s):
                 continue
             head = False
+        if len(s) <= 30 and _CREDIT_RE.match(s):
+            continue
+        if ("：" in s or ":" in s) and _CREDIT_HINT.search(s):
+            _role = re.split(r"[：:]", s)[0]
+            if len(_role) <= 8 and not any(w in _role for w in ("他说", "她說", "他說", "她说")):
+                continue
         out.append((ms, s))
-    out = [(m, s) for m, s in out if not (len(s) <= 30 and _CREDIT_RE.match(s))]
     return out
 
 
@@ -1978,11 +2006,12 @@ def lyrics(name, artist="", duration=None):
     synced = best.get("syncedLyrics") or ""
     plain = best.get("plainLyrics") or ""
     if not synced.strip() and not plain.strip():
-        return "UNKNOWN|选中条目无歌词正文"
+        return "UNKNOWN|该曲无填词（纯音乐或平台未收录）"
     rows = _parse_lrc(synced) if synced.strip() else _parse_lrc(plain)
     if not rows and synced.strip():                       # 同步歌词解析失败→纯文本兜底
         rows = _parse_lrc(plain)
-    rows = _strip_credits(rows)                           # 去制作名单/标题行（QQ 词必带）
+    rows = [(_m, _to_simplified(_s)) for _m, _s in rows]     # 繁转简（表格逐字，未收字原样）
+    rows = _strip_credits(rows, name)                     # 去制作名单/标题行（QQ 词必带）
     if not rows:
         return "UNKNOWN|歌词解析为空"
     if len(rows) <= 2 and all(_INSTR_RE.search(t) for _, t in rows):

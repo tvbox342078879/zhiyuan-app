@@ -556,6 +556,7 @@ fun MusicScreen(deviceId: String, onBack: () -> Unit) {
     Box(Modifier.fillMaxSize()) {
         // v0.2.56 架构级修复：顶部固定区与列表合并进同一个 LazyColumn——根治「固定内容吃满屏→weight(1f) 列表被挤到 0」高度竞争
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp),
+            contentPadding = PaddingValues(bottom = 96.dp),   // v0.3.0：底栏等高留距，末行不再被悬浮胶囊压住
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -599,193 +600,7 @@ fun MusicScreen(deviceId: String, onBack: () -> Unit) {
             }
             Text("插件 · JSON 通道 · i Music 曲库（作者/解锁）", fontSize = 9.sp, color = MusicAccent,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
-            // v0.2.51 P2：选择区两态——歌曲态(0)=榜单区，电台态(1)=电台分类区。同一槽位换内容，不新增卡片。
-            if (topTab == 0) {
-            // v0.2.49 P0：顶部榜单选择区（六平台胶囊 + 榜单▾ + 随机 + 三张榜单卡▶）
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))
-                .background(Color(0xFFF6DCD9)).padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("▤ 榜单选择区（平台 + 榜单 + 随机）", fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold, color = MusicAccent)
-                // 六平台胶囊：点选锁定平台并重抽；再点取消（=随机全平台）
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    RANK_PLATFORMS.forEach { (pid, pname, pcolor) ->
-                        val on = selPlatform == pid
-                        Text(pname, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.White,
-                            modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(pcolor)
-                                .border(if (on) 2.dp else 0.dp, Color.White, RoundedCornerShape(10.dp))
-                                .clickable { selPlatform = if (on) "" else pid; pickAliveBoard() }
-                                .padding(horizontal = 7.dp, vertical = 4.dp))
-                    }
-                }
-                // 热门榜单 + 榜单▾ + 随机
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("热门榜单", fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                        color = MusicInk, modifier = Modifier.weight(1f))
-                    Text("榜单 ▾", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF7C6BD4),
-                        modifier = Modifier.clip(RoundedCornerShape(11.dp)).background(Color.White)
-                            .clickable { showBoardMenu = !showBoardMenu }
-                            .padding(horizontal = 9.dp, vertical = 4.dp))
-                    Spacer(Modifier.width(5.dp))
-                    Text("🎲 随机", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White,
-                        modifier = Modifier.clip(RoundedCornerShape(11.dp)).background(MusicAccent)
-                            .clickable { selPlatform = ""; selBoard = null; pickAliveBoard() }
-                            .padding(horizontal = 9.dp, vertical = 4.dp))
-                }
-                // 榜单▾ 面板：全榜池可见，点选锁定该榜并拉真榜
-                if (showBoardMenu) {
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp))
-                        .background(Color.White).padding(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("选榜（${RANK_BOARDS.size} 个 · 六平台）", fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold, color = MusicSub)
-                        RANK_BOARDS.forEach { b ->
-                            val on = selBoard?.name == b.name
-                            Text(b.name, fontSize = 9.sp, color = if (on) Color.White else MusicInk,
-                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-                                    .background(if (on) MusicAccent else MusicCard)
-                                    .clickable { selBoard = b; showBoardMenu = false; pickAliveBoard() }
-                                    .padding(horizontal = 8.dp, vertical = 5.dp))
-                        }
-                    }
-                }
-                // 三张榜单卡（▶ 保留：点卡=锁定该榜并播）
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    val hotBoards = listOf("热歌榜", "飙升榜", "新歌榜")
-                    val cardColors = listOf(
-                        Color(0xFFE8846B) to Color(0xFFEC6B52),
-                        Color(0xFF9B8AE8) to Color(0xFF7C6BD4),
-                        Color(0xFF6CB6E8) to Color(0xFF4A97D6))
-                    val cardSub = listOf("六平台 · 实时", "六平台 · 热播", "六平台 · 常青")
-                    hotBoards.forEachIndexed { i, bname ->
-                        val b = RANK_BOARDS.find { it.name == bname } ?: RANK_BOARDS[i]
-                        Box(Modifier.weight(1f).height(66.dp).clip(RoundedCornerShape(13.dp))
-                            .background(Brush.linearGradient(listOf(cardColors[i].first, cardColors[i].second)))
-                            .clickable { selBoard = b; pickAliveBoard() }
-                            .padding(8.dp)) {
-                            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
-                                Text(bname, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                                Text(cardSub[i], fontSize = 8.sp, color = Color.White)
-                            }
-                            Text("▶", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MusicAccent,
-                                modifier = Modifier.align(Alignment.BottomEnd).size(22.dp)
-                                    .clip(RoundedCornerShape(50)).background(Color.White)
-                                    .clickable { selBoard = b; pickAliveBoard() }
-                                    .padding(top = 3.dp))
-                        }
-                    }
-                }
-            }
-            } else if (topTab == 1) {
-            // v0.2.51：电台选择区（五分类胶囊 + 分类▾ + 随机活台 + 三张电台卡▶），复用榜单区槽位
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))
-                .background(Color(0xFFF6DCD9)).padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("▤ 电台选择区（分类 + 热榜 + 随机）", fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold, color = MusicAccent)
-                // 五分类胶囊：点选锁分类并拉分类榜；再点取消（=全部）
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    RadioRepo.CATS.forEach { cat ->
-                        val on = radioCat == cat
-                        val cc = when (cat) {
-                            "音乐" -> Color(0xFFE8846B); "新闻" -> Color(0xFF7C6BD4)
-                            "文艺" -> Color(0xFF6CB6E8); "交通" -> Color(0xFFE89B2C)
-                            else -> Color(0xFFC0524A)
-                        }
-                        Text(cat, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.White,
-                            modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(cc)
-                                .border(if (on) 2.dp else 0.dp, Color.White, RoundedCornerShape(10.dp))
-                                .clickable { radioCat = if (on) "" else cat; pickRadio("cat") }
-                                .padding(horizontal = 9.dp, vertical = 4.dp))
-                    }
-                }
-                // 热门电台榜 + 分类▾ + 随机
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (radioCat.isBlank()) "热门电台榜"
-                         else "${radioCat}台 · ${RadioRepo.cats().firstOrNull { it.first == radioCat }?.second ?: 0}",
-                        fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                        color = MusicInk, modifier = Modifier.weight(1f))
-                    // v0.2.54 P0-2：原「分类▾」弹层与顶部五分类胶囊同源重复，删弹层改「↺全部」重置
-                    Text("↺ 全部", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF7C6BD4),
-                        modifier = Modifier.clip(RoundedCornerShape(11.dp)).background(Color.White)
-                            .clickable { radioCat = ""; pickRadio("hot") }
-                            .padding(horizontal = 9.dp, vertical = 4.dp))
-                    Spacer(Modifier.width(5.dp))
-                    Text("🎲 随机", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White,
-                        modifier = Modifier.clip(RoundedCornerShape(11.dp)).background(MusicAccent)
-                            .clickable { radioCat = ""; pickRadio("random") }
-                            .padding(horizontal = 9.dp, vertical = 4.dp))
-                }
-                // 三张电台卡（▶ 保留：热度榜/分类榜/随机活台）
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    val rcards = listOf("热度榜" to "votes 排序", "分类榜" to "类内精选", "随机活台" to "验活洗牌")
-                    val rcColors = listOf(
-                        Color(0xFFE8846B) to Color(0xFFEC6B52),
-                        Color(0xFF9B8AE8) to Color(0xFF7C6BD4),
-                        Color(0xFF6CB6E8) to Color(0xFF4A97D6))
-                    rcards.forEachIndexed { i, (cname, csub) ->
-                        Box(Modifier.weight(1f).height(66.dp).clip(RoundedCornerShape(13.dp))
-                            .background(Brush.linearGradient(listOf(rcColors[i].first, rcColors[i].second)))
-                            .clickable { pickRadio(listOf("hot", "cat", "random")[i]) }
-                            .padding(8.dp)) {
-                            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
-                                Text(cname, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                                Text(csub, fontSize = 8.sp, color = Color.White)
-                            }
-                            Text("▶", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MusicAccent,
-                                modifier = Modifier.align(Alignment.BottomEnd).size(22.dp)
-                                    .clip(RoundedCornerShape(50)).background(Color.White)
-                                    .clickable { pickRadio(listOf("hot", "cat", "random")[i]) }
-                                    .padding(top = 3.dp))
-                        }
-                    }
-                }
-            }
-            } else {
-            // v0.2.53：播客选择区（六分类胶囊 + 热榜 + 随机 + 分类▾），复用榜单区槽位
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))
-                .background(Color(0xFFF6DCD9)).padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("▤ 播客选择区（分类 + 热榜 + 随机）", fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold, color = MusicAccent)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    PodcastRepo.CATS.forEach { cat ->
-                        val on = podcastCat == cat
-                        Text(cat, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.White,
-                            modifier = Modifier.clip(RoundedCornerShape(10.dp))
-                                .background(if (on) MusicAccent else Color(0xFFC99BA0))
-                                .border(if (on) 2.dp else 0.dp, Color.White, RoundedCornerShape(10.dp))
-                                .clickable { podcastCat = if (on) "" else cat; pickPodcast("cat") }
-                                .padding(horizontal = 6.dp, vertical = 4.dp))
-                    }
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("▾ 全部分类", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = MusicAccent,
-                        modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(MusicCard)
-                            .clickable { showPodcastCatMenu = !showPodcastCatMenu }
-                            .padding(horizontal = 10.dp, vertical = 5.dp))
-                    Text("🎲 随机", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.White,
-                        modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(MusicAccent)
-                            .clickable { pickPodcast("random") }
-                            .padding(horizontal = 10.dp, vertical = 5.dp))
-                    if (showPodcastCatMenu) {
-                        Text("×", fontSize = 10.sp, color = MusicSub,
-                            modifier = Modifier.clickable { showPodcastCatMenu = false; podcastCat = ""; pickPodcast("cat") }
-                                .padding(horizontal = 6.dp, vertical = 5.dp))
-                    }
-                }
-                if (showPodcastCatMenu) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        PodcastRepo.CATS.forEach { cat ->
-                            Text(cat, fontSize = 8.sp, color = MusicAccent,
-                                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(MusicCard)
-                                    .clickable { podcastCat = cat; showPodcastCatMenu = false; pickPodcast("cat") }
-                                    .padding(horizontal = 6.dp, vertical = 4.dp))
-                        }
-                    }
-                }
-            }
-            }
+            // v0.3.0 骨架：播放方框（灵动岛 + 搜索）置顶，选择区（平台/榜单）下移到搜索之后
             // v0.2.49 P1：播放方框（搜索 + 黑胶 + 进度 + 控制 + 歌词 全内嵌）
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
                 .background(Color(0xFFFCEDE6)).padding(10.dp),
@@ -951,6 +766,204 @@ fun MusicScreen(deviceId: String, onBack: () -> Unit) {
                 }
             } // v0.2.57 展开态无内部滚动 Column 闭合
             } // v0.2.54 P0-3：播放方框折叠 else 闭合
+            }
+            // v0.2.51 P2：选择区两态——歌曲态(0)=榜单区，电台态(1)=电台分类区。同一槽位换内容，不新增卡片。
+            if (topTab == 0) {
+            // v0.2.49 P0：顶部榜单选择区（六平台胶囊 + 榜单▾ + 随机 + 三张榜单卡▶）
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))
+                .background(Color(0xFFF6DCD9)).padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("▤ 榜单选择区（平台 + 榜单 + 随机）", fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold, color = MusicAccent)
+                // 六平台胶囊：点选锁定平台并重抽；再点取消（=随机全平台）
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    RANK_PLATFORMS.forEach { (pid, pname, pcolor) ->
+                        val on = selPlatform == pid
+                        Text(pname, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.White,
+                            modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(pcolor)
+                                .border(if (on) 2.dp else 0.dp, Color.White, RoundedCornerShape(10.dp))
+                                .clickable { selPlatform = if (on) "" else pid; pickAliveBoard() }
+                                .padding(horizontal = 7.dp, vertical = 4.dp))
+                    }
+                }
+                // 热门榜单 + 榜单▾ + 随机
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("热门榜单", fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                        color = MusicInk, modifier = Modifier.weight(1f))
+                    Text("榜单 ▾", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF7C6BD4),
+                        modifier = Modifier.clip(RoundedCornerShape(11.dp)).background(Color.White)
+                            .clickable { showBoardMenu = !showBoardMenu }
+                            .padding(horizontal = 9.dp, vertical = 4.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text("🎲 随机", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White,
+                        modifier = Modifier.clip(RoundedCornerShape(11.dp)).background(MusicAccent)
+                            .clickable { selPlatform = ""; selBoard = null; pickAliveBoard() }
+                            .padding(horizontal = 9.dp, vertical = 4.dp))
+                }
+                // 榜单▾ 面板：全榜池可见，点选锁定该榜并拉真榜
+                if (showBoardMenu) {
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp))
+                        .background(Color.White).padding(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("选榜（${RANK_BOARDS.size} 个 · 六平台）", fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold, color = MusicSub)
+                        RANK_BOARDS.forEach { b ->
+                            val on = selBoard?.name == b.name
+                            Text(b.name, fontSize = 9.sp, color = if (on) Color.White else MusicInk,
+                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                                    .background(if (on) MusicAccent else MusicCard)
+                                    .clickable { selBoard = b; showBoardMenu = false; pickAliveBoard() }
+                                    .padding(horizontal = 8.dp, vertical = 5.dp))
+                        }
+                    }
+                }
+                // 三张榜单卡（▶ 保留：点卡=锁定该榜并播）
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    val hotBoards = listOf("热歌榜", "飙升榜", "新歌榜")
+                    val cardColors = listOf(
+                        Color(0xFFE8846B) to Color(0xFFEC6B52),
+                        Color(0xFF9B8AE8) to Color(0xFF7C6BD4),
+                        Color(0xFF6CB6E8) to Color(0xFF4A97D6))
+                    val cardSub = listOf("六平台 · 实时", "六平台 · 热播", "六平台 · 常青")
+                    hotBoards.forEachIndexed { i, bname ->
+                        val b = RANK_BOARDS.find { it.name == bname } ?: RANK_BOARDS[i]
+                        Box(Modifier.weight(1f).height(66.dp).clip(RoundedCornerShape(13.dp))
+                            .background(Brush.linearGradient(listOf(cardColors[i].first, cardColors[i].second)))
+                            .clickable { selBoard = b; pickAliveBoard() }
+                            .padding(8.dp)) {
+                            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+                                Text(bname, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                Text(cardSub[i], fontSize = 8.sp, color = Color.White)
+                            }
+                            Text("▶", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MusicAccent,
+                                modifier = Modifier.align(Alignment.BottomEnd).size(22.dp)
+                                    .clip(RoundedCornerShape(50)).background(Color.White)
+                                    .clickable { selBoard = b; pickAliveBoard() }
+                                    .padding(top = 3.dp))
+                        }
+                    }
+                    // v0.3.0：第四格——全部榜单入口（虚框），点开既有「榜单 ▾」全量面板（40 榜）
+                    Box(Modifier.weight(0.62f).height(66.dp).clip(RoundedCornerShape(13.dp))
+                        .background(Color.White.copy(alpha = 0.55f))
+                        .border(1.dp, MusicAccent.copy(alpha = 0.45f), RoundedCornerShape(13.dp))
+                        .clickable { showBoardMenu = true }.padding(6.dp),
+                        contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("全部", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MusicAccent)
+                            Text("${RANK_BOARDS.size}", fontSize = 9.sp, color = MusicSub)
+                        }
+                    }
+                }
+            }
+            } else if (topTab == 1) {
+            // v0.2.51：电台选择区（五分类胶囊 + 分类▾ + 随机活台 + 三张电台卡▶），复用榜单区槽位
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))
+                .background(Color(0xFFF6DCD9)).padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("▤ 电台选择区（分类 + 热榜 + 随机）", fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold, color = MusicAccent)
+                // 五分类胶囊：点选锁分类并拉分类榜；再点取消（=全部）
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    RadioRepo.CATS.forEach { cat ->
+                        val on = radioCat == cat
+                        val cc = when (cat) {
+                            "音乐" -> Color(0xFFE8846B); "新闻" -> Color(0xFF7C6BD4)
+                            "文艺" -> Color(0xFF6CB6E8); "交通" -> Color(0xFFE89B2C)
+                            else -> Color(0xFFC0524A)
+                        }
+                        Text(cat, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.White,
+                            modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(cc)
+                                .border(if (on) 2.dp else 0.dp, Color.White, RoundedCornerShape(10.dp))
+                                .clickable { radioCat = if (on) "" else cat; pickRadio("cat") }
+                                .padding(horizontal = 9.dp, vertical = 4.dp))
+                    }
+                }
+                // 热门电台榜 + 分类▾ + 随机
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (radioCat.isBlank()) "热门电台榜"
+                         else "${radioCat}台 · ${RadioRepo.cats().firstOrNull { it.first == radioCat }?.second ?: 0}",
+                        fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                        color = MusicInk, modifier = Modifier.weight(1f))
+                    // v0.2.54 P0-2：原「分类▾」弹层与顶部五分类胶囊同源重复，删弹层改「↺全部」重置
+                    Text("↺ 全部", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF7C6BD4),
+                        modifier = Modifier.clip(RoundedCornerShape(11.dp)).background(Color.White)
+                            .clickable { radioCat = ""; pickRadio("hot") }
+                            .padding(horizontal = 9.dp, vertical = 4.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text("🎲 随机", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White,
+                        modifier = Modifier.clip(RoundedCornerShape(11.dp)).background(MusicAccent)
+                            .clickable { radioCat = ""; pickRadio("random") }
+                            .padding(horizontal = 9.dp, vertical = 4.dp))
+                }
+                // 三张电台卡（▶ 保留：热度榜/分类榜/随机活台）
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    val rcards = listOf("热度榜" to "votes 排序", "分类榜" to "类内精选", "随机活台" to "验活洗牌")
+                    val rcColors = listOf(
+                        Color(0xFFE8846B) to Color(0xFFEC6B52),
+                        Color(0xFF9B8AE8) to Color(0xFF7C6BD4),
+                        Color(0xFF6CB6E8) to Color(0xFF4A97D6))
+                    rcards.forEachIndexed { i, (cname, csub) ->
+                        Box(Modifier.weight(1f).height(66.dp).clip(RoundedCornerShape(13.dp))
+                            .background(Brush.linearGradient(listOf(rcColors[i].first, rcColors[i].second)))
+                            .clickable { pickRadio(listOf("hot", "cat", "random")[i]) }
+                            .padding(8.dp)) {
+                            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+                                Text(cname, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                Text(csub, fontSize = 8.sp, color = Color.White)
+                            }
+                            Text("▶", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MusicAccent,
+                                modifier = Modifier.align(Alignment.BottomEnd).size(22.dp)
+                                    .clip(RoundedCornerShape(50)).background(Color.White)
+                                    .clickable { pickRadio(listOf("hot", "cat", "random")[i]) }
+                                    .padding(top = 3.dp))
+                        }
+                    }
+                }
+            }
+            } else {
+            // v0.2.53：播客选择区（六分类胶囊 + 热榜 + 随机 + 分类▾），复用榜单区槽位
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))
+                .background(Color(0xFFF6DCD9)).padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("▤ 播客选择区（分类 + 热榜 + 随机）", fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold, color = MusicAccent)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    PodcastRepo.CATS.forEach { cat ->
+                        val on = podcastCat == cat
+                        Text(cat, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.White,
+                            modifier = Modifier.clip(RoundedCornerShape(10.dp))
+                                .background(if (on) MusicAccent else Color(0xFFC99BA0))
+                                .border(if (on) 2.dp else 0.dp, Color.White, RoundedCornerShape(10.dp))
+                                .clickable { podcastCat = if (on) "" else cat; pickPodcast("cat") }
+                                .padding(horizontal = 6.dp, vertical = 4.dp))
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("▾ 全部分类", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = MusicAccent,
+                        modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(MusicCard)
+                            .clickable { showPodcastCatMenu = !showPodcastCatMenu }
+                            .padding(horizontal = 10.dp, vertical = 5.dp))
+                    Text("🎲 随机", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.White,
+                        modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(MusicAccent)
+                            .clickable { pickPodcast("random") }
+                            .padding(horizontal = 10.dp, vertical = 5.dp))
+                    if (showPodcastCatMenu) {
+                        Text("×", fontSize = 10.sp, color = MusicSub,
+                            modifier = Modifier.clickable { showPodcastCatMenu = false; podcastCat = ""; pickPodcast("cat") }
+                                .padding(horizontal = 6.dp, vertical = 5.dp))
+                    }
+                }
+                if (showPodcastCatMenu) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        PodcastRepo.CATS.forEach { cat ->
+                            Text(cat, fontSize = 8.sp, color = MusicAccent,
+                                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(MusicCard)
+                                    .clickable { podcastCat = cat; showPodcastCatMenu = false; pickPodcast("cat") }
+                                    .padding(horizontal = 6.dp, vertical = 4.dp))
+                        }
+                    }
+                }
+            }
             }
             // 状态条：取链/播放/搜索时有内容才显示
             if (tip.isNotBlank()) Text(tip, fontSize = 11.sp, color = MusicAccent)

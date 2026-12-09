@@ -2,7 +2,7 @@
   "plan_version": "v1.2.1",
   "updated_at": "2026-12-10T00:20+08:00",
   "updated_by": "iAn",
-  "next": "SEC-1 五层盘点已交（DLV-007，只读）；HYG-1 三处整改已复交（DLV-006 更新版）；待审计复核 RV-010",
+  "next": "R-10 已一句话关闭（回单审计方自落 audit）；PLAN 14/14 全 PASS；待审计复核 RV-011（INSTR-018取证+019补载+R-10）",
   "items": {
     "R-1": {
       "status": "PASS",
@@ -59,10 +59,10 @@
       "at": "2026-12-09T23:01+08:00"
     },
     "R-10": {
-      "status": "TODO",
-      "evidence": "",
-      "by": "",
-      "at": ""
+      "status": "PASS",
+      "evidence": "audit 回单已由审计方落 origin/audit（14份RV实证，首版 audit/RV-iAn-20261208-001-复核.md 等4份；INSTR-012三节+R-10历史 DLV-003:86）",
+      "by": "iAn",
+      "at": "2026-12-10T00:40+08:00"
     },
     "R-11": {
       "status": "PASS",
@@ -90,9 +90,9 @@
     }
   },
   "heartbeat": {
-    "ts": "2026-12-10T00:20+08:00",
-    "step": "INSTR-017 三处整改(R-1产物落仓/R-2判据登记/R-3 AGENTS一行版)+INSTR-015 SEC-1五层盘点(只读报告,分开commit)",
-    "next_step": "待审计复核 RV-010（整改+SEC-1）；下一施工令未下",
-    "resume_cmd": "cd /workspace/delivery-hub && git fetch origin main audit inbox/iAn && git show origin/audit:audit/INSTR-iAn-20261209-017.md"
+    "ts": "2026-12-10T00:40+08:00",
+    "step": "INSTR-018子代理全量取证(DLV-008)+INSTR-019 AGENTS补载v1.17(DLV-009)+R-10一句话关闭(DLV-010)",
+    "next_step": "待审计复核 RV-011；SEC-1 判据草案候用户批（未批前不碰代码）",
+    "resume_cmd": "cd /workspace/delivery-hub && git fetch origin main audit inbox/iAn && git show origin/audit:audit/INSTR-iAn-20261210-019.md"
   }
 }

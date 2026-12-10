@@ -56,9 +56,30 @@ else:
         if code is not None and int(top_code) != code:
             errs.append(f"T3 登记表首行 code {top_code} != 真源 {code}")
         codes = [int(c) for _, c in rows]
+        # 白名单并列：一对一硬编码，版本对精确相等（排序元组），禁用子串匹配——
+        # 病15第22例(EXP-d86604d-l)：子串匹配会让 WIPED_FIELDS 仍含子串而假绿。
+        WHITELIST = {("0.2.59", "0.2.60")}  # 只此一对，依据 6cdfa95「回填0.2.60/52」
+        canon = lambda p: tuple(sorted(p))
+        WL_CANON = {canon(p) for p in WHITELIST}
         for i in range(1, len(codes)):
-            if codes[i] >= codes[i - 1]:
-                errs.append(f"T4 code 非严格递减：第{i+1}行 {codes[i]} >= 第{i}行 {codes[i-1]}（应只增不减）")
+            pair = canon((rows[i - 1][0], rows[i][0]))
+            if codes[i] == codes[i - 1]:
+                if pair in WL_CANON:
+                    # 白名单命中必须脚注齐：较新版本行(表上方)『做了什么』列含 同码:<较旧版本名>
+                    newer, older = rows[i - 1][0], rows[i][0]
+                    nl = next((ln for ln in r.splitlines()
+                               if re.match(r"^\|\s*" + re.escape(newer) + r"\s*\|", ln)), "")
+                    cols = [c.strip() for c in nl.split("|")]
+                    what = cols[4] if len(cols) > 4 else ""
+                    need = "同码:" + older
+                    if need not in what:
+                        errs.append(f"T4 NO_FOOTNOTE：{newer} 行『做了什么』列缺 {need}")
+                    else:
+                        print(f"T4 白名单并列 {older}/{newer}（依据 6cdfa95）")
+                else:
+                    errs.append(f"T4 code 非严格递减：第{i+1}行 {codes[i]} >= 第{i}行 {codes[i-1]}（白名单外并列）")
+            elif codes[i] > codes[i - 1]:
+                errs.append(f"T4 code 非严格递减：第{i+1}行 {codes[i]} > 第{i}行 {codes[i-1]}（真倒挂）")
 
 # T5 最新交付 APK 文件名带当前版本号（软校验：只在发现 v 开头包时核对，不阻断首次交付）
 if name and DELIVERY.exists():

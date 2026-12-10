@@ -179,6 +179,9 @@ fun MusicScreen(deviceId: String, onBack: () -> Unit) {
     var miniPos by remember { mutableLongStateOf(0L) }
     var miniDur by remember { mutableLongStateOf(0L) }
     var miniPlaying by remember { mutableStateOf(false) }
+    // INSTR-076 埋点②：位置回跳取证——上次轮询位置 + 用户主动 seek 时间戳（防误报）
+    var lastProbePos by remember { mutableLongStateOf(0L) }
+    var userSeekAt by remember { mutableLongStateOf(0L) }
     // v0.2.48：随机活榜——进页面从「榜×平台」有效组合洗牌，逐个试拉，第一个 Ok 非空锁定
     var boardLabel by remember { mutableStateOf("榜单加载中…") }   // 当前命中的榜单名（状态条只读显示）
     // v0.2.49：顶部榜单选择区——选中的平台（空=随机全平台）/ 榜单菜单开关 / 当前选中的榜（空=随机）
@@ -497,6 +500,7 @@ fun MusicScreen(deviceId: String, onBack: () -> Unit) {
 
     // 宿主走时：进度轮询 + 播完自动下一首（v0.2.49 播放全在方框，无大页可抢）
     LaunchedEffect(hostPlayer) {
+        var wasEnded = false   // 076 埋点③：ENDED 事件只在状态跃迁时打一次
         while (isActive) {
             val p = hostPlayer
             if (p != null && playing != null) {
@@ -507,8 +511,27 @@ fun MusicScreen(deviceId: String, onBack: () -> Unit) {
                 if (dur != miniDur) miniDur = dur
                 val playingNow = p.playWhenReady && p.playbackState == Player.STATE_READY
                 if (playingNow != miniPlaying) miniPlaying = playingNow
+                // INSTR-076 埋点③：ENDED 事件——把 p.duration 原值打出来（TIME_UNSET 也照打）。
+                // 用于判定 B11 根因：若 ENDED 时 dRaw=TIME_UNSET 而 UI 显示 miniDur 正常，即证实时长回落导致 dur=0 判定恒假。
+                val ended = p.playbackState == Player.STATE_ENDED
+                if (ended && !wasEnded) {
+                    val dRaw = if (p.duration == C.TIME_UNSET) "TIME_UNSET" else p.duration.toString()
+                    DiagLog.log(ctx, DiagLog.Level.I, "i Music",
+                        "ENDED idx=$currentIdx size=${tracks.size} repeatMode=$repeatMode dRaw=$dRaw pos=$pos")
+                }
+                wasEnded = ended
+                // INSTR-076 埋点②：位置回跳——READY 态下 pos 比上次回退 >3000ms 且非用户主动 seek → 记 POS_JUMP。
+                // 用户拖进度/点歌词已打 userSeekAt，1.5s 窗口内不判回跳，避免误报。
+                val nowMs = System.currentTimeMillis()
+                if (p.playbackState == Player.STATE_READY && lastProbePos > 0L
+                    && pos < lastProbePos - 3000 && nowMs - userSeekAt > 1500L) {
+                    DiagLog.log(ctx, DiagLog.Level.W, "i Music",
+                        "POS_JUMP from=$lastProbePos to=$pos lane=${lane?.name ?: "auto"} delta=${pos - lastProbePos}")
+                }
+                lastProbePos = pos
                 // v0.2.54 P0-4：仅歌曲态自动续播；播完停住不串到电台/播客
-                if (topTab == 0 && p.playbackState == Player.STATE_ENDED && dur > 0L
+                // 076 追加2：本轮只埋点不改判定（duration 回落假设待真机日志确认），保持原样
+                if (topTab == 0 && ended && dur > 0L
                     && currentIdx >= 0 && currentIdx < tracks.size - 1) playTrack(currentIdx + 1)
             }
             delay(600)   // v0.2.54：400→600ms 降低重组频率，缓解播放卡顿
@@ -700,6 +723,7 @@ fun MusicScreen(deviceId: String, onBack: () -> Unit) {
                         .pointerInput(miniDur) {
                             detectTapGestures { off ->
                                 val frac = (off.x / size.width.toFloat()).coerceIn(0f, 1f)
+                                userSeekAt = System.currentTimeMillis()   // 076：用户拖进度打标，POS_JUMP 不误报
                                 hostPlayer?.seekTo((frac * miniDur).toLong().coerceIn(0L, miniDur))
                             }
                         }, contentAlignment = Alignment.CenterStart) {
@@ -759,6 +783,7 @@ fun MusicScreen(deviceId: String, onBack: () -> Unit) {
                                 fontWeight = if (i == curLine) FontWeight.Bold else FontWeight.Normal,
                                 color = if (i == curLine) MusicAccent else MusicSub,
                                 modifier = Modifier.fillMaxWidth().clickable {
+                                    userSeekAt = System.currentTimeMillis()   // 076：点歌词跳转=用户主动 seek
                                     hostPlayer?.seekTo(lyr[i].timeMs)
                                 })
                         }

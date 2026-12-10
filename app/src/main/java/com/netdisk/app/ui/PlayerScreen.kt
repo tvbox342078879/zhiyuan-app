@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioManager
 import android.net.Uri
 import android.view.ViewGroup
+import com.netdisk.app.control.DiagLog
 import androidx.activity.ComponentActivity
 import coil.compose.AsyncImage
 import androidx.compose.animation.core.animateFloat
@@ -133,6 +134,12 @@ internal fun buildPlayer(ctx: Context, item: PlayItem, onError: (String) -> Unit
         .apply {
             addListener(object : Player.Listener {
                 override fun onPlayerError(error: PlaybackException) {
+                    // INSTR-076 埋点①：PLAY_ERR 落 DiagLog（B12 取证）。
+                    // 键名用 ec/nm/host，避开 DiagLog.mask 的 "code=" 脱敏正则；
+                    // host 只取域名（不含 query/路径参数），用于区分 DNS/403/断流。
+                    val host = try { java.net.URI(item.streamUrl).host ?: "-" } catch (_: Throwable) { "-" }
+                    DiagLog.log(ctx, DiagLog.Level.E, "i Music",
+                        "PLAY_ERR ec=${error.errorCode} nm=${error.errorCodeName} pos=${currentPosition} host=$host")
                     onError("播放失败：${error.errorCodeName} ${error.message ?: ""}")
                 }
             })

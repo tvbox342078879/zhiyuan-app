@@ -722,7 +722,12 @@ fun AppShell(baseRole: Role, license: LicenseInfo = LicenseInfo(), deviceId: Str
             // 这里把 musicFullscreen 分支提到 Box(fillMaxSize) 直接子级、与滚动 Column 平级互斥，
             // MusicScreen 拿到 Box 的有限屏高；其余 tab 维持原 verticalScroll 结构不变。
             if (musicFullscreen) {
-                MusicScreen(deviceId) { musicFullscreen = false }
+                // INSTR-076 E9-1/E9-3：全屏音乐页此前未吃 Scaffold 的 pad——底部被胶囊导航盖住、
+                // 顶部封面压住状态栏时间。此处补状态栏安全区 + Scaffold bottomBar 内边距，
+                // Box(fillMaxSize) 仍给 MusicScreen 有限高（不回退 infinite 崩溃）。
+                Box(Modifier.fillMaxSize().statusBarsPadding().padding(pad)) {
+                    MusicScreen(deviceId) { musicFullscreen = false }
+                }
             } else {
                 Column(Modifier.padding(pad).fillMaxSize()
                     .then(if (tabs.getOrNull(tab) == "首页") Modifier else Modifier.verticalScroll(pageScroll))) {
@@ -743,8 +748,12 @@ fun AppShell(baseRole: Role, license: LicenseInfo = LicenseInfo(), deviceId: Str
                 }
             }
             // v0.2.40 统一入口：悬浮操作说明——固定底栏上方、六板块共用，向上展开
-            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 92.dp, start = 16.dp, end = 16.dp)) {
-                HelpFold(helpTextOf(tabs.getOrNull(tab) ?: "", activeRole, isAuthor))
+            // INSTR-076 E9-2：音乐全屏页此浮层会盖住列表标题（用户截图实证），该页不渲染浮层，
+            // 从源头去掉遮挡；其余板块浮层保留。
+            if (!musicFullscreen) {
+                Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 92.dp, start = 16.dp, end = 16.dp)) {
+                    HelpFold(helpTextOf(tabs.getOrNull(tab) ?: "", activeRole, isAuthor))
+                }
             }
             // P0.66 左边缘右滑返回（同视频"后退"）：贴左边缘 22dp 起手向右滑 → 消费二级页返回栈。
             // 点击不 consume 可穿透；栈空 popIfPresent 返回 false，不误退 tab；方向盘 z 更高不受影响。

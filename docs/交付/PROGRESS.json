@@ -1,8 +1,8 @@
 {
   "plan_version": "v1.2.1",
-  "updated_at": "2026-12-10T15:18:06+08:00",
+  "updated_at": "2026-12-10T15:32+08:00",
   "updated_by": "iAn",
-  "next": "INSTR-044: 三槽子代理已派(037/036/035+038),待收活验artifact+CROSS_REF; 046接线(前置044)排队; P-024 ISSUE-002已合并唯一",
+  "next": "DLV-046已交(044判据机制+三槽真开CROSS_REF双向). 下一阶段:046接线(join.sh开工线+三闸推送线); 之后039业务落地/041波2清账",
   "items": {
     "R-1": {
       "status": "PASS",
@@ -127,7 +127,8 @@
       "status": "done",
       "evidence": "file:docs/子代理/SA-1-iAn-sa-ledger/INSTR-037-取证与方案.md:1 (13727B,52锚点,10类账本,3无出处)",
       "instr": "INSTR-iAn-20261210-037",
-      "done_at": "2026-12-10T15:21:26+08:00"
+      "done_at": "2026-12-10T15:21:26+08:00",
+      "cross_ref_ok": true
     },
     {
       "id": "SA-2",
@@ -137,7 +138,8 @@
       "status": "done",
       "evidence": "file:docs/子代理/SA-2-iAn-sa-download/INSTR-036-取证与方案.md:1 (9437B,31锚点,5无出处)",
       "instr": "INSTR-iAn-20261210-036",
-      "done_at": "2026-12-10T15:20:08+08:00"
+      "done_at": "2026-12-10T15:20:08+08:00",
+      "cross_ref_ok": true
     },
     {
       "id": "SA-3",
@@ -147,7 +149,8 @@
       "status": "done",
       "evidence": "file:docs/子代理/SA-3-iAn-sa-diag/INSTR-035+038-取证与方案.md:1 (14868B,73锚点,5探针全覆盖,5无出处)",
       "instr": "INSTR-iAn-20261210-035+038",
-      "done_at": "2026-12-10T15:22:56+08:00"
+      "done_at": "2026-12-10T15:22:56+08:00",
+      "cross_ref_ok": true
     }
   ]
 }

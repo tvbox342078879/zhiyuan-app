@@ -14,6 +14,20 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+# ── T3（INSTR-028）：--preflight 只 exec 总闸；默认模式开跑前先跑总闸 ──
+_PUB_DIR="$(pwd)"
+PFA=""
+for _pf in "$_PUB_DIR/../delivery-hub/protocol/bin/preflight-all.sh" "$_PUB_DIR/protocol/bin/preflight-all.sh" /workspace/delivery-hub/protocol/bin/preflight-all.sh; do
+  [ -f "$_pf" ] && { PFA="$(cd "$(dirname "$_pf")" && pwd)/$(basename "$_pf")"; break; }
+done
+if [ "${1:-}" = "--preflight" ]; then
+  if [ -z "$PFA" ]; then echo "[publish] 无法定位 preflight-all.sh（总闸缺失）"; exit 5; fi
+  exec bash "$PFA" iAn "$_PUB_DIR"
+fi
+if [ -n "$PFA" ]; then
+  bash "$PFA" iAn "$_PUB_DIR" || { _rc=$?; echo "[publish] preflight 退出码 $_rc，停手不往下"; exit "$_rc"; }
+fi
+
 DRY=0
 [ "${1:-}" = "--dry-run" ] && DRY=1
 if [ "$DRY" = 1 ]; then echo "publish.sh | DRY-RUN（只校验，不上传/不推送）"; fi

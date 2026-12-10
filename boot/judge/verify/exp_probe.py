@@ -288,7 +288,36 @@ def selftest():
     return 0
 
 
+def gate_cli(argv):
+    """开工经验前置闸 CLI（INSTR-iAn-20261210-028 T4）：三态照抄，不折叠。
+
+    用法: python3 exp_probe.py gate "<本单症状关键词>"
+      · 命中       → 打印 B-10 三字段 reason/target/method，rc=0
+      · 未命中     → 打印「本单无经验命中」，rc=0（不是失败）
+      · 读不到账本 → 打印「无法判定」，rc=3（不许当成「没有经验」）
+    """
+    if len(argv) < 3 or not argv[2].strip():
+        print('[exp-probe][gate] 用法: exp_probe.py gate "<症状关键词>"')
+        return 4
+    symptom = argv[2]
+    rec = _read_rec()
+    if rec is None:
+        print('[exp-probe][gate] 无法判定（账本读不到，不视为没有经验）')
+        return 3
+    hit = gate(symptom, rec=rec, commit=False)
+    if not hit:
+        print('[exp-probe][gate] 本单无经验命中（症状=%s）' % symptom)
+        return 0
+    print('[exp-probe][gate] 命中：%s' % hit['id'])
+    print('  reason: %s' % hit['reason'])
+    print('  target: %s' % hit['target'])
+    print('  method: %s' % hit['method'])
+    return 0
+
+
 if __name__ == '__main__':
     if '--selftest' in sys.argv:
         sys.exit(selftest())
+    if len(sys.argv) >= 2 and sys.argv[1] == 'gate':
+        sys.exit(gate_cli(sys.argv))
     sys.exit(report())

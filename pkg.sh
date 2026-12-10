@@ -5,31 +5,25 @@
 #   ② 编译错在 ship 里才炸（机检绿≠编译绿）→ 预编译前置，编译错 60s 内暴露且只报错误行；
 #   ③ dry-run 忘跑被硬闸拦 → 正门内置 dry-run，不再依赖人记。
 # 用法: ./pkg.sh   （无参数；版本/版本码/claim/APK 名全部自动推导）
+#       ./pkg.sh --preflight   （只跑开工总闸，不编译/不打包/不联网）
 #
-# ── 排错清单（真实踩过的坑，按现象查；现象 → 原因 → 处理）──────────────
-# ① 「RELEASES 占位行格式不符」/ ship.sh 前置校验 FAIL
-#    原因：RELEASES.md 新版本的 APK 列 md5 处写成了「⏳待出包」；
-#    处理：占位行必须写「⏳待构建」（ship.sh:64 硬校验），且整行 ≥7 列（md5 列留空、机检列放「⏳待构建」）。
-# ② 「占位行列数不足」/ pkg.sh 取 cols[-3] 越界
-#    原因：RELEASES.md 版本行只有 6 列；
-#    处理：补齐 7 列（版本/code/日期/做了什么/APK名/md5/机检），格式对齐表头与上一版行。
-# ③ 「ERR|缺 claim 文件 claims/vX.json」
-#    原因：version.properties 步进后没建对应 claim；
-#    处理：复制上一版 claim 改版本号与承诺断言，python3 verify/claim_gate.py claims/vX.json 过了再出包。
-# ④ claim_gate FAIL：取到旧线 claim
-#    原因：不带参数跑 claim_gate 会默认取最新（可能命中旧线 v0.7.x）；
-#    处理：正门是指定文件参数 `claim_gate.py claims/v0.2.x.json`。
-# ⑤ 编译错「unresolved reference / e: 」在预编译段就退
-#    原因：SopEntry/Kotlin 字符串里写了未转义的 `$变量`（字符串模板）或 `<` `>` 未转义；
-#    处理：按报错行修——纯文本里的 `$` 写 `\$`；改完直接重跑 pkg.sh。
-# ⑥ dry-run ACCOUNT_GATE FAIL
-#    原因：改了受门禁保护的文案（「当前身份：」「恢复作者身份」等锚点）；
-#    处理：先查 verify/account_gate.py 锚点表（WK-09 纪律），文案对齐锚点或改锚点并跑 account_gate 全绿。
-# ⑦ SHIP_OK 后 md5 与 RELEASES 不一致
-#    原因：手抄 md5 抄错行；
-#    处理：以 pkg.sh 日志 SHIP_OK 行为准回填，再 md5sum 实测 APK 复核一遍（两处一致才算完，B-13）。
+# 开工先跑：bash pkg.sh --preflight（红则停，不许往下）。
+# 7 条踩坑手册已降级到 docs/交付/pkg-踩坑附录.md（事后排错，非开工判据）。
 set -euo pipefail
 cd "$(dirname "$0")"
+
+# ── T3（INSTR-028）：--preflight 只 exec 总闸，原样透传退出码；默认模式开跑前先跑总闸 ──
+PFA=""
+for _pf in ../delivery-hub/protocol/bin/preflight-all.sh protocol/bin/preflight-all.sh /workspace/delivery-hub/protocol/bin/preflight-all.sh; do
+  [ -f "$_pf" ] && { PFA="$(cd "$(dirname "$_pf")" && pwd)/$(basename "$_pf")"; break; }
+done
+if [ "${1:-}" = "--preflight" ]; then
+  if [ -z "$PFA" ]; then echo "[pkg] 无法定位 preflight-all.sh（总闸缺失）"; exit 5; fi
+  exec bash "$PFA" iAn "$(pwd)"
+fi
+if [ -n "$PFA" ]; then
+  bash "$PFA" iAn "$(pwd)" || { _rc=$?; echo "[pkg] preflight 退出码 $_rc（红/无法判定），停手不往下"; exit "$_rc"; }
+fi
 
 VER=$(grep '^versionName' version.properties | cut -d= -f2)
 CODE=$(grep '^versionCode' version.properties | cut -d= -f2)

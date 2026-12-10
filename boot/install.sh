@@ -132,7 +132,7 @@ done
 
 # 同步工具链执行体：同源校验 + 四值对账 + 前置检查 + 部署态写入（让下个模型开机即知版本）
 mkdir -p "$CB/scripts"
-for tool in check_boot_fresh.sh check_remote.sh preflight.sh deploy.sh emit_state.py; do
+for tool in check_boot_fresh.sh check_remote.sh delivery_preflight.sh deploy.sh emit_state.py; do
   if [ -f "$PKG/scripts/$tool" ]; then
     cp "$PKG/scripts/$tool" "$CB/scripts/$tool"
     chmod +x "$CB/scripts/$tool"

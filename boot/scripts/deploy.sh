@@ -17,7 +17,7 @@ TMP="$(mktemp -d)"
 mkdir -p "$WORK"
 
 echo "[0/6] 前置检查（只报告，FAIL 不阻断——由用户补环境）"
-[ -f "$CB/scripts/preflight.sh" ] && bash "$CB/scripts/preflight.sh" || echo "  · CANNOT：preflight.sh 未装"
+[ -f "$CB/scripts/delivery_preflight.sh" ] && bash "$CB/scripts/delivery_preflight.sh" || echo "  · CANNOT：delivery_preflight.sh 未装"
 
 echo "[1/6] 下载 + 校 sha256（curl 200 ≠ 包完整）"
 curl -fL --retry 2 -o "$TMP/boot.tar.gz" "$COS/boot/520-boot.tar.gz"

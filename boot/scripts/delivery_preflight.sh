@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# preflight.sh —— 交付前置检查（7 项，每项三态，默认只报告不改环境）
+# delivery_preflight.sh —— 交付前置检查（7 项，每项三态，默认只报告不改环境）
+# 与 hub protocol/bin/preflight.sh（判据闸）分工不同：本件只管交付前置 7 项，已按 INSTR-046 T2 消同名。
 # 输出：PASS|项名|依据  /  FAIL|项名|缺什么|怎么补  /  CANNOT|项名|无法判定原因
 # 退出码：默认 0（只报告）；--strict 时任一 FAIL → 1
 set -uo pipefail

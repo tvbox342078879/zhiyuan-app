@@ -97,7 +97,7 @@
     },
     "INSTR-040": {
       "status": "PASS",
-      "evidence": "commit:CONTENT_SHA:docs/交付/DLV-iAn-20261210-043.md",
+      "evidence": "commit:98b3f9c:docs/交付/DLV-iAn-20261210-043.md",
       "by": "iAn",
       "at": "2026-12-10T12:22+08:00",
       "note": "13项evidence写实T3全rc=0,T4三组rc5→0"

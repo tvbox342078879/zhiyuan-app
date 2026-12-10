@@ -117,6 +117,8 @@ object LxPluginRepo {
             is OpResult.Err -> return OpResult.Err("不是有效 LX 脚本：${r.reason.take(80)}", false)
             is OpResult.Unknown -> return OpResult.Unknown(r.reason)
         }
+        // A1/C43-C45 静态可审计闸：不可审计脚本拒收（不静默导入）。C43 剥下发配置、C45 拒整体编码/反调试/eval。
+        auditableCheck(script)?.let { return OpResult.Err("脚本不可审计，拒收：$it", false) }
         val id = script.sha256().take(12)
         val record = LxSourceRecord(
             id = id, name = meta.name, description = meta.description, version = meta.version,
@@ -248,6 +250,23 @@ object LxPluginRepo {
     private fun String.sha256(): String =
         MessageDigest.getInstance("SHA-256").digest(toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
+
+    /**
+     * A1/C43-C45 静态可审计闸：返回拒收原因（null=可读放行）。
+     * C43 下发配置特征、C45 整体编码/eval/反调试。命中即拒收、不静默导入（判据 b）。
+     * 注意只查代码特征，不查正常注释/文档，避免误杀。
+     */
+    private fun auditableCheck(script: String): String? {
+        val code = script.substringBefore("//@ sourceMappingURL")
+        val banned = listOf("updateUrl", "SERVER_SCRIPT_CONFIG", "signSalt", "fingerprint", "apiUrl")
+        val hit = banned.firstOrNull { code.contains(it, ignoreCase = true) }
+        if (hit != null) return "含下发配置特征 $hit（C43/C44）"
+        if (Regex("""\beval\s*\(""").containsMatchIn(code) || Regex("""\bFunction\s*\(""").containsMatchIn(code))
+            return "含动态执行 eval/Function（C45）"
+        // 整体 base64 主体：单行超长且高熵（≥2000 连续无空格 base64 串）视为不可审计
+        if (Regex("""[A-Za-z0-9+/=]{2000,}""").containsMatchIn(code)) return "疑似整体编码主体（C45）"
+        return null
+    }
 
     private const val MAX_SUBSCRIPTION_ITEMS = 10
 

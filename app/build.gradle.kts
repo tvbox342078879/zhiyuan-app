@@ -108,6 +108,7 @@ dependencies {
     // ExoPlayer / Media3 视频音频播放
     implementation("androidx.media3:media3-exoplayer:1.4.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.4.1")
+    // B3 磁盘缓存：SimpleCache/CacheDataSource 在 media3-datasource（由上列传递引入，无需单列）
     implementation("androidx.media3:media3-ui:1.4.1")
     // Coil 图片
     implementation("io.coil-kt:coil-compose:2.6.0")

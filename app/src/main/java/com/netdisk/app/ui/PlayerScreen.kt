@@ -46,6 +46,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -57,6 +58,8 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import com.netdisk.app.control.MediaCache
+import com.netdisk.app.control.ResumeStore
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import java.io.File
@@ -109,15 +112,23 @@ internal fun buildPlayer(ctx: Context, item: PlayItem, onError: (String) -> Unit
         .setDefaultRequestProperties(headers)
         .setAllowCrossProtocolRedirects(true)
     val dsFactory = DefaultDataSource.Factory(ctx, http)
+    // B3 磁盘缓存：缓存优先、未命中回落原上游（header 逻辑不变）；上限 500MB/LRU 由 MediaCache 统一管
+    val cachedFactory = MediaCache.wrap(ctx, dsFactory)
     val loadControl = DefaultLoadControl.Builder()
         .setBufferDurationsMs(20_000, 60_000, 2_000, 5_000)
         .setPrioritizeTimeOverSizeThresholds(true)
         .build()
     val mediaItem = if (item.streamUrl.isNotBlank()) MediaItem.fromUri(item.streamUrl)
                     else MediaItem.fromUri(Uri.fromFile(File(item.localPath)))
+    // B1 音频焦点：USAGE_MEDIA/CONTENT_TYPE_MUSIC + handleAudioFocus=true（来电/他App起播自动暂停，结束恢复）
+    val audioAttrs = AudioAttributes.Builder()
+        .setUsage(C.USAGE_MEDIA)
+        .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+        .build()
     return ExoPlayer.Builder(ctx)
-        .setMediaSourceFactory(DefaultMediaSourceFactory(dsFactory))
+        .setMediaSourceFactory(DefaultMediaSourceFactory(cachedFactory))
         .setLoadControl(loadControl)
+        .setAudioAttributes(audioAttrs, true)
         .build()
         .apply {
             addListener(object : Player.Listener {
@@ -212,8 +223,21 @@ fun PlayerScreen(item: PlayItem, onClose: () -> Unit,
         val t0 = System.currentTimeMillis()
         var switched = false
         var endedHandled = false
+        // B5 断点续听：起播时若上次曲目与本曲同名且留有进度，提示并 seekTo（进程被杀后 SP 仍在 → 判据 c）
+        if (item.isAudio && item.name.isNotBlank()) {
+            ResumeStore.load(ctx)?.let { rs ->
+                if (rs.name == item.name && rs.positionMs > 3_000L) {
+                    player.seekTo(rs.positionMs)
+                    hint = "继续上次 ${fmtT(rs.positionMs)}"
+                }
+            }
+        }
         while (isActive) {
             pos = player.currentPosition
+            // B5 每轮保存进度（400ms 一次；误差 < 3s 判据 b）
+            if (item.isAudio && item.name.isNotBlank() && player.currentPosition > 0L) {
+                ResumeStore.save(ctx, item.name, item.artist, player.currentPosition)
+            }
             dur = when {
                 player.duration != C.TIME_UNSET -> player.duration
                 player.contentDuration != C.TIME_UNSET -> player.contentDuration
@@ -691,6 +715,20 @@ fun PlayerScreen(item: PlayItem, onClose: () -> Unit,
                                 playerView?.resizeMode = mode
                             }, mode == resizeMode)
                         }
+                    }
+                    // E3 缓存清理：只清 MediaCache 的 media_cache 目录，不碰收藏/历史（判据 c）
+                    Text("缓存", color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        PlayerGlassBtn("清理缓存", {
+                            val freed = try {
+                                val cache = MediaCache.get(ctx)
+                                val before = cache.getCacheSpace()
+                                cache.getKeys().forEach { cache.removeResource(it) }
+                                before - cache.getCacheSpace()
+                            } catch (_: Exception) { 0L }
+                            hint = "已释放 ${freed / 1024 / 1024} MB 缓存"
+                        }, false)
                     }
                     TextButton(onClick = { showSettings = false }, Modifier.align(Alignment.End)) {
                         Text("关闭", color = PLAYER_ACCENT)

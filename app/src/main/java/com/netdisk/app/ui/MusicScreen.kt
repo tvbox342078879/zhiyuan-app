@@ -531,7 +531,7 @@ fun MusicScreen(deviceId: String, onBack: () -> Unit) {
                 Text(tip, fontSize = 12.sp, color = MusicSub, modifier = Modifier.padding(16.dp))
             } else {
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp).padding(horizontal = 16.dp)) {
-                    itemsIndexed(episodes) { i, ep ->
+                    itemsIndexed(episodes, key = { i, ep -> "${ep.first}|${i}" }) { i, ep ->
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
                             .background(if (i % 2 == 0) MusicCard else Color.Transparent)
                             .clickable { playEpisode(epPodcast, ep.first, ep.second) }
@@ -973,7 +973,7 @@ fun MusicScreen(deviceId: String, onBack: () -> Unit) {
             if (topTab == 0) {
             // v0.2.56：合并进根 LazyColumn，去掉内层 weight 容器（原病根：负剩余空间下 weight 被压到 0）
             // ANR 根治保留：LazyColumn 只组合可见项
-            itemsIndexed(tracks) { idx, t ->
+            itemsIndexed(tracks, key = { i, t -> "${t.platform}|${t.songid}|${i}" }) { idx, t ->
                     val isCur = idx == currentIdx && playing != null
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
                         .background(if (isCur) MiniPink.copy(alpha = 0.10f) else MusicCard)
@@ -1019,7 +1019,7 @@ fun MusicScreen(deviceId: String, onBack: () -> Unit) {
             } else if (topTab == 1) {
             // v0.2.51：电台行——序号按热度着色，副行「分类·codec」，点整行切台
             // v0.2.56：合并进根 LazyColumn（同上）
-            itemsIndexed(radioList) { idx, s ->
+            itemsIndexed(radioList, key = { i, s -> "${s.url}|${i}" }) { idx, s ->
                     val isCur = playing?.name == s.name && s.name == radioLabel
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
                         .background(if (isCur) MiniPink.copy(alpha = 0.10f) else MusicCard)
@@ -1057,7 +1057,7 @@ fun MusicScreen(deviceId: String, onBack: () -> Unit) {
             } else {
             // v0.2.53：播客行——副行「分类·剧集数」，点整行拉 RSS 剧集弹层
             // v0.2.56：合并进根 LazyColumn（同上）
-            itemsIndexed(podcastList) { idx, p ->
+            itemsIndexed(podcastList, key = { i, p -> "${p.feed}|${i}" }) { idx, p ->
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
                         .background(MusicCard).clickable { openEpisodes(p) }.padding(10.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1091,7 +1091,7 @@ fun MusicScreen(deviceId: String, onBack: () -> Unit) {
             Text("播放队列（${tracks.size} 首）", fontSize = 16.sp, fontWeight = FontWeight.Bold,
                 color = MusicInk, modifier = Modifier.padding(16.dp))
             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp).padding(horizontal = 16.dp)) {
-                itemsIndexed(tracks) { i, t ->
+                itemsIndexed(tracks, key = { i, t -> "${t.platform}|${t.songid}|${i}" }) { i, t ->
                     val cur = i == currentIdx
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
                         .background(if (cur) MusicAccent.copy(alpha = 0.12f) else Color.Transparent)

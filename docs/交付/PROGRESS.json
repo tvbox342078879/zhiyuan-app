@@ -1,8 +1,8 @@
 {
   "plan_version": "v1.2.1",
-  "updated_at": "2026-12-10T00:20+08:00",
+  "updated_at": "2026-12-10T11:38+08:00",
   "updated_by": "iAn",
-  "next": "INSTR-028 六项已交（DLV-028，六项 T1-T6 + 入池经验段）；待审计复核 RV-012；INSTR-030 G9派发回溯 soft 队列下轮",
+  "next": "DLV-029已交(PARTIAL): INSTR-033 I-0源码回推四sha远端可达(完) + I-1六件gate闸绿; release_check T4历史双52 BLOCK待审计裁定。排队剩余:036→035→038→034→037",
   "items": {
     "R-1": {
       "status": "PASS",
@@ -87,6 +87,13 @@
       "evidence": "cmd:python3 verify/capability_check.py -> rc=0(PASS 36/36); verify/deliver_gate.py --selftest -> 6/6; verify/ship_delivery.py --selftest -> 7/7 (iAn自有自检0红)",
       "by": "iAn",
       "at": "2026-12-09T23:18+08:00"
+    },
+    "INSTR-033": {
+      "status": "PARTIAL",
+      "evidence": "commit:03c26be:docs/交付/DLV-iAn-20261210-029.md",
+      "by": "iAn",
+      "at": "2026-12-10T11:38+08:00",
+      "note": "I-0完/I-1 gate绿,T4双52待裁定"
     }
   },
   "heartbeat": {

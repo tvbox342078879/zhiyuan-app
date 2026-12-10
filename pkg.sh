@@ -49,6 +49,11 @@ LOGDIR="/tmp/pkg_v${VER//./}"
 mkdir -p "$LOGDIR"
 echo "pkg.sh | v$VER/$CODE | $APKNAME | 日志 $LOGDIR"
 
+# ── INSTR-033 五③：出包前跑版本三闸，红则停（靠正门不靠人记；NOT_FOR_RELEASE 不解除）──
+echo "=== [0/4] 出包前版本闸（gate_version_triple + release_check，红则停）==="
+python3 verify/gate_version_triple.py --repo . || { echo "[pkg] gate_version_triple 红，停手"; exit 1; }
+python3 verify/release_check.py || { echo "[pkg] release_check 红，停手"; exit 1; }
+
 echo "=== [1/4] 预编译（编译错在出包前 60s 内暴露，只报错误行）==="
 if /opt/gradle813/gradle-8.13/bin/gradle :app:compileDebugKotlin -q > "$LOGDIR/precompile.log" 2>&1; then
   echo "预编译 OK"

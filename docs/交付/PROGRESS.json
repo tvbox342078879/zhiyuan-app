@@ -1,8 +1,8 @@
 {
   "plan_version": "v1.2.1",
-  "updated_at": "2026-12-10T11:38+08:00",
+  "updated_at": "2026-12-10T12:22+08:00",
   "updated_by": "iAn",
-  "next": "DLV-029已交(PARTIAL): INSTR-033 I-0源码回推四sha远端可达(完) + I-1六件gate闸绿; release_check T4历史双52 BLOCK待审计裁定。排队剩余:036→035→038→034→037",
+  "next": "DLV-043已交(040判据写实13项rc全0+T4三组反向验证),队列第2位042待做; 队列真源QUEUE-20261210(040→042→039→041)",
   "items": {
     "R-1": {
       "status": "PASS",
@@ -94,6 +94,13 @@
       "by": "iAn",
       "at": "2026-12-10T11:38+08:00",
       "note": "I-0完/I-1 gate绿,T4双52待裁定"
+    },
+    "INSTR-040": {
+      "status": "PASS",
+      "evidence": "commit:CONTENT_SHA:docs/交付/DLV-iAn-20261210-043.md",
+      "by": "iAn",
+      "at": "2026-12-10T12:22+08:00",
+      "note": "13项evidence写实T3全rc=0,T4三组rc5→0"
     }
   },
   "heartbeat": {

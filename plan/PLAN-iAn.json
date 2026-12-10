@@ -11,7 +11,7 @@
       "stage": "规则",
       "title": "规则编号不跳号不撞车（20.B-20 / 21.B-21）",
       "prereq": [],
-      "evidence": "file:line"
+      "evidence": "boot/rules/core-8.md:12"
     },
     {
       "id": "R-2",
@@ -20,7 +20,7 @@
       "prereq": [
         "R-1"
       ],
-      "evidence": "file:line"
+      "evidence": "verify/handoff_ledger.py:24"
     },
     {
       "id": "R-3",
@@ -29,7 +29,7 @@
       "prereq": [
         "R-1"
       ],
-      "evidence": "file:line"
+      "evidence": "docs/交付/HANDOFF模板.md:1"
     },
     {
       "id": "R-4",
@@ -38,7 +38,7 @@
       "prereq": [
         "R-3"
       ],
-      "evidence": "file:line",
+      "evidence": "verify/rollback_drill.py:2",
       "rv_alias": [
         "R-14-partial"
       ]
@@ -48,14 +48,14 @@
       "stage": "规则",
       "title": "方案1 A/B 两条改完（目标句+次序）",
       "prereq": [],
-      "evidence": "file:line"
+      "evidence": "docs/方案1-iMusic音源完善与安全借鉴规划.md:83"
     },
     {
       "id": "R-6",
       "stage": "出包",
       "title": "签名可移植（无 hardcode 本机 key）",
       "prereq": [],
-      "evidence": "file:line"
+      "evidence": "app/build.gradle.kts:23"
     },
     {
       "id": "R-7",
@@ -64,7 +64,7 @@
       "prereq": [
         "R-6"
       ],
-      "evidence": "file:line"
+      "evidence": "docs/交付/R7-私钥备份与恢复演练.md:19"
     },
     {
       "id": "R-8",
@@ -73,7 +73,7 @@
       "prereq": [
         "R-6"
       ],
-      "evidence": "file:line"
+      "evidence": "交付状态.json:7"
     },
     {
       "id": "R-9",
@@ -82,7 +82,7 @@
       "prereq": [
         "R-4"
       ],
-      "evidence": "file:line",
+      "evidence": "verify/deliver_gate.py:28",
       "rv_alias": [
         "R-13"
       ]
@@ -92,7 +92,7 @@
       "stage": "交付",
       "title": "回单落 audit（已由审计员自落）",
       "prereq": [],
-      "evidence": "file:line"
+      "evidence": "docs/交付/DLV-iAn-20261208-003.md:23"
     },
     {
       "id": "R-11",
@@ -101,7 +101,7 @@
       "prereq": [
         "R-6"
       ],
-      "evidence": "file:line"
+      "evidence": "app/build.gradle.kts:28"
     },
     {
       "id": "R-12",
@@ -110,7 +110,7 @@
       "prereq": [
         "R-5"
       ],
-      "evidence": "file:line"
+      "evidence": "docs/方案1-iMusic音源完善与安全借鉴规划.md:86"
     },
     {
       "id": "SEC-1",
@@ -119,7 +119,7 @@
       "prereq": [
         "R-9"
       ],
-      "evidence": "file:line"
+      "evidence": "docs/交付/报告/2026-12-10-SEC-1五层盘点.md:1"
     },
     {
       "id": "HYG-1",

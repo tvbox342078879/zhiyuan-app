@@ -1,8 +1,8 @@
 {
   "plan_version": "v1.2.1",
-  "updated_at": "2026-12-10T15:32+08:00",
+  "updated_at": "2026-12-10T15:48+08:00",
   "updated_by": "iAn",
-  "next": "DLV-046已交(044判据机制+三槽真开CROSS_REF双向). 下一阶段:046接线(join.sh开工线+三闸推送线); 之后039业务落地/041波2清账",
+  "next": "DLV-047已交(046接线L1/L2):join.sh绝对路径开工线+preflight消同名+push-gate四闸; receipt_gate历史6账红如实登记. 下一步:039业务落地(三槽取证方案已交)/041波2清账; 或审计裁定receipt_gate历史账专项",
   "items": {
     "R-1": {
       "status": "PASS",
@@ -108,6 +108,13 @@
       "by": "iAn",
       "at": "2026-12-10T12:56+08:00",
       "note": "release_check rc0白名单精确对;三组反向全rc1还原rc0;code账未动"
+    },
+    "INSTR-046": {
+      "status": "PASS",
+      "evidence": "commit:2f44ca5:docs/交付/DLV-iAn-20261210-047.md",
+      "by": "iAn",
+      "at": "2026-12-10T15:48+08:00",
+      "note": "接线L1 join.sh+L2四闸;receipt_gate历史6账红如实登记"
     }
   },
   "heartbeat": {

@@ -1,8 +1,8 @@
 {
   "plan_version": "v1.2.1",
-  "updated_at": "2026-12-10T12:22+08:00",
+  "updated_at": "2026-12-10T12:56+08:00",
   "updated_by": "iAn",
-  "next": "DLV-043已交(040判据写实13项rc全0+T4三组反向验证),队列第2位042待做; 队列真源QUEUE-20261210(040→042→039→041)",
+  "next": "DLV-045已交(042双code52白名单精确对匹配rc0+反向三组全红+ISSUE-002). 队列位2另一张044(子代理判据+v1.39复位+039三槽)待做; 位3=039三槽, 位4=041",
   "items": {
     "R-1": {
       "status": "PASS",
@@ -101,6 +101,13 @@
       "by": "iAn",
       "at": "2026-12-10T12:22+08:00",
       "note": "13项evidence写实T3全rc=0,T4三组rc5→0"
+    },
+    "INSTR-042": {
+      "status": "PASS",
+      "evidence": "commit:29014ea:docs/交付/DLV-iAn-20261210-045.md",
+      "by": "iAn",
+      "at": "2026-12-10T12:56+08:00",
+      "note": "release_check rc0白名单精确对;三组反向全rc1还原rc0;code账未动"
     }
   },
   "heartbeat": {
@@ -108,5 +115,6 @@
     "step": "INSTR-028 前置闸接线+病号表清污六项（T1清污5卡/T2 judge同步0.8.92-dev/T3三闸--preflight/T4 gate三态/T5排错附录/T6 RELEASES五行）+ INSTR-032入池经验段",
     "next_step": "待审计复核 RV-012；下轮处理 INSTR-030（G9派发回溯，需确认push main）",
     "resume_cmd": "bash /workspace/delivery-hub/protocol/bin/bootstrap.sh iAn 2>&1 | tail -40"
-  }
+  },
+  "new_instr_seen": "INSTR-039/040/041/042/044; 规则真源v1.39"
 }

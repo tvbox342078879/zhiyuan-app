@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# pre-push v1.2（R-9 前半 + INSTR-104 落点层）——轻量只读闸，fail-closed。
+# 闸1 preflight_ledger.py：双向对账（领先/落后）；落后>0 BLOCK 并打印 B=<数>。
+# 闸2 gate_version_triple.py：版本/ENV_ID/tag 三值互指；不互指 BLOCK。
+# 闸3(INSTR-104) landing_gate_full.py：交付落点必须在 origin/main，否则 BLOCK。
+# 不放入本钩子：handoff_ledger（要票）、rollback_gate（要演练参数）——推送前轻量、收工前全量，
+#   这两支留到收工时由 deliver_gate.py --ticket-gate 跑（R-9 后半）。
+# 逃生口仅一个：SKIP_PREPUSH=1 跳过；用了必须在下一张单写明"本次用逃生口跳过，原因 X"，无记录按事故计。
+#
+# ★ 铁律（INSTR-104 §1.1）：本钩子只做校验，绝不执行任何 git push，也绝不调会执行 git push 的脚本
+#   （投影/安装类脚本内部若 push 会再触发 pre-push → 无限递归，实测卡死 2min+）。
+#   闸3 直接调 verify/landing_gate_full.py（审计统一版，纯 git show/merge-base 只读）。
+# ★ 装法：bash boot/judge/install.sh 装到 <仓根>/.git/hooks/pre-push；本文件即版本化真源，
+#   换机 pull 后跑 install.sh 即得（INSTR-105 §2③ 要求钩子随仓分发，不只装不入库的 .git/hooks）。
+set -uo pipefail
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
+cd "$ROOT" || exit 1
+
+if [ "${SKIP_PREPUSH:-0}" = "1" ]; then
+  echo "⚠ pre-push 逃生口启用（SKIP_PREPUSH=1）——必须在下一张单写明原因，否则按事故计"
+  exit 0
+fi
+
+# 闸1：双向对账（--no-fetch：钩子内不联网，5 秒内；远端对账由 push.sh 探活承担）
+python3 "$ROOT/verify/preflight_ledger.py" "$ROOT" --no-fetch >/tmp/prepush-preflight.log 2>&1
+prc=$?
+if [ "$prc" -ne 0 ]; then
+  echo "BLOCK 推送前双向对账未过（rc=$prc）："
+  grep -E 'PREFLIGHT|B=|BLOCK|UNKNOWN' /tmp/prepush-preflight.log | head -5 | sed 's/^/   /'
+  exit 1
+fi
+
+# 闸2：三值互指
+python3 "$ROOT/verify/gate_version_triple.py" --repo "$ROOT" >/tmp/prepush-triple.log 2>&1
+trc=$?
+if [ "$trc" -ne 0 ]; then
+  echo "BLOCK 版本/ENV_ID/tag 三值不互指（rc=$trc）："
+  grep -E 'BLOCK|不互指|UNKNOWN' /tmp/prepush-triple.log | head -5 | sed 's/^/   /'
+  exit 1
+fi
+
+# 保留原快检：凭据快检 + 单文件 >90MB
+if [ -f "$ROOT/secret_scan.py" ]; then
+  python3 "$ROOT/secret_scan.py" --strict >/tmp/prepush-secret.log 2>&1 || {
+    echo "BLOCK 凭据快检未过（明文凭证禁止出网）"; grep -E '✗|->' /tmp/prepush-secret.log | head -5 | sed 's/^/   /'; exit 1; }
+fi
+for f in $(git diff --name-only HEAD 2>/dev/null); do
+  if [ -f "$f" ] && [ "$(stat -c%s "$f")" -gt 94371840 ]; then
+    echo "BLOCK 单文件 >90MB：$f（GitHub 上限 100MB）"; exit 1
+  fi
+done
+
+# 闸3（INSTR-104）：落点闸——交付单声明的落点必须在 origin/main，rc≠0 拒推。
+# 路径参数化（不硬编码审计真机 /home/user/work/...）：
+#   LANDING_REPO 缺省=本仓；HUB_REPO 缺省=本仓 sibling delivery-hub；DLV_ID 缺省=gate 取 inbox 最新单。
+GATE="$ROOT/verify/landing_gate_full.py"
+LANDING_REPO="${LANDING_REPO:-$ROOT}"
+HUB_REPO="${HUB_REPO:-$(cd "$ROOT/.." && pwd)/delivery-hub}"
+if [ ! -f "$GATE" ]; then
+  echo "BLOCK 落点闸本体缺失：$GATE（fail-closed，不许静默放行）"
+  exit 1
+fi
+GARGS="--proj iAn --hub $HUB_REPO --landing-repo $LANDING_REPO --check-repo $LANDING_REPO --check-repo $HUB_REPO --against origin/main"
+[ -n "${DLV_ID:-}" ] && GARGS="$GARGS --dlv $DLV_ID"
+python3 "$GATE" $GARGS >/tmp/prepush-landing.log 2>&1
+lrc=$?
+if [ "$lrc" -ne 0 ]; then
+  echo "BLOCK 落点闸未过（rc=$lrc）——交付落点不在 origin/main 或单未入库："
+  grep -E 'LANDING-GATE' /tmp/prepush-landing.log | head -8 | sed 's/^/   /'
+  exit 1
+fi
+grep -E 'LANDING-GATE' /tmp/prepush-landing.log | head -5 | sed 's/^/   /'
+
+echo "✓ pre-push OK（双向对账 + 三值互指 + 凭据快检 + 落点闸；全量收工由 deliver_gate 跑）"
+exit 0

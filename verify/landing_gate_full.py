@@ -37,7 +37,7 @@ def sh(cmd, cwd=None):
 def parse_head(txt):
     d = {}
     for line in txt.splitlines():
-        m = re.match(r'^(commit|instr_sha|dlv_id|verdict|actor|ts):\s*(.*)$', line.strip())
+        m = re.match(r'^(commit|instr_sha|dlv_id|verdict|actor|ts|landing_ref|progress_ref):\s*(.*)$', line.strip())
         if m and m.group(1) not in d:
             d[m.group(1)] = m.group(2).strip()
     return d
@@ -81,6 +81,13 @@ def check(proj, dlv, hub, landing_repo, check_repos, against, quiet=False):
     h = parse_head(txt)
     commit = h.get("commit", "")
     instr = h.get("instr_sha", "")
+    # 落点对象优先 landing_ref，其次 progress_ref 里的 sha，最后 commit（三者口径不同，别混）
+    land_sha = h.get("landing_ref", "")
+    if not land_sha:
+        m = re.search(r'([0-9a-f]{7,40})', h.get("progress_ref", ""))
+        land_sha = m.group(1) if m else ""
+    if not land_sha:
+        land_sha = commit
     if not commit or commit.upper() == "PENDING":
         res.append(("REACH", "FAIL", "commit 字段缺失或为 PENDING"))
     else:
@@ -88,12 +95,12 @@ def check(proj, dlv, hub, landing_repo, check_repos, against, quiet=False):
         res.append(("REACH", "PASS" if ok else "FAIL",
                     f"commit={commit} " + (f"可达（{where}）" if ok else "在 " + " / ".join(check_repos) + " 里 cat-file -e 取不到（本地没推）")))
         if ok and os.path.isdir(landing_repo):
-            out, rc2 = sh(f'git branch -r --contains {commit}', landing_repo)
+            out, rc2 = sh(f'git branch -r --contains {land_sha}', landing_repo)
             hit = [l.strip() for l in out.splitlines() if l.strip() and ('->' not in l)]
             hitnames = [x.replace('origin/', '') for x in hit]
             good = any(x == against.replace('origin/', '') for x in hitnames)
             res.append(("LANDING", "PASS" if good else "FAIL",
-                        f"contains {commit} → " + (f"{against} 命中" if good else f"不在 {against}，实际在：{hitnames or '（无远端分支）'}")))
+                        f"contains {land_sha} → " + (f"{against} 命中" if good else f"不在 {against}，实际在：{hitnames or '（无远端分支）'}")))
         elif ok:
             res.append(("LANDING", "FAIL", f"落点仓 {landing_repo} 不可用，无法核 contains"))
     if not instr or instr.upper() == "PENDING":

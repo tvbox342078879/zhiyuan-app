@@ -40,6 +40,56 @@ def _sign(device, days, role, plan):
     return base64.b64encode(raw.encode()).decode()
 
 
+# ── 清单验签（zy-release/1）：纯 Python RSA PKCS#1 v1.5 + SHA-256，零依赖 ──
+# 为什么在云函数验：App 不直接读清单，读的是本函数返回的字段。若不在此处验，
+# 任何人改 GitHub 上的 release/update.json 就能让 App 装假包（PAT 明文在 remote URL）。
+_DIGESTINFO_SHA256 = bytes.fromhex("3031300d060960864801650304020105000420")
+
+
+def _rsa_pub_from_pem(pem):
+    """PEM(SPKI) → (n, e)。只解析 RSA 公钥结构，不做通用 ASN.1。"""
+    lines = [l for l in pem.strip().splitlines() if not l.startswith("-----")]
+    der = base64.b64decode("".join(lines))
+
+    def _tl(d, i):
+        tag, ln = d[i], d[i + 1]
+        i += 2
+        if ln & 0x80:
+            k = ln & 0x7f
+            ln = int.from_bytes(d[i:i + k], "big")
+            i += k
+        return tag, ln, i
+
+    _, ln0, i = _tl(der, 0)            # 外层 SEQ
+    _, ln_alg, j = _tl(der, i)         # 算法 SEQ
+    k = i + 2 + ln_alg                 # 跳过算法标识
+    _, _, b = _tl(der, k)              # BITSTRING
+    n0 = b + 1                         # 跳过 unused bits
+    _, _, p = _tl(der, n0)             # 内层 SEQ(RSAKey)
+    _, l1, q1 = _tl(der, p)
+    nval = int.from_bytes(der[q1:q1 + l1], "big")
+    _, l2, q2 = _tl(der, q1 + l1)
+    eval_ = int.from_bytes(der[q2:q2 + l2], "big")
+    return nval, eval_
+
+
+def _rsa_verify(pub_pem, data, sig):
+    """验 RSA-3072/SHA-256(PKCS#1 v1.5)。失败一律 False，不抛异常。"""
+    try:
+        n, e = _rsa_pub_from_pem(pub_pem)
+        k = (n.bit_length() + 7) // 8
+        if len(sig) != k:
+            return False
+        m = pow(int.from_bytes(sig, "big"), e, n).to_bytes(k, "big")
+        tail = _DIGESTINFO_SHA256 + hashlib.sha256(data).digest()
+        pad = k - 3 - len(tail)
+        if pad < 8:
+            return False
+        return m == b"\x00\x01" + b"\xff" * pad + b"\x00" + tail
+    except Exception:
+        return False
+
+
 def _resp(code, msg, data=None):
     return {"statusCode": code, "headers": {"Content-Type": "application/json; charset=utf-8"},
             "body": json.dumps({"code": code, "msg": msg, "data": data}, ensure_ascii=False)}
@@ -307,7 +357,24 @@ def main_handler(event, context):
                 _req = urllib.request.Request(_url, headers=_h)
                 with urllib.request.urlopen(_req, timeout=12) as _r:
                     _d = json.loads(_r.read().decode())
-                _upd = json.loads(_b64.b64decode(_d.get("content", "")).decode("utf-8"))
+                _raw = _b64.b64decode(_d.get("content", ""))          # 清单原始字节（验签必须用原文，不用解析后的 JSON）
+                # 可选验签（默认关闭，避免未备好公钥时把线上更新打挂）：
+                #   MANIFEST_VERIFY=1 时启用；公钥取 MANIFEST_PUBKEY（PEM），缺则读同仓 release/manifest_pub.pem
+                if str(os.environ.get("MANIFEST_VERIFY", "")).strip().lower() in ("1", "on", "strict"):
+                    _pub = os.environ.get("MANIFEST_PUBKEY", "").strip()
+                    if not _pub:
+                        _u2 = "https://api.github.com/repos/%s/contents/release/manifest_pub.pem" % _repo
+                        _r2 = urllib.request.Request(_u2, headers=_h)
+                        with urllib.request.urlopen(_r2, timeout=12) as _rr:
+                            _pub = _b64.b64decode(json.loads(_rr.read().decode()).get("content", "")).decode()
+                    _u3 = "https://api.github.com/repos/%s/contents/release/update.json.sig" % _repo
+                    _r3 = urllib.request.Request(_u3, headers=_h)
+                    with urllib.request.urlopen(_r3, timeout=12) as _rs:
+                        _sig = _b64.b64decode(json.loads(_rs.read().decode()).get("content", ""))
+                    if not _rsa_verify(_pub, _raw, _sig):
+                        # 验签不过：不返回版本字段，端侧显示"无法判定"，绝不提示装这个包
+                        return _resp(503, "version_manifest_sig_invalid")
+                _upd = json.loads(_raw.decode("utf-8"))
                 return _resp(200, "ok", _upd)
             except urllib.error.HTTPError as ex:
                 return _resp(503, "version_unreachable_http_%d" % ex.code)

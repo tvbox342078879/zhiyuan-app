@@ -349,32 +349,27 @@ def main_handler(event, context):
             try:
                 import urllib.request, urllib.error, base64 as _b64
                 _repo = os.environ.get("UPDATE_REPO", "tvbox342078879/zhiyuan-app")
-                _url = "https://api.github.com/repos/%s/contents/release/update.json" % _repo
-                _h = {"Accept": "application/vnd.github+json", "User-Agent": "zhiyuan-version-scf"}
+                _h = {"User-Agent": "zhiyuan-version-scf", "Cache-Control": "no-cache"}
                 _pat = os.environ.get("GH_PAT", "")
                 if _pat:
                     _h["Authorization"] = "Bearer " + _pat
-                _req = urllib.request.Request(_url, headers=_h)
-                with urllib.request.urlopen(_req, timeout=12) as _r:
-                    _d = json.loads(_r.read().decode())
-                _raw = _b64.b64decode(_d.get("content", ""))          # 清单原始字节（验签必须用原文，不用解析后的 JSON）
-                # 可选验签（默认关闭，避免未备好公钥时把线上更新打挂）：
-                #   MANIFEST_VERIFY=1 时启用；公钥取 MANIFEST_PUBKEY（PEM），缺则读同仓 release/manifest_pub.pem
+
+                def _raw_of(path):
+                    # raw 直取原文：实测本环境 contents API 会返回错内容（content 字节数与文件 size 不符）
+                    u = "https://raw.githubusercontent.com/%s/main/%s" % (_repo, path)
+                    with urllib.request.urlopen(urllib.request.Request(u, headers=_h), timeout=12) as r:
+                        return r.read()
+
+                _raw = _raw_of("release/update.json")
                 if str(os.environ.get("MANIFEST_VERIFY", "")).strip().lower() in ("1", "on", "strict"):
                     _pub = os.environ.get("MANIFEST_PUBKEY", "").strip()
                     if _pub and "-----" not in _pub:
-                        _pub = _b64.b64decode(_pub).decode()   # 兼容 base64 形态（环境变量不含换行）
+                        _pub = _b64.b64decode(_pub).decode()   # 兼容 base64 形态
                     if not _pub:
-                        _u2 = "https://api.github.com/repos/%s/contents/release/manifest_pub.pem" % _repo
-                        _r2 = urllib.request.Request(_u2, headers=_h)
-                        with urllib.request.urlopen(_r2, timeout=12) as _rr:
-                            _pub = _b64.b64decode(json.loads(_rr.read().decode()).get("content", "")).decode()
-                    _u3 = "https://api.github.com/repos/%s/contents/release/update.json.sig" % _repo
-                    _r3 = urllib.request.Request(_u3, headers=_h)
-                    with urllib.request.urlopen(_r3, timeout=12) as _rs:
-                        _sig = _b64.b64decode(json.loads(_rs.read().decode()).get("content", ""))
+                        _pub = _raw_of("release/manifest_pub.pem").decode()
+                    _sig = _raw_of("release/update.json.sig")
                     if not _rsa_verify(_pub, _raw, _sig):
-                        # 验签不过：不返回版本字段，端侧显示"无法判定"，绝不提示装这个包
+                        # 验签不过：不返回版本字段，端侧显示「无法判定」，绝不提示装这个包
                         return _resp(503, "version_manifest_sig_invalid")
                 _upd = json.loads(_raw.decode("utf-8"))
                 return _resp(200, "ok", _upd)

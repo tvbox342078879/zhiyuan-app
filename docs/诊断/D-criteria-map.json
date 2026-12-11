@@ -1,0 +1,20 @@
+{
+  "version": "v1.0",
+  "updated_at": "2026-12-11",
+  "source": "B0-2 · D 码表唯一版 docs/诊断/D-码表.md × M0 十二条判据（v3.1 §4）",
+  "rule": "每条 criterion 只能挂一个 bad_code；bad_code 必须在 D 码表命中；无孤儿。语义近似者以 note 说明。",
+  "map": [
+    { "criterion_id": "GEO-0",   "bad_code": "D-305", "note": "事件 JSONL 字段不全 = 输出非约定格式" },
+    { "criterion_id": "MUS-1",   "bad_code": "D-305", "note": "url_link PASS 却缺 laneWon 字段" },
+    { "criterion_id": "MUS-2",   "bad_code": "D-302", "note": "非插件胜出却无失败原因 = ERR 无类型" },
+    { "criterion_id": "PLAY-1",  "bad_code": "D-106", "note": "durMs 小于 0 与期望不符" },
+    { "criterion_id": "CLOUD-1", "bad_code": "D-106", "note": "listed≠total 且未标 truncated，返回体与期望不符" },
+    { "criterion_id": "CLOUD-2", "bad_code": "D-106", "note": "展开无对应 clean_items，返回体与期望不符" },
+    { "criterion_id": "CLOUD-3", "bad_code": "D-102", "note": "dirErrors 非空不上提示 = 异常未分型" },
+    { "criterion_id": "SAVE-1",  "bad_code": "D-107", "note": "n_ok+n_fail≠n，写盘计数不闭合" },
+    { "criterion_id": "DL-1",    "bad_code": "D-103", "note": "dl_submit→dl_end 未在 30 分钟内闭合" },
+    { "criterion_id": "DL-2",    "bad_code": "D-302", "note": "dl_end FAIL 无原因 = ERR 无类型" },
+    { "criterion_id": "PAN-1",   "bad_code": "D-102", "note": "pan_op FAIL 无原因或目标路径 = 异常未分型" },
+    { "criterion_id": "LED-1",   "bad_code": "D-110", "note": "OPEN 条无 criteria_id = 未分类" }
+  ]
+}

@@ -362,6 +362,8 @@ def main_handler(event, context):
                 #   MANIFEST_VERIFY=1 时启用；公钥取 MANIFEST_PUBKEY（PEM），缺则读同仓 release/manifest_pub.pem
                 if str(os.environ.get("MANIFEST_VERIFY", "")).strip().lower() in ("1", "on", "strict"):
                     _pub = os.environ.get("MANIFEST_PUBKEY", "").strip()
+                    if _pub and "-----" not in _pub:
+                        _pub = _b64.b64decode(_pub).decode()   # 兼容 base64 形态（环境变量不含换行）
                     if not _pub:
                         _u2 = "https://api.github.com/repos/%s/contents/release/manifest_pub.pem" % _repo
                         _r2 = urllib.request.Request(_u2, headers=_h)

@@ -47,14 +47,25 @@ def keygen(outdir):
     print("提醒|私钥必须离仓：拷到离线设备后，从这台机器上删掉；公钥 %s 入仓" % os.path.basename(pub))
 
 
-def sign(manifest, key):
+def sign(manifest, key, pass_=None):
     if not os.path.isfile(manifest):
         die(1, "FAIL|待签清单不存在: %s" % manifest)
     if not os.path.isfile(key):
         die(1, "FAIL|私钥不存在: %s" % key)
+    pass_ = pass_ or os.environ.get("MANIFEST_KEY_PASS", "")
+    if not pass_:
+        for p in ("/home/user/secure/pass.txt", os.path.expanduser("~/secure/pass.txt")):
+            if os.path.isfile(p):
+                pass_ = open(p, encoding="utf-8").read().strip()
+                break
     sig = manifest + ".sig"
-    subprocess.run(["openssl", "dgst", "-sha256", "-sign", key,
-                    "-out", sig, manifest], check=True)
+    cmd = ["openssl", "dgst", "-sha256", "-sign", key]
+    if pass_:
+        cmd += ["-passin", "pass:" + pass_]
+    cmd += ["-out", sig, manifest]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode != 0:
+        die(1, "FAIL|签名失败（私钥口令可能不对）|%s" % (r.stdout + r.stderr).strip()[:160])
     print("SIGN_OK|%s|sha256=%s" % (sig, _sha256(sig)))
 
 

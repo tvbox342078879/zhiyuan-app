@@ -103,6 +103,26 @@ if mode == 'config':
     print('CONFIG_OK', r.RequestId, 'GH_PAT注入')
     sys.exit(0)
 
+if mode == 'manifest-on':
+    # 启用清单验签：设 MANIFEST_VERIFY=1 + 注入公钥（base64，避免环境变量换行问题）
+    import base64 as _b64
+    gp = models.GetFunctionRequest(); gp.FunctionName = FN
+    cur = scf.GetFunction(gp)
+    envs = {}
+    if getattr(cur, 'Environment', None):
+        for e in (cur.Environment.Variables or []):
+            envs[e.Key] = e.Value or ''
+    envs['MANIFEST_VERIFY'] = '1'
+    envs['MANIFEST_PUBKEY'] = _b64.b64encode((DELIVER/'release/manifest_pub.pem').read_bytes()).decode()
+    def _v(k, v):
+        x = models.Variable(); x.Key = k; x.Value = v; return x
+    req = models.UpdateFunctionConfigurationRequest(); req.FunctionName = FN
+    env = models.Environment(); env.Variables = [_v(k, v) for k, v in envs.items()]
+    req.Environment = env
+    r = scf.UpdateFunctionConfiguration(req)
+    print('MANIFEST_ON_OK', r.RequestId)
+    sys.exit(0)
+
 if mode == 'trigger':
     req = models.CreateTriggerRequest()
     req.FunctionName = FN

@@ -16,3 +16,10 @@ package-lock.json
 # 云函数部署凭证软链（真实文件在 /workspace/交付/，0600，绝不入库 B-05）
 author_private.b64
 签发口令.txt
+
+# 待签清单草稿（未签名不发布，签名副本 release/update.json.sig 才入库）
+release/update.json.next
+release/update.json.next.sig
+# 签名私钥永不入库（只存在离线设备）
+*manifest_priv*.pem
+*.priv.pem

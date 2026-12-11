@@ -28,6 +28,11 @@ if [ -n "$PFA" ]; then
   bash "$PFA" iAn "$_PUB_DIR" || { _rc=$?; echo "[publish] preflight 退出码 $_rc，停手不往下"; exit "$_rc"; }
 fi
 
+# 自测入口（不碰网络、不碰真私钥）：./publish.sh --self-test
+if [ "${1:-}" = "--self-test" ]; then
+  exec python3 tools/sign_release.py self-test
+fi
+
 DRY=0
 [ "${1:-}" = "--dry-run" ] && DRY=1
 if [ "$DRY" = 1 ]; then echo "publish.sh | DRY-RUN（只校验，不上传/不推送）"; fi
@@ -67,7 +72,52 @@ if [ -n "$CLAIM_MD5" ] && [[ "$CLAIM_MD5" =~ ^[0-9a-f]{32}$ ]] && [ "$CLAIM_MD5"
   echo "FAIL|1|APK md5 与 RELEASES 不一致：实=$MD5 台账=$CLAIM_MD5（不发布坏包）"; exit 1
 fi
 echo "校验 OK | md5=$MD5 | size=$SIZE"
+SHA256=$(sha256sum "$APK" | awk '{print $1}')
+echo "sha256=$SHA256"
 [ "$DRY" = 1 ] && { echo "DRY_OK | 前置校验全过，未上传未推送"; exit 0; }
+
+# ---------- 门 1.5：清单签名（stage → 离线签 → finish）----------
+# 规矩：清单是"用户会装哪个包"的唯一指认，必须先签名再发布。
+# 私钥在离线设备，永不进这台机器；本脚本只验签（公钥 release/manifest_pub.pem 入仓）。
+# 三态：rc=9 待签（中间态，不是失败）/ rc=2 签名缺失或不匹配（拒绝发布）/ rc=0 通过
+PENDING="release/update.json.next"
+SIGF="$PENDING.sig"
+PUB="release/manifest_pub.pem"
+if [ ! -f "$PENDING" ]; then
+  python3 - "$VER" "$CODE" "$MD5" "$SHA256" "$SIZE" <<'PY'
+import sys, json, time
+ver, code, md5, sha, size = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4], int(sys.argv[5])
+d = json.load(open('release/update.json', encoding='utf-8'))   # 继承策略字段：force/autoDownload/updateEnabled/panLinks/channel/note
+d['schema'] = 'zy-release/1'
+d['versionName'] = ver; d['versionCode'] = code
+d['md5'] = md5; d['apkSha256'] = sha; d['size'] = size
+d['apkUrl'] = 'https://b32f-static-odd-junglefowl-d5gy72abpfc22682f-1540733190.cos.ap-shanghai.myqcloud.com/update/zhiyuan-v%s.bin' % ver
+d['apkFallback'] = 'https://ghfast.top/https://github.com/tvbox342078879/zhiyuan-app/releases/download/v%s/zhiyuan-v%s.apk' % (ver, ver)
+for line in open('RELEASES.md', encoding='utf-8'):
+    if not line.lstrip().startswith('|'): continue
+    cols = [c.strip() for c in line.strip().strip('|').split('|')]
+    if len(cols) >= 7 and cols[0] == ver and str(code) == cols[1]:
+        d['notes'] = 'v%s：%s' % (ver, cols[3][:180]); break
+d['ts'] = time.strftime('%Y-%m-%dT%H:%M:%S%z')
+json.dump(d, open('release/update.json.next', 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
+print('MANIFEST_OK|ver=%s|code=%s|sha256=%s|size=%s' % (ver, code, sha[:12], size))
+PY
+  echo "STAGE_OK|1.5|待签清单已生成 $PENDING"
+  echo "下一步（在离线设备上、用不在本机的私钥）："
+  echo "  python3 tools/sign_release.py sign $PENDING --key <私钥路径>"
+  echo "签名产出 $SIGF 回到仓里后，重新执行 ./publish.sh 即完成发布"
+  exit 9
+fi
+
+# 待签清单必须与当前版本一致，否则是过期草稿（防"签完改版本号"绕过）
+PEND_CODE=$(python3 -c "import json;print(json.load(open('$PENDING'))['versionCode'])")
+if [ "$PEND_CODE" != "$CODE" ]; then
+  echo "FAIL|1.5|待签清单版本($PEND_CODE)≠当前版本($CODE)：草稿已过期，删除 $PENDING 后重跑"
+  exit 2
+fi
+python3 tools/sign_release.py verify "$PENDING" --sig "$SIGF" --pub "$PUB" >/tmp/pub_sig.log 2>&1 \
+  || { echo "FAIL|1.5|清单验签未通过（缺签或不匹配）—— 拒绝发布，此时包未上传、清单未切"; tail -3 /tmp/pub_sig.log; exit 2; }
+echo "验签 OK | 清单与签名绑定一致"
 
 # ASCII 名副本（COS .bin / Release .apk 都要 ASCII 名，中文名 gh 会乱码）
 ASCII="/tmp/zhiyuan-v${VER}.apk"
@@ -135,45 +185,37 @@ gh release view "v$VER" --repo tvbox342078879/zhiyuan-app --json assets -q '.ass
   || { echo "FAIL|4|Release 仍缺 asset zhiyuan-v${VER}.apk"; exit 1; }
 echo "Release asset 确认 OK"
 
-# ---------- 步骤 5：切清单 release/update.json（保留全部策略字段）----------
-echo "=== [5/7] 切更新清单 ==="
-python3 - "$VER" "$CODE" "$MD5" "$SIZE" <<'PY'
+# ---------- 步骤 5：落清单（内容已在门 1.5 验签，这里只逐字落地，不再重算）----------
+echo "=== [5/7] 落更新清单（已验签内容）==="
+cp "$PENDING" release/update.json
+cp "$SIGF" release/update.json.sig
+python3 - "$VER" "$CODE" "$SHA256" <<'PY'
 import sys, json
-ver, code, md5, size = sys.argv[1], int(sys.argv[2]), sys.argv[3], int(sys.argv[4])
-p='release/update.json'
-d=json.load(open(p, encoding='utf-8'))
-d['versionName']=ver; d['versionCode']=code; d['md5']=md5; d['size']=size
-d['apkUrl']='https://b32f-static-odd-junglefowl-d5gy72abpfc22682f-1540733190.cos.ap-shanghai.myqcloud.com/update/zhiyuan-v%s.bin' % ver
-d['apkFallback']='https://ghfast.top/https://github.com/tvbox342078879/zhiyuan-app/releases/download/v%s/zhiyuan-v%s.apk' % (ver,ver)
-# notes 从 RELEASES 该行描述段截取，避免清单与台账口径漂移
-for line in open('RELEASES.md', encoding='utf-8'):
-    if not line.lstrip().startswith('|'): continue
-    cols=[c.strip() for c in line.strip().strip('|').split('|')]
-    if len(cols)>=7 and cols[0]==ver and str(code)==cols[1]:
-        d['notes']='v%s：%s' % (ver, cols[3][:180]); break
-json.dump(d, open(p,'w',encoding='utf-8'), ensure_ascii=False, indent=2)
-print('清单已改', ver, code, md5, size)
-PY
-python3 - <<'PY'
-import json
-d=json.load(open('release/update.json',encoding='utf-8'))
-need=['force','autoDownload','updateEnabled','panLinks','channel','note']
-lost=[k for k in need if k not in d]
+ver, code, sha = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+d = json.load(open('release/update.json', encoding='utf-8'))
+need = ['force', 'autoDownload', 'updateEnabled', 'panLinks', 'channel', 'note']
+lost = [k for k in need if k not in d]
 assert not lost, '策略字段丢失: %s' % lost
-assert len(d.get('panLinks',[]))==3, 'panLinks 数量异常'
-print('清单字段校验 OK（7 策略字段在，3 网盘链接在）')
+assert len(d.get('panLinks', [])) == 3, 'panLinks 数量异常'
+assert d.get('versionName') == ver and d.get('versionCode') == code, '落地清单版本与当前不符'
+assert d.get('apkSha256') == sha, '落地清单 sha256 与实包不符'
+assert d.get('schema') == 'zy-release/1', '缺 schema 标记'
+print('清单字段校验 OK（6 策略字段在，3 网盘链接在，sha256 绑定实包）')
 PY
+echo "清单落地 + 签名副本 release/update.json.sig"
 
 # ---------- 步骤 6：推清单（云函数读的就是这个文件）----------
-echo "=== [6/7] commit + push 清单 ==="
-if git diff --quiet release/update.json; then
+echo "=== [6/7] commit + push 清单与签名 ==="
+if git diff --quiet release/update.json release/update.json.sig 2>/dev/null && [ -f release/update.json.sig ]; then
   echo "清单已是目标版，跳过 commit（幂等）"
 else
-  git add release/update.json
-  git commit -m "release(v$VER): 更新线上清单 $VER/code$CODE + COS主链 + GitHub兜底" >/dev/null
+  [ -f release/update.json.sig ] || { echo "FAIL|6|缺 release/update.json.sig，清单未签名不许推"; exit 2; }
+  git add release/update.json release/update.json.sig
+  git commit -m "release(v$VER): 更新线上清单 $VER/code$CODE + 清单签名 + COS主链 + GitHub兜底" >/dev/null
   git push origin main >/tmp/pub_push.log 2>&1 || { echo "FAIL|6|push 失败，见 /tmp/pub_push.log"; tail -8 /tmp/pub_push.log; exit 1; }
-  echo "清单已推送"
+  echo "清单与签名已推送"
 fi
+rm -f "$PENDING"   # 草稿不留在工作区（签名副本已在 release/update.json.sig）
 
 # ---------- 步骤 7：端到端验证 ----------
 echo "=== [7/7] 云函数端到端 ==="

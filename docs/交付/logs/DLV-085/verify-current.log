@@ -1,0 +1,270 @@
+================ 520pro 自检 ================
+HOME=/root/.codebuddy   TARGET=/workspace/zhiyuan-app/boot/judge
+副本：HEAD=fe8eddf  工作区=506 文件  git 索引=458
+  ✓ 工作副本完整（506 文件 ≥ 下限 389，git 索引 458 的 85%）
+  ✓ hooks/git_push_safe.sh（推送安全包装在位，语法过）
+  ✓ docs/防卡死检查单.md（防卡死口径真源在位）
+  ✓ hooks/task_wait_guard.py（防卡死闸在位，语法过）
+  ✓ hooks/agent_turns_guard.py（防卡死闸在位，语法过）
+  ✓ git_push_safe SSH 段 timeout 300（兜底段限时在位）
+  ✓ 推送纪律行含『平台技能在本仓不适用』裁决指针（跨层冲突边界写死，防删）
+  ✓ git 自愈通道恒通（pull/fetch/checkout/restore/switch/merge/rebase/clone 零命中 G 闸，行为级实证）
+  ✓ hooks/pre-push（push 前本地闸在位 + 语法过 + install.sh 装门接线）
+  ✗ sync.sh 缺失或语法错误——一行收尾没有执行体
+
+[通用层·用户级]
+  ✓ rules/core-8.md
+  ✓ rules/施工纪律.md
+  ✓ skills/machine-bootstrap
+  ✓ skills/artifact-store
+  ✓ skills/learn-hub（学习工坊）
+  ✓   └ pan.py 网盘取料（清单/下载/转存/删除）
+  ✓   └ pan_monitor.py 网盘监测（测活+测更新→待转存队列）
+  ✓   └ 产出出口已接线（主文档 + 整包 → 资料库）
+  ✓ skills/space-hub（库务司）
+  ✓   └ space_hub.py 语法 OK
+  ✓   └ 无写死 space id（四层动态解析）
+  ✓   └ 归纳登记册在位
+  ✓   └ 基础蓝图可解析，且含固定分类「🧬 520进化论」
+  ✓   └ 自举/跟随/台账/接管入口齐全
+  ✓   └ 三态判定正确（枚举失败=unknown≠fresh，空= fresh，无指纹=foreign）
+  ✓   └ 归纳落点与产物归档同体系（无根层级旧名）
+
+[TVBox·用户级（--user-skill 模式）]
+  · skills/tvbox-pipeline 未安装（lite 形状或项目级模式，正常）
+  ✗ scripts/collect_repos.py 缺失
+  ✗ scripts/check_live.py 缺失
+  ✗ scripts/merge_config.py 缺失
+
+[探源司（probe-hub + tvbox-core 共享库）]
+  ✓ skills/probe-hub（探源司本体）
+  ✓ skills/tvbox-core（含 core.py，非技能·仅被 import）
+  · skills/tvbox-pipeline 未安装（lite 形状正常）
+  ✓ 共享核心 core.py 可导入
+  ✓ tvbox-core 无 SKILL.md（正确：不路由）
+  ✓ 无功能性硬编码 /root/.codebuddy（可跨机器）
+    （探源司 status 冒烟，约 10s；下面是结果，不是判定符号）
+  ✓ probe.py monitor status 可跑（监测台正常）
+  ✗ 仍有 5 个真册被 git 跟踪（个人资产会随分发泄露）
+  ✓ 五册模板齐全（新机器可建空册）
+  ✓ 安装器剥离源里的运行时私产（空机不会带出监测目标）
+  ✓ repair/ 修源模块在位
+  ✓   └ 修源七件套齐全
+  ✓   └ R221 闸门通过
+  ✓   └ R222 闸门通过
+  ✓   └ livecheck --selftest（TLS指纹段+语义测活）
+  ✓   └ recon --selftest（sniff聚类+五层正则）
+  ✓   └ shellcrack --selftest（6层播放集兜底+第7条金律）
+  ✓   └ atomicio --selftest（原子写+内容不变不重写）
+  ✓   └ pushconfig --selftest（FongMi 本地推送·假Proxy）
+  ✓   └ imgproxy --selftest（wsrv.nl 图代理开关）
+  ✓ hls_clean.py 广告治理引擎（61 域名黑名单）
+  ✓ forge_gate.py 写源四门禁
+  ✓ forgekit 模板库（forge hook 用）
+  ✓ _aes_fallback.py AES 兜底模块在位
+  ✓   └ NIST 向量自检通过
+  ✓   └ 与 forgekit 片段对账一致（SBOX + 同密文）
+
+[TVBox·项目级（--capability-only / all 模式）]
+  · CODEBUDDY.md 未装（用户级模式正常）
+  · 项目级技能未装（用户级模式正常）
+
+[脚本可跑冒烟]
+  ✗ 未找到脚本目录，跳过冒烟
+  ✓ artifact-store/scripts/artifact.py self-check 通过（LRU 归档候选自省）
+  ✓ skills/inspect-hub（巡检司）
+  ✓   └ self-check 通过（8 门齐+impl 映射+模板可渲染）
+
+[密钥安全（v0.8.19 起·发布门默认 --strict）]
+[豁免] 扫描器自身构造行/注释行：secret_scan.py, 通用层/skills/inspect-hub/scripts/inspect_hub.py
+[豁免] 卫生项 25 处／9 个历史档案（M7 登记，理由见 secret_scan.py HYGIENE_EXEMPT；活文档不豁免）
+✓ 未发现明文密钥 [default]（含 .git/config 复查 + 大文件闸 ≤10MB）
+  ✓ secret_scan 无明文密钥、无未处置卫生问题（--strict 发布门）
+  ✓ 公开基线文件全部被 git 跟踪（分发件齐全）
+
+[三通道一致性（v0.8.18 起·工程F-7）]
+  ✓ 手机指令.md 在位（硬轨）
+  ✓   └ 手机硬轨对账：14 进硬轨 + 6 登记豁免 = core-8 全 20 条，不重不漏
+
+[施工纪律 S 段对账]
+  ✓   └ 施工纪律 S 段硬轨：  12 条 S 编号登记齐全、正文标记齐全，不重不漏
+
+[手机指令云端副本（v0.8.26 起）]
+  ✓ 云端副本与真源一致（b2973734，27 条，7772 字节）
+  ✓ 项目薄壳 CODEBUDDY.md 在位
+  ✓   └ 薄壳指向 core-8（不重复条文，M2）
+  ✗ 交接摘要过期或缺项（接手的人会按旧口径干活）
+       ✗ 版本号与 VERSION 一致（0.8.89 vs 0.8.92-dev）  ← 交接摘要过期：接手的人会按旧版本口径干活
+  ✓ pan-registry 单一真源 + 两技能投影 + 元变异有牙（第 10 条可核）
+
+[双核必保（v0.8.22 起·B-16）]
+  ✓ probe-hub 在位（探源司本体）
+  ✓ tvbox-core/scripts/core.py 在位（共享内核）
+  ✓ learn-hub 在位（通用层业务主件，B-16 同保项）
+
+[熔铸司 foundry 判据接电（W3 起·通用层横向能力板块）]
+  ✗   └ core.py --selftest（26 工具转正 + 63 目录能力面登记 + 多形态造错） 未过：  ✗ 骨架齐全（含 jadx_engine.py + capability_surface.json）  ← ['assets/capability_63/capability_assets.json', 'assets/capability_63/source_deep.json', 'assets/capability_63/v4_skills_manifest.json', 'assets/capability_63/v4_skills', 'assets/capability_63/rea_tools.json', 'assets/capability_63/tool_tokens.json']   ✗ W3 能力面清单 63/63 登记齐全且机检可回读  ← 补码转正判据红：资产层不可读：FileNotFoundError: [Errno 2] No such file or directory: '/workspace/zhiyuan-app/boot/judge/通用层/skills/foundry-core/assets/capability_63/capability_assets.json'   ℹ 补码转正判据红：资产层不可读：FileNotFoundError: [Errno 2] No such file or directory: '/workspace/zhiyuan-app/boot/judge/通用层/skills/foundry-core/assets/capability_63/capability_assets.json' 
+  ✗   └ jadx_engine.py --selftest（FakeTransport / PROC_DEAD 三态） 未过：  ✗ 起 java 失败 → fail（真红暴露）  ← ('unknown', 'jadx jar 未找到（--jar / JADX_MCP_JAR / 常见路径三路皆空），无法判定')   ✗ 名册≠26 → fail（识别范围=名册全体）  ← ('unknown', 'jadx jar 未找到（--jar / JADX_MCP_JAR / 常见路径三路皆空），无法判定')   ✗ 探活非结构化 → fail（真调要真响应）  ← ('unknown', 'jadx jar 未找到（--jar / JADX_MCP_JAR / 常见路径三路皆空），无法判定') 
+  ✗   └ foundry.py selftest（正门层正反向） 未过：  ✗ lib 内核骨架（含 jadx_engine.py + capability_surface.json）齐全  ← ['assets/capability_63/capability_assets.json', 'assets/capability_63/source_deep.json', 'assets/capability_63/v4_skills_manifest.json', 'assets/capability_63/v4_skills', 'assets/capability_63/rea_tools.json', 'assets/capability_63/tool_tokens.json']   ✗ W3 能力面清单 63/63 登记齐全且机检可回读  ← 补码转正判据红：资产层不可读：FileNotFoundError: [Errno 2] No such file or directory: '/root/.codebuddy/skills/foundry-core/assets/capability_63/capability_assets.json'   ✗ 补码资产层可读 / 转正  ← FileNotFoundError: [Errno 2] No such file or directory: '/root/.codebuddy/skills/foundry-core/assets/capability_63/capability_assets.json' 
+
+[熔铸司 26 工具链真跑通（W7 起·real-java-stdio 实证）]
+  ·   └ 无法判定：[unknown] jadx jar 未找到（--jar / JADX_MCP_JAR / 常见路径三路皆空），无法判定
+
+[技能契约（v0.8.15 起·工程C：技能该长什么样是机器判据）]
+  ✗ 技能契约 4 项失败（183 项通过）——详情: python3 verify/skill_contract_check.py
+       ✗ [C5] push-safe: 1 件内容不同（改仓后未重装？）['scripts/push_safe.sh']
+       ✗ [C5] probe-hub: 3 件内容不同（改仓后未重装？）['CHANGELOG.md', 'SKILL.md', 'scripts/probe.py']
+       ✗ [C5] tvbox-pipeline: 安装副本不存在（/root/.codebuddy/skills/tvbox-pipeline）——--require-mirror 下记失败（未装或装错位置）
+       ✗ [C5] foundry-core: 1 件内容不同（改仓后未重装？）['scripts/core.py']
+  ✓ 运行时豁免清单两处同源（文件 + 目录，contracts.json ↔ install.sh）
+
+[外部引用对账（v0.8.32 起·library 升级后指针失效的闸）]
+  ✓ 探活全通（8 个脚本 `--help` rc=0，29 个调用作用域参数契约全对；另有 8 个作用域引用多个正本，参数归属静态不可判）
+
+[口径机检（v0.8.16 起·工程D：M4 编号 / M5 引用断链）]
+  ✗ 口径机检 1 项失败——详情: python3 verify/terminology_check.py
+       ✗ [T5] 未登记的编号前缀 2 处（M4 只允许 B/M-R/V）：通用层/rules/core-8.md:22 的 D-01；通用层/rules/core-8.md:30 的 EXC-001
+
+[作废结论残留（v0.8.38 起·病11：真源已订正，副本须同步）]
+  ✓ 无作废结论残留（已作废：手机不跑钩子；真源 docs/钩子来源判定.md）
+
+[落地判据扫描（v0.8.47 起·病10 quotepath / 病13 hook-probe+hook-registered / 病12 case-count / 强度对账 impl-reconcile）]
+  ✓ gate_scan：quotepath + hook-probe + hook-registered + case-count + impl-reconcile 全绿
+
+[交付落库对账（v0.8.64 起·方案v3：archive_ledger 数据基座）]
+  ✗ 交付落库对账有红项（假交付/ledger 损坏）：
+       · [delivery-probe] 无法判定：游标写盘失败（FileNotFoundError）——本轮不推进位点，下次会重判同一批 commit
+       ✗ [archive-ledger] 落库欠账 8 条未还（账本制，不随窗口消失）：
+            D-22d51a2-F02  01-方法论  ← 22d51a2  龄 0  应为「方法论条目（形态+修法+实例坐标）」
+            D-2f44ca5-F02  01-方法论  ← 2f44ca5  龄 0  应为「方法论条目（形态+修法+实例坐标）」
+            D-f090a96-F02  01-方法论  ← f090a96  龄 0  应为「方法论条目（形态+修法+实例坐标）」
+            D-fbef918-F02  01-方法论  ← fbef918  龄 0  应为「方法论条目（形态+修法+实例坐标）」
+            D-2955c2b-F02  01-方法论  ← 2955c2b  龄 0  应为「方法论条目（形态+修法+实例坐标）」
+            D-7cd61a7-F02  01-方法论  ← 7cd61a7  龄 0  应为「方法论条目（形态+修法+实例坐标）」
+            D-b89d7f2-F02  01-方法论  ← b89d7f2  龄 0  应为「方法论条目（形态+修法+实例坐标）」
+
+[M12 经验门（v0.8.66 起·接电：verify 必经链路）]
+  ✗ M12 经验门有红项（无源内容/过期账实脱节）：
+       · [delivery-probe] 无法判定：游标写盘失败（FileNotFoundError）——本轮不推进位点，下次会重判同一批 commit
+       ✗ [落库欠账] 8 条未还（最老 40 commit，阈值 3）
+            D-22d51a2-F02  龄 40  01-方法论  ← 22d51a2  应为「方法论条目（形态+修法+实例坐标）」
+            D-2f44ca5-F02  龄 40  01-方法论  ← 2f44ca5  应为「方法论条目（形态+修法+实例坐标）」
+            D-f090a96-F02  龄 40  01-方法论  ← f090a96  应为「方法论条目（形态+修法+实例坐标）」
+            D-fbef918-F02  龄 40  01-方法论  ← fbef918  应为「方法论条目（形态+修法+实例坐标）」
+            D-2955c2b-F02  龄 40  01-方法论  ← 2955c2b  应为「方法论条目（形态+修法+实例坐标）」
+            D-7cd61a7-F02  龄 40  01-方法论  ← 7cd61a7  应为「方法论条目（形态+修法+实例坐标）」
+            …另 2 条（--list 看全）
+  ✗   └ M12 闸化登记 --selftest 未过：  ✗ [落库欠账] 8 条未还（最老 80 commit，阈值 3）   ✗ [落库欠账] 8 条未还（最老 120 commit，阈值 3）   ✗ [无源内容: 1 条(新账)] 回执缺 event_ref(指向 commit/run) 
+  ✓   └ --list 达标可晋升入口可用（state=ready；有达标即出可复制粘贴区）
+
+[经验闭环 v2（淬炼→呈现→复用→进化）]
+  ✓ 淬炼状态：[exp-distill] 经验条目 50 条：坑/解法教训 5 / 复用方法 45
+  ✓ [exp-probe] 经验闭环四环：写✓ 读✓ 进化✓ 呈现✓
+     [exp-probe] 经验闭环四环：写✓ 读✓ 进化✓ 呈现✓
+     [exp-probe]   ①写 50 条（有落点 50）｜②读 复用 2 / 命中 2｜③进化 固化 5｜④呈现 在
+  ✓   └ 淬炼+探针 --selftest 正反向全过（反稀释/幂等/抗洗绿/死库存/缺呈现）
+
+[经验闭环 v3 步骤5（收口判据：复发停增）]
+  ✓   └ 停增判据 --selftest 正反向全过（10 例：无基线/停增/复发/手改洗绿/重复封盘）
+  ✓ 闭环收口回读：no-seal
+
+[台账四律（v0.8.25 起·规则迁移批2：M-R75/82/86/93）]
+  ✓ 台账四律通过（4 项全绿：状态终态化/指纹对账/已结区幂等/退出码不驻全局）
+
+[经验库覆盖（v4 S4-G1：gate 命中/counters/停更/guard）]
+  ⚠ 经验库覆盖有 1 项红（提醒级，S6 逐卡补 symptoms 转绿）：
+       ✗ [exp-cover] 病1 无 symptoms（卡空转，gate 不可能命中）
+       ✗ [exp-cover] 病4 无 symptoms（卡空转，gate 不可能命中）
+       ✗ [exp-cover] 病8 无 symptoms（卡空转，gate 不可能命中）
+
+[汇报闭环（v4 S4-G3：有卡/四枚举/7天黄）]
+  ✓ 汇报闭环绿：  ✓ [gate-report] 交付会话有卡、status 四枚举
+
+[印记一致（v4 S4-G2：可解析/三方差/版本分叉）]
+  ⚠ 印记一致无法判定：  · [gate-stamp] 无 boot_commit 印记（无法判定）
+
+[扩展回归（v0.8.18 起·工程F）]
+  ✓ test_ad_audit
+  ✓ test_artifact_scan
+  ✓ test_baidu_transfer
+  ✓ test_binary_hint
+  ✓ test_bootstrap_fallback
+  ✓ test_build_rail
+  ✓ test_classify_routing
+  ✓ test_commit_fields
+  ✓ test_cred_name_register
+  ✓ test_cred_vault
+  ✓ test_database_exempt
+  ✓ test_diag_ops
+  ✓ test_doc_index
+  ✓ test_docsync
+  ✓ test_download_probe
+  ✗ test_env_anchor 失败——详情: python3 verify/tests/test_env_anchor.py
+       ✗ 新生态 读出身份  ← None
+       ✗ UserPromptSubmit 注入身份自报  ← ⏭ 上一轮定的下一步（zhiyuan-app）：DLV-080单头改本commit+round=2+v1.56,B1-4 why补25红日志:13锚; 审核侧accept.sh事实关cat-file -e复核
+  ✓ test_exp_closure
+  ✗ test_exp_direct 失败——详情: python3 verify/tests/test_exp_direct.py
+       ✗ _fixed_path 返回可执行(.py/.sh)真实文件
+  ✓ test_fetch_tristate
+  ✓ test_gate_scan
+  ✗ test_guard_cmd 失败——详情: python3 verify/tests/test_guard_cmd.py
+       ✗ 安装副本一致: next_anchor.py  改仓后忘了同步 → 钩子跑的是旧逻辑
+       ✗ 安装副本一致: guard_cmd.py  改仓后忘了同步 → 钩子跑的是旧逻辑
+  ✗ test_handoff 失败——详情: python3 verify/tests/test_handoff.py
+       ✗ 版本号与 VERSION 一致（0.8.89 vs 0.8.92-dev）  ← 交接摘要过期：接手的人会按旧版本口径干活
+  ✓ test_heartbeat_wiring
+  ✓ test_hook_heartbeat
+  ✓ test_hook_ledger
+  ✓ test_jar_tristate
+  ✓ test_language
+  ✓ test_ledger_laws
+  ✓ test_lib_refs_probe
+  ✓ test_linkage_notice
+  ✓ test_market_verify
+  ✓ test_node_parent
+  ✓ test_pack_skills
+  ✓ test_pan_monitor
+  ✓ test_pan_registry
+  ✓ test_parallel_guard
+  ✓ test_parse4k_scan
+  ✗ test_partial_level 失败——详情: python3 verify/tests/test_partial_level.py
+       ✗ 基线 rc=0 ｜ rc=2
+       ✗ 基线 ◐=0（真仓没有漏装） ｜ ['结果：183 ✓ ｜ 3 ✗ ｜ 5 ⚠ ｜ 1 ◐（环境欠账）｜ 6 ·（不适用）']
+  ✓ test_phone_directive_sync
+  ✓ test_pre_push
+  ✓ test_probe_monitor_fp
+  ✗ test_promote_list 失败——详情: python3 verify/tests/test_promote_list.py
+       ✗ 入口/selftest 真 subprocess rc=0    ✓ [账实脱节: 0] 全部 ok 回执带 target 落点
+       ✗ [无源内容: 1 条(新账)] 回执缺 event_ref(指向 commit/run)
+  ✓ test_quality_4k
+  ✓ test_reading_guide
+  ✓ test_reject_contract
+  ✗ test_rule_trace 失败——详情: python3 verify/tests/test_rule_trace.py
+       ✗ 当前 rule_map 口径全绿（T4 proven_by 填实+T7 强度对齐）  ← rc=2, tail=题无「记未决但已实证」冲突
+  ✓ test_secret_scan_size
+  ✓ test_session_evidence
+  ✓ test_share_parser
+  ✗ test_skill_cards 失败——详情: python3 verify/tests/test_skill_cards.py
+       ✗ 退出码 0（期望 0，实得 2）
+  ✓ test_skill_contract_mutants
+  ✓ test_skill_entry
+  ✓ test_skill_sync_check
+  ✓ test_space_hub_add
+  ✓ test_stop_guard
+  ✓ test_sync_channels
+  ✓ test_task_wait_guard
+  ✗ test_terminology_mutants 失败——详情: python3 verify/tests/test_terminology_mutants.py
+       ✗ 基线无失败 ｜ 结果：7 ✓ ｜ 1 ✗ ｜ 0 ·（无法判定）
+       ✗ 退出码回到 0 ｜ rc=2
+  ✓ test_test_discovery
+  ✓ test_transfer_poll
+  ✓ test_trigger_frontload
+  ✓ test_triggers
+  ✓ test_troubleshoot
+--------------------------------------------
+上一轮定的下一步（真源 git log -1）：
+  DLV-080单头改本commit+round=2+v1.56,B1-4 why补25红日志:13锚; 审核侧accept.sh事实关cat-file -e复核
+============================================
+汇总：✓ 通过 ／ ✗ 失败 24 ／ · 不适用或无法判定 5
+✗ 自检未通过（退出码 2）——红项在上方，逐条处置后重跑
+RC=2

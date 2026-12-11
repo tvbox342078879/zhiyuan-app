@@ -19,7 +19,9 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OB
 TMP=$(mktemp -d /tmp/lg_proj_XXXX) || { echo "BLOCK 建投影仓失败（fail-closed）" >&2; exit 1; }
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 git init -q --bare "$TMP" || { echo "BLOCK 初始化投影仓失败（fail-closed）" >&2; exit 1; }
-git -C "$HUB" push -q "$TMP" "HEAD:refs/remotes/origin/inbox/$PROJ" 2>/dev/null || {
+# 关键：必须由投影仓发起 fetch，不能从 HUB 发起 push——
+# 从 HUB push 会再次触发 HUB 的 pre-push hook → 重入本脚本 → 无限递归（实测卡死 2min+）
+git -C "$TMP" fetch -q "$HUB" "HEAD:refs/remotes/origin/inbox/$PROJ" 2>/dev/null || {
   echo "BLOCK 投影 HEAD 到 origin/inbox/$PROJ 失败（fail-closed）" >&2; exit 1; }
 
 python3 "$GATE" --proj "$PROJ" --dlv "$DLV" --hub "$TMP" \

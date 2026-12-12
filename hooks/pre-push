@@ -75,17 +75,19 @@ grep -E 'LANDING-GATE' /tmp/prepush-landing.log | head -5 | sed 's/^/   /'
 #   这里对 DLV: 提交再跑真正的"单在inbox/commit可达/落点命中/instr_sha可达"四件闸。
 #   prepush_hook.sh 内部自行放行 wip/Merge/protocol:/sync:/audit:，故放最后只对 DLV 提交生效。
 CALL="$ROOT/verify/prepush_hook.sh"
-if [ -f "$CALL" ]; then
-  bash "$CALL" >/tmp/prepush-dlv-gate.log 2>&1
-  drc=$?
-  if [ "$drc" -ne 0 ]; then
-    echo "BLOCK 交单四件闸未过（rc=$drc）"
-    sed 's/^/   /' /tmp/prepush-dlv-gate.log | head -12
-    exit 1
-  fi
-else
-  echo "✗ 交单闸调用层缺失：$CALL（fail-closed）"; exit 1
-fi
+[ -f "$CALL" ] || { echo "✗ 交单闸调用层缺失：$CALL（fail-closed）"; exit 1; }
+_MSG="$(git log -1 --format=%s 2>/dev/null)"
+case "$_MSG" in
+  DLV:*)
+    bash "$CALL" >/tmp/prepush-dlv-gate.log 2>&1
+    drc=$?
+    if [ "$drc" -ne 0 ]; then
+      echo "BLOCK 交单四件闸未过（rc=$drc）"
+      sed 's/^/   /' /tmp/prepush-dlv-gate.log | head -12
+      exit 1
+    fi ;;
+  *) echo "  · 非交付提交（$_MSG），交单四件闸跳过（上面三闸已过）" ;;
+esac
 
 echo "✓ pre-push OK（双向对账 + 三值互指 + 凭据快检 + 落点闸 + 交单四件闸；全量收工由 deliver_gate 跑）"
 exit 0

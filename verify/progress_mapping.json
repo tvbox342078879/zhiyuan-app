@@ -1,0 +1,35 @@
+{
+  "instr": "INSTR-iAn-20261213-116R",
+  "purpose": "INSTR-116R §2 判据侧映射材料（只读交付，不改判据代码）：写入侧状态卡 → 判据侧四枚举的对应关系",
+  "state_file_absolute": "/root/.codebuddy/.520_state/last_report.json",
+  "state_file_template": "$HOME/.codebuddy/.520_state/last_report.json",
+  "contract_state_rel": ".codebuddy/.520_state/last_report.json",
+  "written_by": "boot/scripts/report_progress.sh（写入侧唯一产卡口）",
+  "card_fields": {
+    "project": "字符串，项目名",
+    "version": "字符串，版本",
+    "status": "四枚举之一（见下 status_domain）",
+    "next": "字符串，下一步",
+    "evidence": "字符串，必填，文件:行号或commit",
+    "reporter": "字符串，上报者",
+    "at": "UTC 时间戳 YYYY-MM-DDTHH:MM:SSZ"
+  },
+  "status_field": "status",
+  "status_domain": ["进行中", "待验收", "已交付", "已阻塞"],
+  "mapping": {
+    "进行中": "在做未交；写进行中→rc=0落盘",
+    "待验收": "交了待核",
+    "已交付": "核过",
+    "已阻塞": "卡住；英文STALE（久未动）并入此档，不留别名"
+  },
+  "english_deprecated": ["IN_PROGRESS", "COMPLETE", "BLOCKED", "STALE"],
+  "english_write_result": "写入侧一律 rc≠0 拒、不落盘（116R §1），无等价别名",
+  "judge_side": {
+    "file": "boot/judge/verify/gate_report.py（只读镜像，真源520pro，本令不改）",
+    "read_path_clause": "local or STATE_PATH；STATE_PATH 指向本材料同一 last_report.json",
+    "enum_tuple": ["进行中", "待验收", "已交付", "已阻塞"],
+    "non_enum_handling": "红/UNKNOWN，不判绿",
+    "difference_report": "镜像 gate_report.py 默认 local=STATE_PATH 与写入侧 last_report.json 一致；非四值判红不判绿，与四值域吻合。差异：镜像用 --text/--cloud-json 判交付型与云端卡，写入侧不读这些字段——属判据侧职责，按116R只报不改。"
+  },
+  "note": "本材料仅报映射，不修改 boot/judge/ 下任何文件（116R §5）。"
+}

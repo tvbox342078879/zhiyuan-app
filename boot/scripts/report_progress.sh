@@ -5,15 +5,14 @@
 # 英文 IN_PROGRESS|COMPLETE|BLOCKED|STALE 作废;非四值一律 rc≠0 拒,不写不报。
 # evidence 必填;网络失败记 CANNOT 不冒充已报。
 set -euo pipefail
-CB="${BOOT_HOME:-$HOME}/.codebuddy"
 URL="https://1540733190-ft53p2ehtn.ap-guangzhou.tencentscf.com"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 CONTRACT="$ROOT/verify/progress_contract.py"
 
 [ -f "$CONTRACT" ] || { echo "FAIL|四态契约缺失:$CONTRACT"; exit 2; }
-# 白名单与状态文件路径均从唯一真源取，写入侧/判据侧不再各写一处
+# 白名单与状态文件绝对路径均从唯一真源取（§4.4：写入侧与判据侧同一处）
 ALLOWED="$(python3 "$CONTRACT" --statuses)"
-STATE_REL="$(python3 "$CONTRACT" --state-rel)"
+STATE_ABS="$(python3 "$CONTRACT" --state-path)"
 
 PROJECT="${1:?project}"; VERSION="${2:-}"; STATUS="${3:-进行中}"
 NEXT="${4:-}"; EV="${5:-}"; REPORTER="${6:-model}"
@@ -33,8 +32,8 @@ RESP=$(curl -sS --max-time 15 -G "$URL" \
 
 CODE=$(printf '%s' "$RESP" | tail -1)
 [ "$CODE" = "200" ] || { echo "FAIL|HTTP $CODE（400=参数非法，503=云端读失败记无法判定）"; exit 2; }
-mkdir -p "$(dirname "$CB/$STATE_REL")"
+mkdir -p "$(dirname "$STATE_ABS")"
 printf '{"at":"%s","project":"%s","version":"%s","status":"%s","next":"%s","evidence":"%s","reporter":"%s"}\n' \
   "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$PROJECT" "$VERSION" "$STATUS" "$NEXT" "$EV" "$REPORTER" \
-  > "$CB/$STATE_REL"
+  > "$STATE_ABS"
 echo "REPORT_OK $PROJECT $STATUS"

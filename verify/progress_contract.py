@@ -9,6 +9,7 @@
 命令行出口（供 shell 写入侧取白名单/路径，避免两处写死）：
   --statuses   空格分隔四态，供 case 循环
   --state-rel  状态文件相对 BOOT_HOME/~ 的路径
+  --state-path 状态文件绝对路径（尊重 BOOT_HOME，写入侧落盘用，与判据侧同一处）
   --field <k>  取字段常量 status/project/at
 """
 import os
@@ -44,6 +45,8 @@ def _cli(argv):
         print(" ".join(STATUSES)); return 0
     if "--state-rel" in argv:
         print(STATE_REL); return 0
+    if "--state-path" in argv:
+        print(state_path()); return 0
     if "--field" in argv:
         i = argv.index("--field")
         key = argv[i + 1] if i + 1 < len(argv) else ""

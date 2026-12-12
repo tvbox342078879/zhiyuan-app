@@ -1,76 +1,76 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""INSTR-116 §3 四项正反例验收（真跑写入侧/判据侧，不 mock）。
+"""INSTR-iAn-20261213-116R §4 验收：写入侧三条 + 映射材料一条（不碰判据侧）。
 
-1 正例：写 进行中 → 判据认 rc=0
-2 反例：写 IN_PROGRESS → 写入侧直接拒 rc≠0，不写不报
-3 空默认反例：判据不传 --text → 不判绿（rc=2）；传 --text 交付 能进缺卡判定
-4 未知值：status 乱值 → 判据 UNKNOWN rc=2，不许 PASS
+1 写 进行中   → report_progress.sh rc=0，本地卡落盘且 status=进行中
+2 写 IN_PROGRESS → rc≠0 拒，不落盘（英文作废，不留别名）
+3 写任意乱值   → rc≠0 拒，不落盘
+4 映射材料 progress_mapping.json 的状态文件路径与写入侧 state_path() 同一处
+
+网络隔离：PATH 前置假 curl 返回 HTTP 200，真跑写入侧脚本（不 mock 脚本本身）。
+判据侧（boot/judge/）本令不碰：其差异只写进映射材料，不在本测试断言。
 """
-import os, sys, json, tempfile, subprocess, datetime
+import os, sys, json, tempfile, subprocess, stat
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 CONTRACT = os.path.join(ROOT, "verify", "progress_contract.py")
 REPORT = os.path.join(ROOT, "boot", "scripts", "report_progress.sh")
-GATE = os.path.join(ROOT, "boot", "judge", "verify", "gate_report.py")
+MAPPING = os.path.join(ROOT, "verify", "progress_mapping.json")
 
 passed = failed = 0
 def case(name, ok, detail=''):
     global passed, failed
-    if ok: passed += 1; print('  ✓ %s' % name)
-    else: failed += 1; print('  ✗ %s %s' % (name, detail))
+    if ok:
+        passed += 1; print('  ✓ %s' % name)
+    else:
+        failed += 1; print('  ✗ %s %s' % (name, detail))
 
-# 契约四态真源
+# 契约真源
 spec = __import__('importlib.util', fromlist=['x']).spec_from_file_location('pc', CONTRACT)
 pc = __import__('importlib.util', fromlist=['x']).module_from_spec(spec); spec.loader.exec_module(pc)
 
 with tempfile.TemporaryDirectory() as td:
     base = os.path.join(td, 'home'); os.makedirs(base, exist_ok=True)
-    env = dict(os.environ, BOOT_HOME=base)
+    fakebin = os.path.join(td, 'bin'); os.makedirs(fakebin, exist_ok=True)
+    fake_curl = os.path.join(fakebin, 'curl')
+    with open(fake_curl, 'w', encoding='utf-8') as f:
+        f.write('#!/bin/sh\nprintf "OK\\n200\\n"\n')
+    os.chmod(fake_curl, os.stat(fake_curl).st_mode | stat.S_IXUSR)
+    env = dict(os.environ, BOOT_HOME=base, PATH=fakebin + os.pathsep + os.environ.get('PATH', ''))
     state = pc.state_path(base)
-    # 隔离云端：注入空 projects，避免联网读到线上历史英文卡污染单测
-    empty_cloud = os.path.join(td, 'cloud.json')
-    with open(empty_cloud, 'w', encoding='utf-8') as f: json.dump({'projects': []}, f)
 
-    # ---- 1 正例：写 进行中 → 判据认 rc=0 ----
-    # 直接构造写入侧同款本地卡（write 侧真跑会联网上报，验收隔离用同路径同字段落盘）
-    card = {"at": datetime.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ'),
-            "project": "验收", "version": "v0", "status": "进行中",
-            "next": "x", "evidence": "test:1", "reporter": "selftest"}
-    os.makedirs(os.path.dirname(state), exist_ok=True)
-    with open(state, 'w', encoding='utf-8') as f: json.dump(card, f)
-    r = subprocess.run([sys.executable, GATE, '--text', '交付会话', '--local', state,
-                        '--cloud-json', empty_cloud], capture_output=True, text=True, env=env)
-    case('1 正例 进行中 判据认 rc=0', r.returncode == 0,
-         'rc=%d out=%s' % (r.returncode, r.stdout.strip()[:120]))
+    def run_write(status):
+        if os.path.exists(state):
+            os.remove(state)
+        r = subprocess.run(['bash', REPORT, '验收', 'v0', status, 'next', 'test:1', 'iAn'],
+                           capture_output=True, text=True, env=env)
+        return r
 
-    # ---- 2 反例：写 IN_PROGRESS → 写入侧 rc≠0，且不落盘 ----
-    if os.path.exists(state): os.remove(state)
-    r = subprocess.run(['bash', REPORT, '验收', 'v0', 'IN_PROGRESS', 'x', 'test:2'],
-                       capture_output=True, text=True, env=env)
-    case('2 反例 IN_PROGRESS 写入侧直接拒 rc≠0', r.returncode != 0,
-         'rc=%d out=%s' % (r.returncode, (r.stdout+r.stderr).strip()[:120]))
-    case('2b 反例 拒后不落盘', not os.path.exists(state),
-         'state存在=%s' % os.path.exists(state))
+    # ---- 1 正例：进行中 rc=0 且落盘 ----
+    r = run_write('进行中')
+    card = json.load(open(state, encoding='utf-8')) if os.path.exists(state) else {}
+    case('1 写 进行中 rc=0 且落盘',
+         r.returncode == 0 and card.get('status') == '进行中',
+         'rc=%d status=%s out=%s' % (r.returncode, card.get('status'), (r.stdout+r.stderr).strip()[:100]))
 
-    # ---- 3 空默认反例：不传 --text 不判绿；传 --text 交付能进缺卡判定 ----
-    r0 = subprocess.run([sys.executable, GATE, '--local', state, '--cloud-json', empty_cloud],
-                        capture_output=True, text=True, env=env)
-    case('3a 不传 --text 不判绿 rc≠0', r0.returncode != 0,
-         'rc=%d out=%s' % (r0.returncode, r0.stdout.strip()[:120]))
-    with open(state, 'w', encoding='utf-8') as f: json.dump(card, f)  # 恢复合法卡
-    r1 = subprocess.run([sys.executable, GATE, '--text', '交付会话', '--local', state,
-                         '--cloud-json', empty_cloud], capture_output=True, text=True, env=env)
-    case('3b 传 --text 交付 进缺卡判定 rc=0', r1.returncode == 0,
-         'rc=%d out=%s' % (r1.returncode, r1.stdout.strip()[:120]))
+    # ---- 2 反例：英文 IN_PROGRESS rc≠0 且不落盘 ----
+    r = run_write('IN_PROGRESS')
+    case('2 写 IN_PROGRESS rc≠0 拒且不落盘',
+         r.returncode != 0 and not os.path.exists(state),
+         'rc=%d state存在=%s out=%s' % (r.returncode, os.path.exists(state), (r.stdout+r.stderr).strip()[:100]))
 
-    # ---- 4 未知值：乱值 → UNKNOWN rc=2 不许 PASS ----
-    bad = dict(card); bad['status'] = '随便乱写XYZ'
-    with open(state, 'w', encoding='utf-8') as f: json.dump(bad, f)
-    r = subprocess.run([sys.executable, GATE, '--text', '交付会话', '--local', state,
-                        '--cloud-json', empty_cloud], capture_output=True, text=True, env=env)
-    case('4 未知值 UNKNOWN rc=2 不 PASS', r.returncode == 2,
-         'rc=%d out=%s' % (r.returncode, r.stdout.strip()[:120]))
+    # ---- 3 反例：乱值 rc≠0 且不落盘 ----
+    r = run_write('随便乱写XYZ')
+    case('3 写乱值 rc≠0 拒且不落盘',
+         r.returncode != 0 and not os.path.exists(state),
+         'rc=%d state存在=%s out=%s' % (r.returncode, os.path.exists(state), (r.stdout+r.stderr).strip()[:100]))
+
+    # ---- 4 映射材料路径与写入侧同一处 ----
+    mp = json.load(open(MAPPING, encoding='utf-8'))
+    tpl = mp['state_file_template'].replace('$HOME', base).replace('${HOME}', base)
+    case('4 映射状态路径与写入侧同一处',
+         os.path.normpath(tpl) == os.path.normpath(state) and pc.STATE_REL == mp['contract_state_rel'],
+         '映射=%s 写入=%s' % (tpl, state))
 
 print('\nRESULT passed=%d failed=%d' % (passed, failed))
 sys.exit(0 if failed == 0 else 1)

@@ -153,5 +153,29 @@ if [ -f "$ROOT/verify/delivery_probe.py" ]; then
   fi
 fi
 
+# ── ⑥ INSTR-119 §2.3：写单前置 landing_gate（CI-003）────────────
+# 写 DLV 单之前真调一次交单四件闸，rc≠0 不许填单。
+# 闸本体 protocol/bin/landing_gate.py 随仓提交（非 .git/hooks，clone 不丢）。
+# 只在「本笔暂存含 DLV 回执单」时触发——普通提交不受影响。
+DLV_STAGED="$(git -c core.quotepath=false diff --cached --name-only 2>/dev/null \
+  | grep -E '^docs/交付/DLV-.+\.md$' | head -1 || true)"
+if [ -n "$DLV_STAGED" ] && [ -f "$ROOT/protocol/bin/landing_gate.py" ]; then
+  echo "[commit-msg] ⑥ 写单前置 landing_gate（CI-003）：$DLV_STAGED"
+  HUB_REPO="${DLV_HUB:-/workspace/delivery-hub}"
+  if ! git -C "$HUB_REPO" rev-parse --git-dir >/dev/null 2>&1; then
+    fail "BLOCKED-ON-HUB-ACCESS：hub 仓不可用（$HUB_REPO）" \
+         "landing_gate 需 hub 仓核 instr_sha；设 DLV_HUB=<本机hub路径> 后重试，不绕过"
+  fi
+  python3 "$ROOT/protocol/bin/landing_gate.py" \
+    --proj iAn --hub "$HUB_REPO" \
+    --landing-repo "$ROOT" --check-repo "$ROOT" --check-repo "$HUB_REPO" 2>&1 \
+    | sed 's/^/   /'
+  LG_RC="${PIPESTATUS[0]}"
+  if [ "$LG_RC" -ne 0 ]; then
+    fail "写单前置 landing_gate rc=$LG_RC，不许填单" \
+         "先推施工仓到 origin/main、确认单入库且 instr_sha 在 hub 可达，跑闸 rc=0 后再写 DLV 单"
+  fi
+fi
+
 echo "✓ commit-msg 通过（Verify / Lesson / Next / Reuse 齐，且 Reuse 与暂存清单一致）"
 exit 0

@@ -1,13 +1,15 @@
 # 交接摘要（handoff_latest.md · 唯一真源）
 
-> 更新：2026-12-04 22:00 · 供新会话/新模型接手，对齐 B-07。旧会话（2f8a7d30）记录 1.8GB，不再续。
+> 更新：2026-12-12 09:30 · 供新会话/新模型接手，对齐 B-07。旧会话（2f8a7d30）记录 1.8GB，不再续。
 > **四段齐全**：身份 → 规则如何遵守 → 520pro → 知源app 项目。缺一段即交接不完整。
 
 ## 1. 身份（先对齐自己是谁）
 
-- **本环境身份**：`netdisk-app-dev`｜角色「知源·Android网盘助手」｜版本 P0.39｜非 git 仓
-- **母仓身份**：`520pro-main`｜角色「源仓·规则闭环主线」｜v0.8.89｜git 仓 `tvbox342078879/520pro`（GitHub，远端 main=b50fadb）
+- **本仓身份**：`zhiyuan-app-main`｜角色「i安 模型（施工）· 知源 Android 客户端」｜v0.2.64｜git 仓 `tvbox342078879/zhiyuan-app`（GitHub）
+- **身份真源**：`ENV_ID.json`（env_id=zhiyuan-app-main）；交付前缀 DLV-iAn；被问身份照此答，勿自称母仓或旧非 git 线的身份
+- **母仓（只读参照，非本仓）**：`520pro` v0.8.89 git 仓 `tvbox342078879/520pro`——规则与技能真源来自其导出的 `520-full/`，**不是本仓身份**
 - **行为风格**：全程简体中文（B-01）；回复简短结论前置（S-04）；每轮收敛「做了什么/凭什么/下一步」（B-12）；说完成必附落点证据（B-13）；三态诚实（B-02：报错/超时=无法判定，不下肯定否定结论）
+- **机检数字**（2026-12-12 09:26 实跑，禁手写）：`bash scripts/judge_all.sh --summary-json` → `fails=3` / `unknown=1` / `rc=1`（J-00 悬空引用 / T9b 条数声明 / claim 闸 三红；T1-T8 口径 UNKN）。本行由 `verify/handoff_identity_check.py` 数字机检判据守护，手写 0✗ = 红。
 
 ## 2. 规则如何遵守（全局 + 项目）
 
@@ -35,6 +37,7 @@
 - **关键契约**：版本三联动（version.properties + RELEASES 表顶占位 + claims/vX.json，`release_check.py` 绿）；黑名单 `~/.codebuddy/blacklist.json`；台账 `purify_ledger.json` 带 link 来源；`runPipeline(keepBatch)` 别改回 run()；PurifyLoginCard 签名尾随 lambda 绑最后形参；改关键文案先查 `verify/account_gate.py` 锚点。
 - **账号/权限**：账号锁 accounts.status + 设备锁 devices.status（中台作者号封/解），体验档 24h，存量豁免；i Music 内置七源仅作者/存量/解锁可用，内置解锁码 plan=builtin 不提权。
 - **待办（B-14）**：owner=用户——真机验九项流程/门禁；owner=我——反馈后逐项修复；旧包降级与 qq/kuwo/5sing 取链待排（见 PROGRESS 待办表）。
+- **当前主线（2026-12-12）**：执行审计令 `INSTR-iAn-20261212-107`（装载自证 + handoff 身份纠串 + 三条判据入库）；装载真源 `/workspace/520-full`，自证命令 `python3 verify/loadout_selfcheck.py`；deadline 2026-12-12 18:00。
 
 ## 5. 跨会话资产索引（资料库「知源app」文件夹，node=eQksSpJbZZ2IPkYU2EK1VK）
 

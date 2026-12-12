@@ -318,6 +318,19 @@ echo
 echo "【安装前快照】（回滚点唯一，覆盖旧快照）"
 deploy_snapshot
 
+# ★ INSTR-iAn-20261213-115 D3：治理件清单完整性——缺件必须 install 早期 FAIL，不许装完才红。
+#   清单唯一真源 verify/manifest_governance.json（脚本零硬编码文件表）；逐条 git cat-file -e HEAD:<path>。
+if [ -f "$ROOT/../../verify/manifest_complete.py" ]; then
+  echo "【治理件清单自检】（D3：缺件早期 FAIL）"
+  if ! python3 "$ROOT/../../verify/manifest_complete.py" --repo "$(cd "$ROOT/../.." && pwd)" --sha HEAD; then
+    echo " ✗ 治理件缺件（rc≠0），install 中止——先补齐 verify/manifest_governance.json 所列文件。"
+    exit 1
+  fi
+else
+  echo " ⚠ 缺 verify/manifest_complete.py（D3 自检脚本本身缺失），install 中止。"
+  exit 1
+fi
+
 case "$SCOPE" in
   generic)
     deploy_generic_user ;;
@@ -367,24 +380,10 @@ if [ "$DRY" = 0 ]; then
   fi
 fi
 
-# ★ H5（v0.8.20 工程H）：装提交闸。装到仓库自己的 .git/hooks，只对本仓生效。
-#   不装到别处、不写全局 core.hooksPath——免得污染用户其它仓库。
-#   v0.8.37 起两个钩子：pre-commit 查工作区（密钥/自检），commit-msg 查 message（交接四字段）。
-#   v0.8.78 起加 pre-push：push 前最后一道本地闸（密钥/仓库自检），补"commit 可 --no-verify
-#   绕过、push 本地无闸Only CI 兜底"的缺口。纯校验、绝不调 git_push_safe.sh（否则递归）。
-#   为什么必须分开：pre-commit 跑在 message 生成之前，读不到本次 message（会去读上一次的
-#   COMMIT_EDITMSG，闸静默失效）。分工的理由写在 hooks/commit-msg 头部。
-if [ "$DRY" = 0 ] && [ -d "$ROOT/.git/hooks" ]; then
-  for h in pre-commit commit-msg pre-push; do
-    if [ -f "$ROOT/hooks/$h" ]; then
-      cp "$ROOT/hooks/$h" "$ROOT/.git/hooks/$h"
-      chmod +x "$ROOT/.git/hooks/$h"
-      echo " · 提交闸已装：$ROOT/.git/hooks/$h（可 --no-verify 绕过，终局闸在 CI）"
-    else
-      echo " ⚠ 缺 $ROOT/hooks/$h——该闸未装（不静默跳过）"
-    fi
-  done
-fi
+# ★ INSTR-iAn-20261213-115 D5：钩子单模型——只留 core.hooksPath 一种。
+#   旧 H5(v0.8.20)「cp 钩子到 .git/hooks」段已删除：它与 hooksPath 模型并存会让
+#   新机行为取决于装了哪份（同一事实两处能改，违反唯一真源）。钩子真源=入库的
+#   boot/judge/hooks/，由下方 core.hooksPath 接管；.git/hooks 残留由本段下方统一清理。
 
 # ★ INSTR-110/111（CI-003 根源解）：闸的"生效"也要版本化。
 #   旧法只 cp 到 .git/hooks（跟机器走、clone/reset 会冲掉）；新法把 core.hooksPath
@@ -403,6 +402,18 @@ if [ "$DRY" = 0 ] && [ -f "$ROOT/gate_liveness.py" ]; then
     echo " ✗ 闸不可复现（gate_liveness FAIL），install 中止"; exit 1
   fi
   echo " ✓ 闸活：源在库 + 已接管 + 有牙 + 可复现（四判据全过）"
+  # INSTR-115 D5：单模型收口——core.hooksPath 接管后，清掉 .git/hooks 下非 .sample 残留，
+  #   避免「hooksPath 指向 boot/judge/hooks 但 .git/hooks 还有一份旧拷贝」两模型并存。
+  #   真源是入库的 boot/judge/hooks/；这里只删本机运行时残留，不碰任何入库文件。
+  _stale=0
+  for _h in "$REPO_ROOT/.git/hooks/"*; do
+    [ -e "$_h" ] || continue
+    case "$(basename "$_h")" in
+      *.sample) continue ;;
+    esac
+    rm -f "$_h" && echo " · 清理 .git/hooks 残留：$(basename "$_h")" && _stale=1
+  done
+  [ "$_stale" = 0 ] && echo " · .git/hooks 无残留（除 .sample）"
 fi
 
 # ★ v0.8.39：锚点钩子装到用户级（PreToolUse·Bash 提示 + UserPromptSubmit 注入）。

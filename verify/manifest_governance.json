@@ -1,0 +1,23 @@
+{
+  "schema": "governance-manifest/v1",
+  "project": "zhiyuan-app",
+  "desc": "本仓换机必需治理件唯一真源清单；verify/manifest_complete.py 逐条 git cat-file -e <sha>:<path> 校验",
+  "authority": "清单是本仓治理件的唯一真源；脚本零硬编码文件表，全部从本文件读取（INSTR-115 D3: fallback 不手写）",
+  "note": "sync.sh 不列入：本仓收口走 AGENTS.md 交单步（dlv_check + git push 落点闸）；sync.sh 属 520 生态收口脚本，引入会与 D1 单入口冲突。上轮 D3 报 sync.sh 缺是拿 520 MANIFEST(sync_shape) 套本仓的误报，本清单据 INSTR-115 纠正。",
+  "files": [
+    "AGENTS.md",
+    "ENV_ID.json",
+    "version.properties",
+    "protocol/DELIVERY-RULES.md",
+    "protocol/bin/pull_instr.sh",
+    "boot/judge/install.sh",
+    "boot/judge/gate_liveness.py",
+    "boot/judge/hooks/pre-push",
+    "boot/judge/hooks/commit-msg",
+    "hooks/pre-push",
+    "hooks/commit-msg",
+    "verify/sync_guard.py",
+    "verify/gate_version_triple.py",
+    "verify/landing_gate_full.py"
+  ]
+}

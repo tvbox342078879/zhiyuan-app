@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
-# pre-push 轻量闸：版本 / ENV_ID / tag 三值互指，不互指 BLOCK（fail-closed）。
-# 三值来源：version.properties(versionName) ↔ ENV_ID.json(version) ↔ git tag vX.Y.Z 存在。
+# pre-push 轻量闸：版本字段互指 + head 定义统一（INSTR-iAn-20261213-115 D6）。
+# 判据口径（D6 收口）：
+#   · 版本闸只比【版本字段】：version.properties(versionName) ↔ ENV_ID.json(version) ↔ 版本 tag vX.Y.Z 存在。
+#   · head 一律 = 当前 HEAD（commit sha），全仓唯一语义；本闸输出 `head = <sha>` 供同步闸对账。
+#   · tag 锚定单独命名 release_tag，与 head 分开：本闸只断言「版本 tag 存在」，不比 tag 指向 HEAD，
+#     也不再打印 tag_at_head——避免同一 tag 在版本闸与同步闸给出一红一绿（D6 根因）。
 # 读写：只读仓内文件与 git 引用；不联网、不推、不改文件。rc 0 PASS / 1 BLOCK / 3 UNKNOWN(读不到)。
 import argparse
 import json
@@ -45,30 +49,30 @@ def main():
     print("ENV_ID.version     = %s" % env.get("version"))
     print("ENV_ID.env_id      = %s" % env.get("env_id"))
 
+    # head 一律 = 当前 HEAD（D6：全仓唯一 head 语义；同步闸 judge_sync 也取 HEAD，两闸同源）。
+    hrc, head_sha, herr = git(repo, "rev-parse", "HEAD")
+    if hrc != 0:
+        print("UNKNOWN 取不到 HEAD（%s）" % herr[:60])
+        return 3
+    print("head           = %s（当前 HEAD，唯一语义）" % head_sha)
+
     fails = []
     if env_ver != ver:
-        fails.append("版本与 ENV_ID 不互指：version.properties=v%s ENV_ID.version=%s" % (ver, env.get("version")))
+        fails.append("版本字段不互指：version.properties=v%s ENV_ID.version=%s" % (ver, env.get("version")))
+    # release_tag：版本 tag 只断言存在（属版本字段），不比指向 HEAD、不与 head 混用。
     rc, tags, _ = git(repo, "tag", "-l", "v" + ver)
     if rc != 0 or "v" + ver not in tags.splitlines():
-        fails.append("tag 不互指：缺 tag v%s（版本 %s）" % (ver, ver))
-    # 指向断言（审计侧 COND-PASS②）：打印 tag 实际指向 sha + HEAD sha，让"tag 建完又继续动"当场可见。
-    # 不因 tag≠HEAD 自动 BLOCK：已发布 tag 故意不迁、交付 tag 另打；差格由交付单/审计侧判读。
-    trc, tag_sha, terr = git(repo, "rev-parse", "v%s^{commit}" % ver)
-    hrc, head_sha, _ = git(repo, "rev-parse", "HEAD")
-    print("tag v%s → sha  = %s" % (ver, tag_sha if trc == 0 else "(取不到:%s)" % terr[:40]))
-    print("HEAD → sha     = %s" % (head_sha if hrc == 0 else "(取不到)"))
-    if trc == 0 and hrc == 0:
-        print("tag_at_head    = %s（版本 tag v%s 是否指向当前 HEAD；NO 不自动 BLOCK，见交付单）"
-              % ("YES" if tag_sha == head_sha else "NO", ver))
+        fails.append("release_tag 缺失：版本 tag v%s 不存在（版本 %s）" % (ver, ver))
     if "zhiyuan-app" not in str(env.get("env_id", "")):
         fails.append("env_id 不含 zhiyuan-app（身份错位）")
 
     if fails:
-        print("BLOCK 版本/ENV_ID/tag 三值不互指：")
+        print("BLOCK 版本字段/身份不互指：")
         for f in fails:
             print("  - " + f)
         return 1
-    print("PASS 三值互指（version.properties=v%s = ENV_ID.version = tag v%s）" % (ver, ver))
+    print("PASS 版本字段互指（version.properties=v%s = ENV_ID.version；release_tag v%s 存在；head=%s）"
+          % (ver, ver, head_sha[:12]))
     return 0
 
 

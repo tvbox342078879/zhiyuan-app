@@ -585,6 +585,20 @@ PYEOF
   fi
 fi
 
+# 换机即收令（2026-12-12）：令从 hub inbox 拉，不再靠人转贴。
+# 无 hub 凭据只提示、不阻断安装；安装成功与否不受影响。
+_REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+if [ -f "$_REPO_ROOT/protocol/bin/pull_instr.sh" ]; then
+  echo " 📥 收令：从 hub 拉 inbox/iAn …"
+  if bash "$_REPO_ROOT/protocol/bin/pull_instr.sh" iAn "$_REPO_ROOT"; then
+    echo "   ✅ 令已同步到 docs/入单/（未提交，进仓走你自己的闸）"
+  else
+    echo "   ⚠️ 未收到令（多半是没配 hub 只读凭据）："
+    echo "      git remote add hub https://<账号>:<token>@github.com/tvbox342078879/delivery-hub.git"
+    echo "      之后单独跑：bash protocol/bin/pull_instr.sh iAn <仓根>"
+  fi
+fi
+
 echo "════════════════════════════════════════════════════"
 echo " ✅ 完成（mode=$SCOPE）。下一步："
 echo "   1) 开【新会话】使规则/技能生效（会话启动时才加载）"

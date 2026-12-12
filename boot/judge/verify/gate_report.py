@@ -1,19 +1,32 @@
 #!/usr/bin/env python3
-"""G3 汇报闭环判据（v4 S4）：交付型会话必须有进展卡，status 四枚举。
+"""G3 汇报闭环判据（v5 · INSTR-116 D4）：交付型会话必须有进展卡，status 四枚举。
 
-三态：
-  ① 交付型会话无 progress 卡 → 红（本地 ~/.codebuddy/progress_draft.json 或云函数 op=list）
-  ② status 非枚举（已交付/进行中/待验收/已阻塞） → 红（线上"已交付"自由文本即红证据）
-  ③ 卡 7 天无更新 → 黄（提醒级，不阻断）
-  云函数读失败一律 CANNOT（记无法判定），不冒充"没有项目"。
+四态唯一真源: verify/progress_contract.py → 进行中|待验收|已交付|已阻塞。
+英文 IN_PROGRESS|COMPLETE|BLOCKED|STALE 作废，不留别名。
 
-用法: python3 verify/gate_report.py [--text "交付文本"] [--local PATH] [--cloud-json PATH]
-退出码：0=绿（黄不阻断）；1=红；2=无法判定（输入不可读且无本地凭据）
+三态（rc）：
+  0 绿：交付会话有卡 + status 全在四枚举（7 天停更=黄，提醒不阻断）
+  1 红：交付会话无卡（本地+云端均无）
+  2 UNKNOWN：status 非四枚举 / 未提供 --text / 云端无法判定 —— 一律不许 PASS
+云函数读失败记 UNKNOWN（无法判定），不冒充「没有项目」。
+
+用法: python3 verify/gate_report.py --text "交付文本" [--local PATH] [--cloud-json PATH]
+      --text 必填：缺则不判绿（消除空默认假绿，§1.2）
 """
-import json, os, sys, datetime, subprocess
+import json, os, sys, datetime, subprocess, importlib.util
+
+# 从唯一真源加载四态常量与状态文件路径（写入侧/判据侧共用，不再各写一处）
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_ROOT = os.path.abspath(os.path.join(_HERE, "..", "..", ".."))
+_spec = importlib.util.spec_from_file_location(
+    "_progress_contract", os.path.join(_ROOT, "verify", "progress_contract.py"))
+_ct = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_ct)
+STATUSES = _ct.STATUSES
+STATE_PATH = _ct.state_path()
+F_STATUS = _ct.FIELD_STATUS
 
 CLOUD = "https://1540733190-ft53p2ehtn.ap-guangzhou.tencentscf.com"
-STATUSES = ('进行中', '待验收', '已交付', '已阻塞')
 
 
 def _load(path):
@@ -24,14 +37,18 @@ def _load(path):
 
 
 def check(text='', local=None, cloud_cards=None, today=None):
+    """返回 (rc, reds, unknowns, yellows)。rc: 0绿 / 1红 / 2UNKNOWN。"""
     today = today or datetime.date.today()
     reds, yellows, unknowns = [], [], []
     is_delivery = any(k in text for k in ('交付', '出包', 'commit', '推远端', '推仓库'))
 
-    # 取本地草稿卡
-    lp = local or os.path.join(os.path.expanduser('~'), '.codebuddy', 'progress_draft.json')
+    # §1.2 空默认反例：缺 --text 不判绿。调用方必须显式说明会话类型。
+    if not text:
+        unknowns.append('未提供 --text：无法判定会话类型，不判绿（空默认假绿已堵）')
+
+    # 本地卡路径 —— 与写入侧共用契约常量（旧判据读 progress_draft.json，已收敛）
+    lp = local or STATE_PATH
     local_card = _load(lp)
-    # 取云端卡（传入或实拉）
     cards = cloud_cards
     if cards is None:
         try:
@@ -53,23 +70,24 @@ def check(text='', local=None, cloud_cards=None, today=None):
         elif not has_local and has_cloud is None:
             unknowns.append('云端 progress 无法判定（读失败），本地无草稿卡')
 
-        # ② status 枚举：检查本地卡 + 云端所有卡
+        # ② status 枚举：本地卡 + 云端所有卡，非四态一律 UNKNOWN（不 PASS）
         for src, card in ([('本地', local_card)] if local_card else []):
-            st = card.get('status')
+            st = card.get(F_STATUS)
             if st not in STATUSES:
-                reds.append('%s progress status 非四枚举：%s' % (src, st))
+                unknowns.append('%s progress status 非四枚举：%s → UNKNOWN' % (src, st))
         if cards:
             for c in cards:
-                st = c.get('status')
+                st = c.get(F_STATUS)
                 if st not in STATUSES:
-                    reds.append('云端项目 %s status 非四枚举：%s' % (c.get('project'), st))
+                    unknowns.append('云端项目 %s status 非四枚举：%s → UNKNOWN'
+                                    % (c.get('project'), st))
 
         # ③ 7 天黄（本地卡 + 云端卡都查）
         pairs = [('本地', local_card)] if local_card else []
         if cards:
             pairs += [(('云端/' + str(c.get('project'))), c) for c in cards]
         for src, card in pairs:
-            upd = (card.get('updated_at') or card.get('updated') or '')[:10]
+            upd = (card.get('updated_at') or card.get('updated') or card.get('at') or '')[:10]
             try:
                 days = (today - datetime.date.fromisoformat(upd)).days
                 if days > 7:
@@ -83,21 +101,35 @@ def check(text='', local=None, cloud_cards=None, today=None):
         print('  · [gate-report] ' + u)
     for y in yellows:
         print('  ⚠ [gate-report] ' + y)
+    # D4 核心：unknowns 一律 rc=2，不许 PASS（旧逻辑 cards 存在时 unknown 会漏成绿）
+    if reds and not unknowns:
+        return 1, reds, unknowns, yellows
+    if unknowns:
+        return 2, reds, unknowns, yellows
     if not reds and not unknowns:
         print('  ✓ [gate-report] 交付会话有卡、status 四枚举%s'
               % (('（' + yellows[0] + '）') if yellows else ''))
-    if reds:
-        return 1
-    if unknowns and not yellows and not cards:
-        return 2
-    return 0
+    return 0, reds, unknowns, yellows
+
+
+def run(text='', local=None, cloud_cards=None, today=None):
+    """兼容旧调用的薄封装：只返回 rc。"""
+    return check(text, local, cloud_cards, today)[0]
 
 
 if __name__ == '__main__':
     text = ''
     if '--text' in sys.argv:
-        text = sys.argv[sys.argv.index('--text') + 1]
+        i = sys.argv.index('--text')
+        text = sys.argv[i + 1] if i + 1 < len(sys.argv) else ''
     local = None
     if '--local' in sys.argv:
-        local = sys.argv[sys.argv.index('--local') + 1]
-    sys.exit(check(text=text, local=local))
+        i = sys.argv.index('--local')
+        local = sys.argv[i + 1] if i + 1 < len(sys.argv) else None
+    cloud = None
+    if '--cloud-json' in sys.argv:
+        i = sys.argv.index('--cloud-json')
+        cloud = _load(sys.argv[i + 1]) if i + 1 < len(sys.argv) else None
+        if isinstance(cloud, dict):
+            cloud = cloud.get('projects', cloud.get('cards'))
+    sys.exit(check(text=text, local=local, cloud_cards=cloud)[0])

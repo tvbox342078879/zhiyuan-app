@@ -379,14 +379,26 @@ def judge_exp_landing(text, rec_path=None, draft_path=None, session_ts=None,
                 card = cards.get(k)
                 if card and '待补' in (card.get('fix') or ''):
                     return True, '本轮拦截 %s 对应卡 fix 待补' % k
-    # c) 交付型需进展草稿卡（四枚举）
+    # c) 交付型需进展草稿卡（四枚举 —— INSTR-116 §1.3 收敛到契约唯一真源）
     if '交付' in text or 'commit' in text.lower() or '出包' in text:
-        dp = draft_path or _o.path.join(_o.path.expanduser('~'),
-                                        '.codebuddy', 'progress_draft.json')
+        # 四态与状态文件路径从 verify/progress_contract.py 取，不再两处写死
+        _root = _o.path.dirname(_o.path.dirname(_o.path.abspath(__file__)))
+        _cp = _o.path.join(_root, 'verify', 'progress_contract.py')
+        try:
+            import importlib.util as _iu
+            _sp = _iu.spec_from_file_location('_pc', _cp)
+            _pc = _iu.module_from_spec(_sp); _sp.loader.exec_module(_pc)
+            _statuses = _pc.STATUSES
+            _default_dp = _pc.state_path(_o.environ.get('BOOT_HOME'))
+        except Exception:
+            _statuses = ('进行中', '待验收', '已交付', '已阻塞')  # 契约缺失降级，口径不漂移
+            _default_dp = _o.path.join(_o.path.expanduser('~'),
+                                       '.codebuddy', '.520_state', 'last_report.json')
+        dp = draft_path or _default_dp
         try:
             draft = _j.load(open(dp, encoding='utf-8'))
             st = draft.get('status')
-            if st not in ('进行中', '待验收', '已交付', '已阻塞'):
+            if st not in _statuses:
                 return True, '交付型会话进展卡 status 非四枚举：%s' % st
         except Exception:
             return True, '交付型会话缺进展草稿卡'

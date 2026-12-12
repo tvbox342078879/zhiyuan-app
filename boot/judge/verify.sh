@@ -1004,12 +1004,13 @@ else
   warn "verify/gate_exp_cover.py 缺失（G1 覆盖判据未装）"
 fi
 
-# ★ v4 S4-G3（2026-12-07）：汇报闭环——交付会话有卡/status 四枚举/7天黄。
-#   红如实打印（暴露线上自由文本状态卡），提醒级不阻断：线上历史卡不该让施工过不了闸。
+# ★ G3（v5 · INSTR-116 D4）：汇报闭环——交付会话有卡/status 四枚举/7天黄。
+#   显式传 --text（含"交付"）：不传判据 rc=2 不判绿，消除空默认假绿（§1.2）。
+#   红/unknown如实打印，提醒级不阻断：线上历史卡不该让施工过不了闸。
 echo
-echo "[汇报闭环（v4 S4-G3：有卡/四枚举/7天黄）]"
+echo "[汇报闭环（v5 G3：有卡/四枚举/显式--text/未知值UNKNOWN）]"
 if [ -f "$TARGET/verify/gate_report.py" ]; then
-  rep_out="$(python3 "$TARGET/verify/gate_report.py" 2>&1)"
+  rep_out="$(python3 "$TARGET/verify/gate_report.py" --text "交付会话全量机检（verify.sh 显式传参，进缺卡判定）" 2>&1)"
   rep_rc=$?
   if [ "$rep_rc" -eq 2 ]; then
     warn "汇报闭环无法判定：$(printf '%s' "$rep_out" | head -2 | tr '\n' ' ')"

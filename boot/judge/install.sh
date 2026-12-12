@@ -386,6 +386,19 @@ if [ "$DRY" = 0 ] && [ -d "$ROOT/.git/hooks" ]; then
   done
 fi
 
+# ★ INSTR-110/111（CI-003 根源解）：闸的"生效"也要版本化。
+#   旧法只 cp 到 .git/hooks（跟机器走、clone/reset 会冲掉）；新法把 core.hooksPath
+#   指向入库的 hooks/ 目录，换机 clone 后跑一次本脚本即活。装完跑 gate_liveness 自证，
+#   不 PASS 直接 exit 1（fail-closed，不许"装了没验"）。--repro 模式跳过 B 本地配置判据。
+if [ "$DRY" = 0 ] && [ -f "$ROOT/boot/judge/gate_liveness.py" ]; then
+  echo " · 闸活自证（CI-003）：core.hooksPath + 四判据"
+  python3 "$ROOT/boot/judge/gate_liveness.py" --repo "$ROOT" --apply
+  if ! python3 "$ROOT/boot/judge/gate_liveness.py" --repo "$ROOT" --repro >/dev/null 2>&1; then
+    echo " ✗ 闸不可复现（gate_liveness --repro FAIL），install 中止"; exit 1
+  fi
+  echo " ✓ 闸活：源在库 + 已接管 + 有牙 + 可复现（--repro PASS）"
+fi
+
 # ★ v0.8.39：锚点钩子装到用户级（PreToolUse·Bash 提示 + UserPromptSubmit 注入）。
 #   为什么在用户级：钩子按宿主配置生效，只有 ~/.codebuddy/hooks + settings.json 这条链
 #   能跨项目工作；仓库内 hooks/next_anchor.py 只是真源，换机靠这一步重建。

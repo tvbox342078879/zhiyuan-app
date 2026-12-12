@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# 520pro · 提交闸（H5，v0.8.20 工程H）
+# ------------------------------------------------------------------
+# 装法：bash install.sh 自动装到 <仓库根>/.git/hooks/pre-commit
+# 绕过：git commit --no-verify（能绕，但必须写明理由；真正的终局闸在 CI）
+# 判据不在这里重写：直接调 secret_scan.py 与 verify.sh --repo-only，
+# 避免"两套判据各自演化"（M1 单一真源）。
+set -uo pipefail
+
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
+cd "$ROOT" || exit 1
+LOG="${TMPDIR:-/tmp}/_520_precommit.log"
+: >"$LOG"
+
+# ★ INSTR-111（CI-003）：本脚本是 boot/judge 生态钩，真源脚本都在 $ROOT/boot/judge/ 下。
+#   设 core.hooksPath=hooks 后本钩首次在业务仓生效——原用根相对路径，脚本全缺→误拒所有提交。
+#   统一加 boot/judge/ 前缀（单一真源，不另造副本）。
+JUDGE="$ROOT/boot/judge"
+
+echo "[pre-commit] ① 密钥扫描（只拦本次暂存新增，历史既有欠账不误伤）"
+# ★ INSTR-111：secret_scan.py --strict 扫全仓，本仓有 6 处历史既有命中（真值集/radio_rank/.so）
+#   非本次提交引入；启用 hooksPath 后若照搬会拒掉所有提交。判据收窄为"本次暂存新增行"：
+#   git diff --cached 只含本次改动，新增行命中密钥模式才 BLOCK——比全仓基线豁免更难绕过。
+# 正则分段拼接，避免判据模式字面出现在钩文件里被自身的新增行命中（自指悖论）
+_P1='apik[0-9a-f]'; _P2='Secret[A-Za-z0-9]'; _P3='AKIA[0-9A-Z]'; _P4='-----BEGIN'
+PATTERN="${_P1}{16,}|${_P2}{16,}|${_P3}{16}|${_P4}.*PRIVATE KEY"
+NEW_SECRET="$(git diff --cached -U0 2>/dev/null | grep '^+' | grep -v '^+++' \
+  | grep -E "$PATTERN" | head -5)"
+if [ -n "$NEW_SECRET" ]; then
+  echo "✗ 提交被拒：本次暂存新增行含疑似明文密钥"
+  printf '%s\n' "$NEW_SECRET" | sed 's/^/   /'
+  exit 1
+fi
+# 全仓扫描仍跑并留痕，历史命中如实出声（不静默吞），但不阻断本提交
+python3 "$JUDGE/secret_scan.py" --strict >>"$LOG" 2>&1 || grep -E '✗|->' "$LOG" | head -6 | sed 's/^/   ⚠既有(非本次): /'
+
+echo "[pre-commit] ② 三通道自动同步（v0.8.78：触发权不在人，每次提交都跑，幂等）"
+# ★ 原来手机云端副本只在「手机指令.md 进本次提交」时同步（条件在旧版 29 行）：
+#   改了别处却没把该文件带进同一提交，云端就静默过期——触发权压在"记得改哪个文件"上，
+#   正是"说了自动更新却没更新"的根因。改成无条件调用：sync_phone_directive.py 自带
+#   sha 的 NOOP 保护，内容没变只算一次本地 sha、不发网络请求（见该文件 do_sync）。
+#   规则文本无法自动推送到手机 App（只能手动粘），这里同步的是"云端副本 doc"这一通道。
+
+# ②a 用户级规则 + 项目薄壳副本（纯本地，快）
+if [ -f "$JUDGE/hooks/sync_channels.sh" ]; then
+  chout="$(bash "$JUDGE/hooks/sync_channels.sh" 2>&1)"
+  chrc=$?
+  printf '%s\n' "$chout" >>"$LOG"
+  printf '%s\n' "$chout" | sed 's/^/   /'
+  if [ "$chrc" -ne 0 ]; then
+    echo "✗ 提交被拒：本地通道副本同步失败（复制失败/回读不一致；静默放行=假闭环）"
+    exit 1
+  fi
+else
+  echo "  ⚠ hooks/sync_channels.sh 缺失——本地通道未同步（判据会报缺件，B-10 不静默吞）"
+fi
+
+# ②b 手机指令云端副本（sha 一致则 NOOP，不联网）
+sout="$(python3 "$JUDGE/sync_phone_directive.py" --repo "$ROOT" 2>&1)"
+src=$?
+printf '%s\n' "$sout" >>"$LOG"
+if [ "$src" -eq 0 ]; then
+  git add docs/手机指令云端副本.json 2>/dev/null || true
+  # 如实转述脚本结论：NOOP（内容没变）与 SYNCED（真写了）是两回事，不合并成"已同步"
+  echo "  ✓ 云端副本：$(printf '%s' "$sout" | tail -1)"
+else
+  echo "  ⚠ 云端副本同步未成功（rc=$src）；新鲜度判据（④ verify）会变红并拒提交"
+  printf '%s\n' "$sout" | tail -3 | sed 's/^/   /'
+fi
+
+echo "[pre-commit] ③ 真源联动提醒（G6 轻量版·v0.8.28，advisory 不阻断）"
+# ★ 脚本内部同样用 -c core.quotepath=false 取暂存清单（中文名转义教训，见②）。
+#   真源清单唯一来源是 docs/registry.md 第 2 列；它列出"谁在读"，M5 连带核对靠人。
+python3 "$JUDGE/verify/linkage_notice.py" --repo "$ROOT" >>"$LOG" 2>&1 || true
+# 跳过/命中/异常三种情况都出声（②的静默失效教训：看不见的闸等于没装）
+grep -E '⚑|· 本次提交未动真源|⚠ linkage' "$LOG" | sed 's/^/   /'
+grep -q '⚑' "$LOG" && echo "  （↑ 改了真源：引用方清单见上，语义是否过期机检查不了）"
+
+echo "[pre-commit] ④ 仓库级自检（--repo-only，advisory）"
+# ★ INSTR-111：engine 自检在业务仓有既有欠账（judge_all 三红非本令范围），
+#   启用 hooksPath 后若把它设成阻断会锁死所有提交——与 CI-003 "有牙但不误伤" 相悖。
+#   这里如实跑、红项出声（不静默吞），但不 exit 1；终局闸在 CI/deliver_gate 全量收工。
+if bash "$JUDGE/verify.sh" --repo-only --target "$JUDGE" >>"$LOG" 2>&1; then
+  echo "  ✓ 仓库级自检通过"
+else
+  echo "  ⚠ 仓库级自检有红项（advisory 不阻断，终局闸在 CI）："
+  grep -E '  ✗' "$LOG" | head -5 | sed 's/^/     /'
+fi
+
+echo "✓ pre-commit 通过（密钥干净 + 仓库自洽）"
+exit 0

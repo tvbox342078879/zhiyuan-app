@@ -10,14 +10,19 @@
 msg=$(git log -1 --format=%s)
 case "$msg" in
   DLV:*)
-    ZY="${ZY_REPO:-/workspace/zhiyuan-app}"
+    # INSTR-111 rev3 §6①：自定位仓根，不硬编码别的机器路径（换机即活）
+    ZY="${ZY_REPO:-$(git rev-parse --show-toplevel)}"
     CALL="$ZY/verify/landing_gate_prepush.sh"
     [ -f "$CALL" ] || { echo "BLOCK 四件闸调用层缺失：$CALL（fail-closed）" >&2; exit 1; }
     found=0
-    for f in $(git diff-tree --no-commit-id --name-only -r HEAD 2>/dev/null | grep -E '^inbox/[^/]+/DLV-.*\.md$'); do
+    # INSTR-111 rev3 §7①：关 quotepath（中文目录被 git 八进制转义致命中=0）
+    #   只认文件名 DLV-<proj>-<date>-<nnn>.md，不认目录布局（hub=inbox 本仓=docs/交付）；
+    #   proj 从文件名取，不用 cut -f2（目录名不固定会取错）。
+    for f in $(git -c core.quotepath=false diff-tree --no-commit-id --name-only -r HEAD 2>/dev/null \
+               | grep -E 'DLV-[A-Za-z0-9]+-[0-9]{8}-[0-9]{3}\.md$'); do
       found=1
-      proj=$(printf '%s' "$f" | cut -d/ -f2)
-      dlv=$(printf '%s' "$f" | cut -d/ -f3)
+      proj=$(printf '%s' "$f" | sed -E 's#.*/DLV-([A-Za-z0-9]+)-.*#\1#')
+      dlv=$(basename "$f" .md)
       bash "$CALL" "$(pwd)" "$proj" "$dlv" "$ZY" "$ZY" >/tmp/hub-prepush-gate.log 2>&1
       grc=$?
       if [ "$grc" -ne 0 ]; then

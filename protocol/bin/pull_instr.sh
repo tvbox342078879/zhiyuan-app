@@ -27,6 +27,18 @@ if [ -z "$PROJ" ] || [ -z "$REPO" ]; then
 fi
 cd "$REPO" || { echo "仓根不可达: $REPO"; exit 2; }
 
+echo "[0/4] hub remote 自愈"
+if ! git remote get-url hub >/dev/null 2>&1; then
+  if [ -n "${HUB_TOKEN:-}" ]; then
+    git remote add hub "https://${HUB_USER:-x-access-token}:${HUB_TOKEN}@github.com/tvbox342078879/delivery-hub.git"
+    echo "  + 已按 HUB_TOKEN 自动建 hub remote（只做这一次，之后一直可用）"
+  else
+    echo "  ⚠ 未配 hub remote。一条命令搞定（不用记 git 语法）："
+    echo "      HUB_TOKEN=<你的只读token> bash protocol/bin/pull_instr.sh $PROJ $REPO"
+    echo "    （脚本会自己建 remote；token 只存在本地 .git/config，不进仓、不进日志）"
+  fi
+fi
+
 echo "[1/4] 量 hub 可达性"
 if ! git ls-remote hub refs/heads/main >/dev/null 2>&1; then
   echo "  ✗ hub 读不到（could not read Username）。先配一次凭据："

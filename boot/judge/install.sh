@@ -390,13 +390,19 @@ fi
 #   旧法只 cp 到 .git/hooks（跟机器走、clone/reset 会冲掉）；新法把 core.hooksPath
 #   指向入库的 hooks/ 目录，换机 clone 后跑一次本脚本即活。装完跑 gate_liveness 自证，
 #   不 PASS 直接 exit 1（fail-closed，不许"装了没验"）。--repro 模式跳过 B 本地配置判据。
-if [ "$DRY" = 0 ] && [ -f "$ROOT/boot/judge/gate_liveness.py" ]; then
+# 注意：ROOT 本脚本=$(dirname $0)=<仓根>/boot/judge；gate_liveness.py 就在 $ROOT 下，
+#       被检仓根是 $ROOT/..（不是 $ROOT 本身——写错层级会让本段静默跳过，fresh 必 FAIL）。
+# ROOT=<仓根>/boot/judge，故仓根是 ROOT/../..（两级：judge→boot→仓根）
+REPO_ROOT="$(cd "$ROOT/../.." && pwd)"
+if [ "$DRY" = 0 ] && [ -f "$ROOT/gate_liveness.py" ]; then
   echo " · 闸活自证（CI-003）：core.hooksPath + 四判据"
-  python3 "$ROOT/boot/judge/gate_liveness.py" --repo "$ROOT" --apply
-  if ! python3 "$ROOT/boot/judge/gate_liveness.py" --repo "$ROOT" --repro >/dev/null 2>&1; then
-    echo " ✗ 闸不可复现（gate_liveness --repro FAIL），install 中止"; exit 1
+  # INSTR-111 §6④：令指定 core.hooksPath=boot/judge/hooks（源钩目录三闸齐全）。
+  # 不用 gate_liveness --apply（它会优先选根 hooks 目录，与令口径不符）。
+  git -C "$REPO_ROOT" config core.hooksPath boot/judge/hooks
+  if ! python3 "$ROOT/gate_liveness.py" --repo "$REPO_ROOT" >/dev/null 2>&1; then
+    echo " ✗ 闸不可复现（gate_liveness FAIL），install 中止"; exit 1
   fi
-  echo " ✓ 闸活：源在库 + 已接管 + 有牙 + 可复现（--repro PASS）"
+  echo " ✓ 闸活：源在库 + 已接管 + 有牙 + 可复现（四判据全过）"
 fi
 
 # ★ v0.8.39：锚点钩子装到用户级（PreToolUse·Bash 提示 + UserPromptSubmit 注入）。

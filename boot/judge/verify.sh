@@ -1072,7 +1072,7 @@ except Exception as e:
     print("FULL|" + str(e)); raise SystemExit(0)
 # diff 文件（相对仓根）
 try:
-    d = subprocess.run(["git", "-C", target, "diff", "--name-only", base + "...HEAD"],
+    d = subprocess.run(["git", "-C", target, "-c", "core.quotepath=false", "diff", "--name-only", base + "...HEAD"],
                        capture_output=True, text=True)
     files = [x.strip() for x in d.stdout.splitlines() if x.strip()]
     if d.returncode != 0:

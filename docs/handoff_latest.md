@@ -37,7 +37,8 @@
 - **关键契约**：版本三联动（version.properties + RELEASES 表顶占位 + claims/vX.json，`release_check.py` 绿）；黑名单 `~/.codebuddy/blacklist.json`；台账 `purify_ledger.json` 带 link 来源；`runPipeline(keepBatch)` 别改回 run()；PurifyLoginCard 签名尾随 lambda 绑最后形参；改关键文案先查 `verify/account_gate.py` 锚点。
 - **账号/权限**：账号锁 accounts.status + 设备锁 devices.status（中台作者号封/解），体验档 24h，存量豁免；i Music 内置七源仅作者/存量/解锁可用，内置解锁码 plan=builtin 不提权。
 - **待办（B-14）**：owner=用户——真机验九项流程/门禁；owner=我——反馈后逐项修复；旧包降级与 qq/kuwo/5sing 取链待排（见 PROGRESS 待办表）。
-- **当前主线（2026-12-12）**：执行审计令 `INSTR-iAn-20261212-107`（装载自证 + handoff 身份纠串 + 三条判据入库）；装载真源 `/workspace/520-full`，自证命令 `python3 verify/loadout_selfcheck.py`；deadline 2026-12-12 18:00。
+- **当前主线（2026-12-12 下午）**：执行审计令 `INSTR-iAn-20261212-112`（清 quotepath WARN + 交代遗留 + 接同步闸）；收令正门已改为 `bash protocol/bin/pull_instr.sh iAn <仓根>`（从 hub inbox 拉，审计侧推不动施工仓）；DDL 2026-12-13 12:00。同步闸 `python3 verify/sync_guard.py --repo <仓> --fetch` 已接入 `scripts/judge_all.sh` 首项，SYNC=CLEAN 才出结论。
+- **本机未跟踪清单（T2 交代，2026-12-12）**：仅 `boot/judge/通用层/skills/space-hub/scripts/snapshots/`（space-hub 运行时 pre_write 快照，跨会话自动累积，非源码非本轮产物，不删不提交）；审计侧镜像所报 `KeysClient.kt`/`IssuancePanel.kt` 与 `03677c7` 在本机工作区/对象库/所有远端均不存在（三态=UNKNOWN，责任侧=审计镜像环境，回执已给可复算命令）。
 
 ## 5. 跨会话资产索引（资料库「知源app」文件夹，node=eQksSpJbZZ2IPkYU2EK1VK）
 

@@ -49,6 +49,8 @@ if [ "$SUMMARY" -eq 0 ]; then
   echo "================================================"
 fi
 
+# INSTR-112 T4：同步闸前置——SYNC=STALE 时不许出任何「缺陷/造假/未交付」结论
+run "同步闸 --fetch"  python3 "$ROOT/verify/sync_guard.py" --repo "$ROOT" --fetch
 run "J-00 悬空引用"  python3 "$ROOT/docs/判定/selfcheck_paths.py" "$ROOT/05-规则与纪律/判定真源"
 run "T9 副本一致"    python3 "$ROOT/docs/判定/copy_consistency_check.py" "$ROOT"
 run "T9b 条数声明"   python3 "$ROOT/docs/判定/claim_count_check.py" "$ROOT"

@@ -44,7 +44,7 @@ if [ -f "$ROOT/secret_scan.py" ]; then
   python3 "$ROOT/secret_scan.py" --strict >/tmp/prepush-secret.log 2>&1 || {
     echo "BLOCK 凭据快检未过（明文凭证禁止出网）"; grep -E '✗|->' /tmp/prepush-secret.log | head -5 | sed 's/^/   /'; exit 1; }
 fi
-for f in $(git diff --name-only HEAD 2>/dev/null); do
+for f in $(git -c core.quotepath=false diff --name-only HEAD 2>/dev/null); do
   if [ -f "$f" ] && [ "$(stat -c%s "$f")" -gt 94371840 ]; then
     echo "BLOCK 单文件 >90MB：$f（GitHub 上限 100MB）"; exit 1
   fi

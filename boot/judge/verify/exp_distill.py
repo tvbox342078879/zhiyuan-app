@@ -64,7 +64,7 @@ DIS_RE = re.compile(r'病(\d+)（第\s*\d+\s*次）|新病：[^，。；]*?第\s
 
 def _git(*args):
     try:
-        r = subprocess.run(['git', '-C', ROOT] + list(args),
+        r = subprocess.run(['git', '-C', ROOT, '-c', 'core.quotepath=false'] + list(args),
                            capture_output=True, text=True, timeout=30)
         return r.stdout if r.returncode == 0 else ''
     except Exception:

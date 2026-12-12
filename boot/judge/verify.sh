@@ -9,14 +9,26 @@ if [ -z "${_520_VERIFY_TL:-}" ] && command -v timeout >/dev/null 2>&1; then
   exec env _520_VERIFY_TL=1 timeout 900 bash "$0" "$@"
 fi
 # ★ H2（v0.8.20）：参数可任意顺序（--target 与 --selftest 能并存，CI 会同时给）
+# ★ INSTR-108 B：--changed 按改动面跑测试（降等待，不降标准）。
+#   base 默认 origin/main，可用 --base 指定；交单/发布仍用全量（不带 --changed）。
 TARGET="$(pwd)"
 SELFTEST=0
 REPO_ONLY=0
+CHANGED=0
+BASE="origin/main"
 while [ $# -gt 0 ]; do
   case "$1" in
     --target) TARGET="${2:-$TARGET}"; shift 2 2>/dev/null || shift ;;
     --selftest) SELFTEST=1; shift ;;
     --repo-only) REPO_ONLY=1; shift ;;
+    --changed) CHANGED=1; shift ;;
+    --base) BASE="${2:-$BASE}"; shift 2 2>/dev/null || shift ;;
+    --help|-h)
+      echo "用法: bash verify.sh [--target <目录>] [--changed [--base <ref>]] [--selftest] [--repo-only]"
+      echo "  --changed  只跑与 <base>...HEAD 改动路径映射到的测试（base 默认 origin/main）"
+      echo "             diff→测试映射见 manifest/verify-map.json；无改动 rc=0；映射不到回落全量"
+      echo "             交单/发布一律不带 --changed（全量）"
+      exit 0 ;;
     *) shift ;;
   esac
 done
@@ -1024,9 +1036,79 @@ echo "[扩展回归（v0.8.18 起·工程F）]"
 #   旧版此处是 for t in test_a test_b ... 手抄名单，新增 test 忘了加进去就永不执行=假绿。
 #   改成 glob 自动展开 verify/tests/test_*.py：落盘即执行，无需登记。
 #   test_verify_exit.sh / test_rule_map_reverse.sh 是 .sh 不会被 test_*.py 匹配，天然排除递归。
+#
+# ★ INSTR-108 B：--changed 按 diff 过滤本节测试。
+#   CHANGED_SET=<python 算出的测试名集合，逗号分隔>；CHANGED_MODE=full|subset|none
+#   - none：无改动 → 本节 rc=0，打印「无改动，未跑」
+#   - full：映射不到/取不到 diff → 回落全量（跑下面所有测试），打印「未命中映射，回落全量」
+#   - subset：只跑命中的测试，跳过清单逐个打印名字（静默跳过=红）
+CHANGED_MODE="full"
+CHANGED_SET=""
+if [ "$CHANGED" -eq 1 ]; then
+  _map="$TARGET/manifest/verify-map.json"
+  _plan="$(python3 - "$_map" "$TARGET" "$BASE" <<'PYEOF'
+import sys, json, os, subprocess, fnmatch
+mp, target, base = sys.argv[1], sys.argv[2], sys.argv[3]
+all_tests = sorted(os.path.splitext(f)[0] for f in os.listdir(os.path.join(target, "verify", "tests"))
+                   if f.startswith("test_") and f.endswith(".py"))
+try:
+    rules = json.load(open(mp, encoding="utf-8"))["rules"]
+except Exception as e:
+    print("FULL|" + str(e)); raise SystemExit(0)
+# diff 文件（相对仓根）
+try:
+    d = subprocess.run(["git", "-C", target, "diff", "--name-only", base + "...HEAD"],
+                       capture_output=True, text=True)
+    files = [x.strip() for x in d.stdout.splitlines() if x.strip()]
+    if d.returncode != 0:
+        print("FULL|git diff 失败:" + d.stderr.strip()[:80]); raise SystemExit(0)
+except Exception as e:
+    print("FULL|diff 异常:" + str(e)); raise SystemExit(0)
+if not files:
+    print("NONE|"); raise SystemExit(0)
+hit, fallback = set(), False
+for f in files:
+    matched = False
+    for r in rules:
+        g = r.get("glob", "")
+        if g == "*":
+            continue  # 兜底不参与逐条命中；只有文件一条具体规则都没命中才回落全量
+        if fnmatch.fnmatch(f, g) or fnmatch.fnmatch(f, g.replace("**/", "")):
+            matched = True
+            hit.update(r.get("tests", []))
+    if not matched:
+        fallback = True  # 命中兜底规则：回落全量
+if fallback or not hit:
+    print("FULL|未命中映射或命中兜底:" + ",".join(files[:4]))
+else:
+    print("SUBSET|" + ",".join(t for t in all_tests if t in hit))
+PYEOF
+)"
+  _cm="${_plan%%|*}"; _cs="${_plan#*|}"; _why="${_cs}"
+  case "$_cm" in
+    NONE)   CHANGED_MODE="none"; echo "[--changed] 无改动，未跑（base=$BASE）" ;;
+    FULL)   CHANGED_MODE="full"; echo "[--changed] 未命中映射，回落全量（$_why）" ;;
+    SUBSET) CHANGED_MODE="subset"; CHANGED_SET="$_cs"
+            echo "[--changed] 命中改动面，只跑映射测试（base=$BASE）" ;;
+    *)      CHANGED_MODE="full"; echo "[--changed] 计划解析失败，回落全量（fail-closed）" ;;
+  esac
+fi
+
+_SKIPPED=""
 for tf in "$TARGET"/verify/tests/test_*.py; do
   [ -f "$tf" ] || continue
   t="$(basename "$tf" .py)"
+  # --changed 无改动：整段不跑
+  if [ "$CHANGED_MODE" = "none" ]; then
+    continue
+  fi
+  # --changed subset：不在命中集合的跳过（记名，最终打印跳过清单）
+  if [ "$CHANGED_MODE" = "subset" ]; then
+    case ",$CHANGED_SET," in
+      *",$t,"*) ;;
+      *) _SKIPPED="$_SKIPPED $t"; continue ;;
+    esac
+  fi
   if tout="$(python3 "$tf" 2>&1)"; then
     ok "$t"
   else
@@ -1034,6 +1116,10 @@ for tf in "$TARGET"/verify/tests/test_*.py; do
     printf '%s\n' "$tout" | grep '  ✗ ' | head -2 | sed 's/^/     /'
   fi
 done
+if [ "$CHANGED" -eq 1 ]; then
+  echo "[--changed] 跳过清单：$_SKIPPED"
+  echo "[--changed] 理由：未触及映射路径（按 manifest/verify-map.json）"
+fi
 
 # ★ 交接锚点（v0.8.37）：真源是最后一次提交的 Next: 行，本处只负责"喊出来"。
 #   为什么放在自检里：自检是必跑动作（pre-commit 每次都跑），锚点搭它的车就能每提交一次

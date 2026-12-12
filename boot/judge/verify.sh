@@ -11,7 +11,7 @@ fi
 # ★ H2（v0.8.20）：参数可任意顺序（--target 与 --selftest 能并存，CI 会同时给）
 # ★ INSTR-108 B：--changed 按改动面跑测试（降等待，不降标准）。
 #   base 默认 origin/main，可用 --base 指定；交单/发布仍用全量（不带 --changed）。
-TARGET="$(pwd)"
+TARGET=""
 SELFTEST=0
 REPO_ONLY=0
 CHANGED=0
@@ -28,10 +28,25 @@ while [ $# -gt 0 ]; do
       echo "  --changed  只跑与 <base>...HEAD 改动路径映射到的测试（base 默认 origin/main）"
       echo "             diff→测试映射见 manifest/verify-map.json；无改动 rc=0；映射不到回落全量"
       echo "             交单/发布一律不带 --changed（全量）"
+      echo "  --target   显式指定 judge 目录；不给则自定位（git 仓根 + boot/judge 探测）"
       exit 0 ;;
     *) shift ;;
   esac
 done
+# ★ INSTR-109 §2：TARGET 自定位，不许依赖 cwd。
+#   优先显式 --target；否则 git rev-parse --show-toplevel 加 boot/judge 探测；
+#   都定位不到 → 明确报 "TARGET 未定位" rc=2，不许静默降级成"计划解析失败"。
+if [ -z "$TARGET" ]; then
+  _top="$(git rev-parse --show-toplevel 2>/dev/null || true)"
+  if [ -n "$_top" ] && [ -d "$_top/boot/judge" ]; then
+    TARGET="$_top/boot/judge"
+  elif [ -n "$_top" ] && [ -f "$_top/verify.sh" ]; then
+    TARGET="$_top"
+  else
+    echo "TARGET 未定位：当前目录不在含 boot/judge 的 git 仓内，且未给 --target。请 cd 到仓根/boot/judge，或显式 --target <目录>" >&2
+    exit 2
+  fi
+fi
 U="$HOME/.codebuddy"
 P="$TARGET/.codebuddy"
 

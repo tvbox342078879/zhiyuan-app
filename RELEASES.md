@@ -7,6 +7,7 @@
 
 | 版本 | code | 日期 | 做了什么 · 为什么 | APK | md5 | 机检 |
 |---|---|---|---|---|---|---|
+| 0.2.64 | 56 | 2026-12-13 | 审计四项整改+v2三py合流+release出包配置；签名 CN=iAn Release/21231fbc 与 0.2.63 同钥升级链完好，0.2.56 及更早为 Android Debug/96930e17 跨签需卸载重装；update_config_guard.py 已入库未接入 C42/C43/C44 随 C 类合并补齐；六条判据全PASS sha256=19e0a1fa40bba5f55a97a724a9253212c03bfb7c12075e5a88342c16b552b9de | app-release.apk | edb553c09227a274a0fceb95dd974f87 | ✅六条全PASS |
 | 0.2.63 | 55 | 2026-12-09 | 歌词多源优化（参考分支feat/lyrics-multisrc 4处改动只移植歌词）：lrclib/QQ/网易三源并发+单源失败隔离；score_lyric补时长项(差11s降分100→84)；多源一致死信号复活；繁简同分简体优先(繁0.611vs简0.0选中qq)；QQ制作名单6行清到2行；纯音乐占位判UNKNOWN。7天内存缓存+单源失败隔离。未整文件checkout(避删音源测活45项)，不碰取链/输出协议/凭证。继承0.2.62全部功能。判据 doctor37/37 shim self_check 歌词6洞实测 | i安-v0.2.63-歌词多源优化-debug.apk | 7d8f5a3900b926a1478ac1ee3345bd87 | ⏳ |
 | 0.2.62 | 54 | 2026-12-09 | UI两修：①取消音乐首页三板块(今天什么心情/今日音乐签/猜你喜欢)+清moodSel/fortuneIdx/guessSeed状态残留；②修播完即停——宿主态播完按tracks队列顺序续播下一首，加endedHandled一次性闸门防取链异步连跳(对齐PlayerScreen既有做法)。编译rc=0 check_scroll PASS。继承0.2.61音源测活45项全部功能。 | i安-v0.2.62-音源测活UI修复-debug.apk | cf54f89e2e4d9108d78c484b69067963 | ⏳ |
 | 0.2.61 | 53 | 2026-12-09 | 音源测活终版45项：波1 LANES v2 16线+relay_get三通道+单飞；波2 救活五通道(5sing竖线#编码/qq五通道/kuwo主备真rid/kg cookie区分/netease换可用端点)；波3 判定链四态探针+按lane校准GOLD44+align C4/C5+m3u8；波4 调度复用_SRC_HEALTH不新建第二套+全冷却回退+档位钳制+物料缓存；波5 遥测+lane矩阵volatile标记+策略policy.json/单飞轮询。判定器无状态铁律不破。判据 pytest29/29 align7/7 calibration GOLD44 check_scroll 编译rc=0 | i安-v0.2.61-音源测活终版-debug.apk | ce58f66319ab78722df7a0933c8387c0 | ⏳ |

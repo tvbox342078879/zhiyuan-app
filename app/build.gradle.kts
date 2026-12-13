@@ -71,6 +71,8 @@ android {
 
     buildTypes {
         release {
+            signingConfig = signingConfigs.getByName("debug")   // 复用 debug 槽的 iAn Release 真钥
+            isDebuggable = false
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
@@ -98,11 +100,17 @@ chaquopy {
     }
 }
 
+// 审计整改(包体收敛)：profileinstaller 传递引入 ProfileInstallReceiver(exported, DUMP 权限)，
+// release 包不该有；源码无 ProfileInstaller 引用，exclude 不影响编译。
+configurations.all {
+    exclude(group = "androidx.profileinstaller", module = "profileinstaller")
+}
+
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.09.00"))
     implementation("androidx.activity:activity-compose:1.9.2")
     implementation("androidx.compose.ui:ui")
-    implementation("androidx.compose.ui:ui-tooling-preview")
+    debugImplementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.navigation:navigation-compose:2.7.7")
     // ExoPlayer / Media3 视频音频播放

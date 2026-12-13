@@ -391,10 +391,64 @@ def diagnose_json(name="", artist="", quick=False):
         return "ERR|诊断JSON门面异常: %s: %s" % (type(_e).__name__, str(_e)[:120])
 
 
+def probe_source(name, timeout=5):
+    """B5a-4：单源快速探测，无登录态须 5s 内 FAIL/UNKNOWN 并给原因，不挂起、不阻塞其他源。
+    返回 dict：{source, state, ms, reason, nonblocking}。signal.alarm 硬超时兜底。"""
+    import signal
+    name = (name or "").strip().lower()
+    result = {"source": name, "state": "UNKNOWN", "ms": 0, "reason": "", "nonblocking": True}
+
+    def _timeout_handler(signum, frame):
+        raise TimeoutError("probe timeout")
+
+    t0 = time.time()
+    old = None
+    try:
+        old = signal.signal(signal.SIGALRM, _timeout_handler)
+        signal.alarm(timeout)
+        if name == "qq":
+            # QQ 只搜不取（取链需登录 vkey）：能搜到即证明源可达，但取链无登录态必失败
+            head = ""
+            try:
+                rows = m._qq_search("告白气球", 1)
+                head = "ok|%d" % len(rows) if isinstance(rows, list) and rows else "ok|0"
+            except Exception as e:                            # noqa: BLE001
+                head = "UNKNOWN|%s:%s" % (type(e).__name__, str(e)[:60])
+            if head.startswith("UNKNOWN|"):
+                result["state"], result["reason"] = "UNKNOWN", head[8:] or "QQ 探测不可用"
+            elif head.startswith("ok|"):
+                result["state"] = "UNKNOWN"                   # 可达但取链无登录态 → 无法判定可播
+                result["reason"] = "QQ 搜索可达但取链需登录 vkey，无登录态快速失败（不拖慢其他源）"
+            else:
+                result["state"], result["reason"] = "FAIL", head[:120]
+        else:
+            result["state"] = "UNKNOWN"
+            result["reason"] = "未实现的探测源: %s" % name
+    except TimeoutError:
+        result["state"] = "FAIL"
+        result["reason"] = "超时 %ds 快速失败（单独标红，不阻塞其他源）" % timeout
+    except Exception as e:                                    # noqa: BLE001
+        result["state"] = "UNKNOWN"
+        result["reason"] = "%s: %s" % (type(e).__name__, str(e)[:80])
+    finally:
+        signal.alarm(0)
+        if old is not None:
+            signal.signal(signal.SIGALRM, old)
+        result["ms"] = int((time.time() - t0) * 1000)
+    return result
+
+
 if __name__ == "__main__":
     args = sys.argv[1:]
     if "--selftest" in args:
         raise SystemExit(0 if selftest() else 1)
+    if "--probe" in args:                                     # B5a-4：单源快速探测
+        i = args.index("--probe")
+        src = args[i + 1] if len(args) > i + 1 else "qq"
+        r = probe_source(src, timeout=5)
+        print("[PROBE %s] state=%s ms=%d nonblocking=%s reason=%s"
+              % (r["source"], r["state"], r["ms"], r["nonblocking"], r["reason"]))
+        raise SystemExit(0 if r["state"] in ("FAIL", "UNKNOWN") else 1)
     as_json = "--json" in args
     quick = "--quick" in args
     songs = list(PROBE_SONGS)

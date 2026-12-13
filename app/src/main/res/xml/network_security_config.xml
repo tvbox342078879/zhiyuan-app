@@ -1,6 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
-    <!-- 第三方 LX 音源插件返回的直链常为 http://（酷我/QQ流等），
-         播放器直接加载，需允许明文流量；API 请求自身不受影响 -->
-    <base-config cleartextTrafficPermitted="true" />
+    <!-- 审计整改(明文收口)：默认禁明文，仅对 iAn 实际调用的 http 音源域逐域放行。
+         16 域来自源码实测(酷我/酷狗/5sing/QQ音乐/咪咕/电台)，非 v2 版白名单。
+         base-config=false + domain-config=true：未列域名一律禁 http。 -->
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <!-- 酷我 -->
+        <domain includeSubdomains="true">a.kuwo.cn</domain>
+        <domain includeSubdomains="true">www.kuwo.cn</domain>
+        <domain includeSubdomains="true">kbangserver.kuwo.cn</domain>
+        <domain includeSubdomains="true">search.kuwo.cn</domain>
+        <!-- 酷狗 -->
+        <domain includeSubdomains="true">m.kugou.com</domain>
+        <domain includeSubdomains="true">mobilecdn.kugou.com</domain>
+        <domain includeSubdomains="true">huodong.kugou.com</domain>
+        <!-- 5sing -->
+        <domain includeSubdomains="true">mobileapi.5sing.kugou.com</domain>
+        <domain includeSubdomains="true">search.5sing.kugou.com</domain>
+        <!-- QQ音乐 -->
+        <domain includeSubdomains="true">c.y.qq.com</domain>
+        <domain includeSubdomains="true">y.qq.com</domain>
+        <domain includeSubdomains="true">aqqmusic.tc.qq.com</domain>
+        <domain includeSubdomains="true">ws.stream.qqmusic.qq.com</domain>
+        <!-- 咪咕 -->
+        <domain includeSubdomains="true">music.migu.cn</domain>
+        <domain includeSubdomains="true">pd.musicapp.migu.cn</domain>
+        <!-- 电台 -->
+        <domain includeSubdomains="true">radio.chinesemusicworld.com</domain>
+    </domain-config>
 </network-security-config>

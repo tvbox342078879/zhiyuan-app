@@ -167,10 +167,11 @@ fun UpdatePanel(role: Role = Role.GUEST) {
                 Text("下载完成", fontWeight = FontWeight.Medium)
                 Text(if (ok?.verified == true) "md5 校验通过" else "md5 清单未回填，未做校验（如实标注）",
                     fontSize = 12.sp, color = Color.Gray)
-                Text("点击安装（覆盖升级，数据全保留）", color = orange, fontSize = 14.sp,
+                Text("打开浏览器下载安装（应用不发起安装）", color = orange, fontSize = 14.sp,
                     modifier = Modifier.clickable {
-                        ok?.let { UpdateClient.install(ctx, it.file) }
-                            ?: Toast.makeText(ctx, "安装包状态异常", Toast.LENGTH_SHORT).show()
+                        // 审计整改：不落盘、不调系统安装器，直接把 apkUrl 交给浏览器。
+                        if (!UpdateClient.openInBrowser(ctx, info?.apkUrl ?: ""))
+                            Toast.makeText(ctx, "下载地址不可用，请稍后重试", Toast.LENGTH_SHORT).show()
                     }.padding(vertical = 6.dp))
             }
         }

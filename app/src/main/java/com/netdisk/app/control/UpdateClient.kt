@@ -2,7 +2,6 @@ package com.netdisk.app.control
 
 import android.content.Context
 import android.content.Intent
-import androidx.core.content.FileProvider
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -238,14 +237,21 @@ object UpdateClient {
         return md.digest().joinToString("") { "%02x".format(it) }
     }
 
-    /** 拉起系统安装器；FileProvider authority 与 Manifest 一致。 */
-    fun install(ctx: Context, file: File) {
-        val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", file)
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, "application/vnd.android.package-archive")
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    /**
+     * 审计整改(诱导安装)：不再由 App 自己拉起系统安装器(需安装权限)。
+     * 改为 ACTION_VIEW 打开浏览器，由浏览器完成下载与安装，应用不发起安装动作。
+     * apkUrl 取自云端 update.json；为空时返回 false 由调用方提示，不静默失败。
+     */
+    fun openInBrowser(ctx: Context, url: String): Boolean {
+        if (url.isBlank()) return false
+        return try {
+            val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            ctx.startActivity(intent)
+            true
+        } catch (e: Exception) {
+            false
         }
-        ctx.startActivity(intent)
     }
 }

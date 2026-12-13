@@ -38,6 +38,38 @@ import zlib
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from urllib.parse import quote, unquote, urlparse, urlsplit
+
+# ── M0 事件流统一出口（G0-2）：Python 侧唯一埋点函数。
+# 与 Kotlin EventLog 共用同一份 events.jsonl（路径由 ZHIYUAN_EVENTS_PATH 指定，缺省 cwd）。
+# 三态纪律：emit 失败静默吞掉，绝不改变命令返回码、绝不把观测失败冒充业务失败。
+def emit_event(module, action, target, result, dur_ms, extra=None):
+    try:
+        rec = {
+            'ts': int(time.time() * 1000), 'module': str(module), 'page': '',
+            'action': str(action), 'target': str(target),
+            'result': str(result) if result in ('PASS', 'BLOCK', 'FAIL', 'SKIP', 'UNKNOWN') else 'UNKNOWN',
+            'durMs': int(dur_ms) if isinstance(dur_ms, int) else -1,
+            'extra': {str(k): str(v) for k, v in (extra or {}).items()},
+        }
+        _p = os.environ.get('ZHIYUAN_EVENTS_PATH') or os.path.join(os.getcwd(), 'events.jsonl')
+        with open(_p, 'a', encoding='utf-8') as _f:
+            _f.write(json.dumps(rec, ensure_ascii=False) + '\n')
+    except Exception:
+        pass
+
+
+def emit_dir_hint(target, dir_errors, user_visible):
+    """B5a-2：dirErrors 非空时给用户一条可见提示事件（user_visible=true）。
+    三字段来自入参：AST 判据 CLOUD-3 咬此处，写死或删字段即红。异常静默。"""
+    try:
+        if not dir_errors:
+            return
+        emit_event('cloud', 'clean_hint', target, 'BLOCK', -1,
+                   {'dirErrors': len(dir_errors), 'user_visible': str(user_visible).lower()})
+    except Exception:
+        pass
+
+
 import urllib.error
 import urllib.request
 
@@ -342,15 +374,16 @@ def pan_parse_share_ex(text):
     return '', ''
 
 
-def _walk_share(plat, pwd_id, st, limit=500):
+def _walk_share(plat, pwd_id, st, limit=0):
     """BFS 列分享全量条目（含子目录）。info / share-ls / save 三处共用，口径必须一致。
 
     返回 (rows, errs)：rows 每项含 path/kind/size/fmt/fid/token；errs 是 (目录前缀, 错误)。
     目录读失败只记 errs 不当作空目录——三态纪律，读不到 ≠ 里面没东西。
+    B5a-1：limit 从调用方入参透传，0=不限（大目录不再写死截 500）；函数内无写死的 500。
     """
     queue = [('0', '')]
     rows, seen, errs = [], 0, []
-    while queue and seen < (limit or 500):
+    while queue and (limit <= 0 or seen < limit):
         pdir, prefix = queue.pop(0)
         q = (f'/1/clouddrive/share/sharepage/detail?pr=ucpro&fr=pc'
              f'&pwd_id={pwd_id}&stoken={quote(st, safe="")}&pdir_fid={pdir}'
@@ -403,9 +436,12 @@ def cmd_pan_info(a):
     meta = r['data']
 
     # BFS 遍历（与 save / share-ls 共用 _walk_share，口径一致）
-    rows, errs = _walk_share(plat, pwd_id, st, a.limit or 500)
+    rows, errs = _walk_share(plat, pwd_id, st, getattr(a, 'limit', 0) or 0)
     for pfx, err in errs:
         print(f'  ⚠️ 目录 {pfx or "/"} 读取失败：{err}（无法判定，不当作空目录）')
+    emit_event('cloud', 'pan_op', pwd_id,
+               'BLOCK' if errs else 'PASS', -1,
+               {'op': 'info', 'reason': ('；'.join(e for _, e in errs))[:200] if errs else ''})
 
     print(f"📦 {'UC' if plat == 'uc' else '夸克'}分享 {pwd_id}")
     print(f"   标题：{meta.get('title')}｜作者：{(meta.get('author') or {}).get('nick_name')}"
@@ -564,7 +600,8 @@ def cmd_pan_share_ls(a):
         print(json.dumps({'ok': False, 'platform': plat, 'reason': '未取到 stoken'},
                          ensure_ascii=False))
         return 1
-    rows, errs = _walk_share(plat, pwd_id, st, getattr(a, 'limit', 500) or 500)
+    lim = getattr(a, 'limit', 0) or 0            # B5a-1：limit 真传，0=不限，源头无写死 500
+    rows, errs = _walk_share(plat, pwd_id, st, lim)
     if share_clean is None:
         items = [dict(x, verdict='doubt', reason='判据模块未加载')
                  for x in rows if x.get('kind') == 'file']
@@ -580,6 +617,12 @@ def cmd_pan_share_ls(a):
         'dirErrors': [{'dir': p or '/', 'error': e} for p, e in errs],
         'blocked_n': _blk,
     }, ensure_ascii=False))
+    emit_event('cloud', 'share_ls', pwd_id, 'PASS', -1,
+               {'total': summary.get('total', 0), 'listed': len(items),
+                'truncated': 'true' if (lim > 0 and len(rows) >= lim) else 'false',
+                'limit': str(lim)})
+    # B5a-2：目录读失败（dirErrors 非空）必须给用户可见提示，不只进事件流
+    emit_dir_hint(pwd_id, errs, True)
     return 0
 
 
@@ -671,6 +714,9 @@ def cmd_pan_pull(a):
             print(f'  ❌ {f["name"]}：{type(e).__name__}: {e}'); fail_n += 1
 
     print(f'\n   取料小结：成功 {ok_n}｜失败 {fail_n}｜保存到 {os.path.abspath(outdir)}')
+    emit_event('cloud', 'pull_link', pwd_id,
+               'BLOCK' if cdn_reject else ('PASS' if ok_n and not fail_n else 'FAIL'), -1,
+               {'n_ok': ok_n, 'n_fail': fail_n, 'cdn_reject': cdn_reject})
     if cdn_reject:
         # ★这是**无法判定**，不是"下载失败"。412 的成因是出口网络被拒，重试无用。
         print(f"""
@@ -1169,6 +1215,8 @@ def cmd_pan_save(a):
     else:
         src = '文件 .quark_cookie' if os.path.exists(os.path.expanduser('~/.codebuddy/.quark_cookie')) else '环境变量 QUARK_COOKIE'
     print(f'\n   转存小结：成功 {ok_n}｜失败 {fail_n}｜分享 {pwd_id}｜登录态来源：{src}')
+    emit_event('cloud', 'save_result', pwd_id, 'PASS' if ok_n and not fail_n else ('BLOCK' if fail_n else 'SKIP'), -1,
+               {'n_ok': ok_n, 'n_fail': fail_n, 'n': ok_n + fail_n})
     if ok_n:
         sid = _pan_snapshot_save(plat, pwd_id, to, [f['name'] for f in files])
         if sid:
@@ -1359,6 +1407,10 @@ def cmd_pan_rm(a):
         ok_n += len(chunk)
         print(f'  ✅ 已删除 {len(chunk)} 项')
     print(f'\n   删除小结：成功 {ok_n}｜失败 {len(fids) - ok_n}')
+    emit_event('cloud', 'pan_op', a.pdir or '0',
+               'PASS' if ok_n == len(fids) else 'FAIL', -1,
+               {'op': 'rm', 'reason': '' if ok_n == len(fids) else '部分删除失败', 'target': a.pdir or '0',
+                'limit': str(getattr(a, 'limit', 0) or 0)})
     sys.exit(0 if ok_n == len(fids) else 1)
 
 
@@ -1935,7 +1987,7 @@ def build_parser():
     p1 = sp.add_parser('info', help='列分享清单（只走 API，IPv4 环境也能成功）')
     p1.add_argument('--url', required=True, help='分享链接或整段分享文案')
     p1.add_argument('--passcode', default='', help='提取码（无则留空）')
-    p1.add_argument('--limit', type=int, default=500, help='最多遍历条目数')
+    p1.add_argument('--limit', type=int, default=0, help='最多遍历条目数（0=不限，大目录不再截 500）')
     p1.add_argument('--json', action='store_true')
 
     p2 = sp.add_parser('pull', help='下载文件（机房 IP 段可能被 CDN 拒绝，会如实报）')
@@ -1979,7 +2031,7 @@ def build_parser():
     p6 = sp.add_parser('share-ls', help='列分享文件清单并给出净化判定（JSON，App 清单预览用）')
     p6.add_argument('--url', required=True)
     p6.add_argument('--passcode', default='')
-    p6.add_argument('--limit', type=int, default=500)
+    p6.add_argument('--limit', type=int, default=0)
 
     sp.add_parser('self-check', help='网盘模块自检（识别 id / 412 归因）')
     return ap

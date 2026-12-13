@@ -21,7 +21,9 @@ trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 git init -q --bare "$TMP" || { echo "BLOCK 初始化投影仓失败（fail-closed）" >&2; exit 1; }
 # 关键：必须由投影仓发起 fetch，不能从 HUB 发起 push——
 # 从 HUB push 会再次触发 HUB 的 pre-push hook → 重入本脚本 → 无限递归（实测卡死 2min+）
-git -C "$TMP" fetch -q "$HUB" "HEAD:refs/remotes/origin/inbox/$PROJ" 2>/dev/null || {
+git -C "$TMP" fetch -q "$HUB" \
+  "HEAD:refs/remotes/origin/inbox/$PROJ" \
+  "+refs/remotes/origin/main:refs/remotes/origin/main" 2>/dev/null || {
   echo "BLOCK 投影 HEAD 到 origin/inbox/$PROJ 失败（fail-closed）" >&2; exit 1; }
 
 python3 "$GATE" --proj "$PROJ" --dlv "$DLV" --hub "$TMP" \

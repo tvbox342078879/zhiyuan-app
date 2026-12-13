@@ -2,7 +2,9 @@ package com.netdisk.app.control
 
 import android.content.Context
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.RandomAccessFile
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.Executors
 
@@ -117,17 +119,96 @@ object EventLog {
         currentPage = page
     }
 
-    fun recent(): List<Event> = try {
-        synchronized(ring) {
-            ring.map { o ->
-                Event(
-                    o.optLong("ts"), o.optString("module"), o.optString("page"),
-                    o.optString("action"), o.optString("target"), o.optString("result"),
-                    o.optLong("durMs", -1L), emptyMap()
-                )
-            }
+    /** A1：进程早期绑定目录（幂等），只做 dir = ctx.filesDir，不读盘、不抛。 */
+    fun attach(ctx: Context) {
+        try {
+            if (dir == null) dir = ctx.filesDir
+        } catch (_: Throwable) {
         }
-    } catch (_: Throwable) { emptyList() }
+    }
+
+    /**
+     * A1：读磁盘 events.jsonl 尾部至多 limit 行——从文件末尾反向逐字节收集，
+     * 收集到 limit 个换行即停，再把字节整体反转恢复文件正序（reversedArray 保 UTF-8 多字节正确）。
+     * dir 为空 / 文件不存在 / 读盘异常 → 空列表，由 recent() 退回纯 ring，绝不抛。
+     */
+    private fun readDiskTailLines(limit: Int): List<String> {
+        val d = dir ?: return emptyList()
+        val f = File(d, LOG_FILE)
+        if (!f.exists()) return emptyList()
+        try {
+            RandomAccessFile(f, "r").use { raf ->
+                val size = raf.length()
+                if (size <= 0L) return emptyList()
+                val buf = ByteArrayOutputStream()
+                var pos = size - 1
+                var newlines = 0
+                while (pos >= 0) {
+                    raf.seek(pos)
+                    val b = raf.read()
+                    if (b < 0) break
+                    buf.write(b)
+                    if (b == '\n'.toInt()) {
+                        newlines++
+                        if (newlines >= limit) break
+                    }
+                    pos--
+                }
+                val text = String(buf.toByteArray().reversedArray(), Charsets.UTF_8)
+                return text.lineSequence()
+                    .map { it.trim() }
+                    .filter { it.startsWith("{") && it.endsWith("}") }
+                    .toList()
+            }
+        } catch (_: Throwable) {
+            return emptyList()
+        }
+    }
+
+    /** A2：把一条 JSON 的 extra 对象逐键 optString 转 Map；解析失败给空 Map，不抛。 */
+    private fun toEvent(o: JSONObject): Event {
+        val extra = try {
+            val jo = o.optJSONObject("extra")
+            if (jo == null) emptyMap()
+            else {
+                val m = HashMap<String, String>()
+                val it = jo.keys()
+                while (it.hasNext()) {
+                    val k = it.next()
+                    m[k] = jo.optString(k)
+                }
+                m
+            }
+        } catch (_: Throwable) {
+            emptyMap()
+        }
+        return Event(
+            o.optLong("ts"), o.optString("module"), o.optString("page"),
+            o.optString("action"), o.optString("target"), o.optString("result"),
+            o.optLong("durMs", -1L), extra
+        )
+    }
+
+    /**
+     * A1+A2：内存 ring 快照 + 磁盘 events.jsonl 尾部（≤500 行），按 ts 升序合并，
+     * 按 (ts, module, action, target) 去重；dir 为空或读盘异常 → 退回纯 ring，try/catch 吞，不抛。
+     */
+    fun recent(): List<Event> = try {
+        val mem = synchronized(ring) { ring.map { toEvent(it) } }
+        val disk = readDiskTailLines(CAPACITY).mapNotNull { line ->
+            try { toEvent(JSONObject(line)) } catch (_: Throwable) { null }
+        }
+        val merged = (mem + disk)
+            .sortedBy { it.ts }
+            .distinctBy { "${it.ts}|${it.module}|${it.action}|${it.target}" }
+        merged
+    } catch (_: Throwable) {
+        try {
+            synchronized(ring) { ring.map { toEvent(it) } }
+        } catch (_: Throwable) {
+            emptyList()
+        }
+    }
 
     fun clear() {
         try {

@@ -58,6 +58,17 @@ def emit_event(module, action, target, result, dur_ms, extra=None):
         pass
 
 
+def set_events_path(path):
+    """INSTR-122 A3：Kotlin 启动时注入事件落盘绝对路径（filesDir/events.jsonl）。
+    同一 Python 进程内 os.environ 立即对 emit_event 生效；异常静默返回 err，绝不抛。
+    返回 'ok' 表示已注入，'err' 表示失败（Kotlin 侧据此记 WARN，不静默留 cwd）。"""
+    try:
+        os.environ['ZHIYUAN_EVENTS_PATH'] = str(path)
+        return 'ok'
+    except Exception:
+        return 'err'
+
+
 def emit_dir_hint(target, dir_errors, user_visible):
     """B5a-2：dirErrors 非空时给用户一条可见提示事件（user_visible=true）。
     三字段来自入参：AST 判据 CLOUD-3 咬此处，写死或删字段即红。异常静默。"""

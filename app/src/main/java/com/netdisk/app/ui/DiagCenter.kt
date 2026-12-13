@@ -38,7 +38,7 @@ private val MCriteria = listOf(
     Criterion("PLAY-1", "play_ready durMs≥0", ""),
     Criterion("CLOUD-1","share_ls listed==total 或 truncated", "P-001"),
     Criterion("CLOUD-2","tree_toggle ↔ clean_items", "P-001"),
-    Criterion("CLOUD-3","clean_items dirErrors 提示", "P-001"),
+    Criterion("CLOUD-3","clean_hint dirErrors 提示", "P-001"),
     Criterion("SAVE-1", "save_result n_ok+n_fail==n", ""),
     Criterion("DL-1",   "dl_submit→dl_end 闭合", "P-003"),
     Criterion("DL-2",   "dl_end FAIL 带原因", "P-003"),
@@ -46,34 +46,52 @@ private val MCriteria = listOf(
     Criterion("LED-1",  "台账每条有 criteria_id", "")
 )
 
-/** M0 十二条判据真判定；LED-1 返回 null 表示未接入（灰显 N/A，不计红绿）。 */
+/** M0 十二条判据真判定（INSTR-122 C1 三态化）。
+ *  null=无数据（灰，不计红绿）｜true=PASS｜false=真 FAIL。
+ *  口径：空集不判绿；"没测"不算红，"没数据"不算绿；UNKNOWN 不算绿。
+ *  D 级：CLOUD-3 读真实发射点 clean_hint（原 clean_items 零发射）；
+ *         CLOUD-2/DL-1/DL-2 依赖零发射点 tree_toggle/clean_items/dl_submit/dl_end，
+ *         按 D 级"改判据跟事实走"处置——相关 action 全缺时判 null（无数据），不假绿。 */
 private fun evalMCriteria(ctx: Context): Map<String, Boolean?> {
     val ev = EventLog.recent()
     val acts = ev.map { it.action }
     val res = mutableMapOf<String, Boolean?>()
-    res["GEO-0"] = ev.isNotEmpty() && ev.all {
+    val evEmpty = ev.isEmpty()
+    res["GEO-0"] = if (evEmpty) null else ev.all {
         it.module.isNotBlank() && it.action.isNotBlank() && it.result.isNotBlank() }
-    res["MUS-1"] = ev.any { it.action == "url_link" && it.result == "PASS" }
-    res["MUS-2"] = ev.any { it.action == "url_link" }
-    res["PLAY-1"] = ev.any { it.action == "play_ready" && it.durMs >= 0 }
+
+    // MUS/PLAY：事件流整体空 → null（无数据）；非空但缺本 action → false（真 FAIL）
+    res["MUS-1"] = if (evEmpty) null else ev.any { it.action == "url_link" && it.result == "PASS" }
+    res["MUS-2"] = if (evEmpty) null else ev.any { it.action == "url_link" }
+    res["PLAY-1"] = if (evEmpty) null else ev.any { it.action == "play_ready" && it.durMs >= 0 }
+
     val share = ev.filter { it.action == "share_ls" }
-    res["CLOUD-1"] = share.isEmpty() || share.any { e ->
+    res["CLOUD-1"] = if (share.isEmpty()) null else share.any { e ->
         e.extra["truncated"] == "true" ||
         (e.extra["listed"] != null && e.extra["listed"] == e.extra["total"]) }
-    res["CLOUD-2"] = acts.count { it == "tree_toggle" } <= acts.count { it == "clean_items" }
-    res["CLOUD-3"] = ev.filter { it.action == "clean_items" }
-        .all { it.extra["dirErrors"].isNullOrBlank() }
+    // CLOUD-2：tree_toggle/clean_items 两边都 0 → null（D 级零发射点，不假绿）
+    val toggles = acts.count { it == "tree_toggle" }
+    val cleans = acts.count { it == "clean_items" }
+    res["CLOUD-2"] = if (toggles == 0 && cleans == 0) null else toggles <= cleans
+    // CLOUD-3：D 级口径改读 clean_hint（pan.py 既有真实发射点，带 dirErrors）
+    val hints = ev.filter { it.action == "clean_hint" }
+    res["CLOUD-3"] = if (hints.isEmpty()) null else hints.all { it.extra["dirErrors"].isNullOrBlank() }
+
     val save = ev.filter { it.action == "save_result" }
-    res["SAVE-1"] = save.all { e ->
+    res["SAVE-1"] = if (save.isEmpty()) null else save.all { e ->
         val n = e.extra["n"]?.toIntOrNull()
         val a = e.extra["n_ok"]?.toIntOrNull() ?: 0
         val b = e.extra["n_fail"]?.toIntOrNull() ?: 0
         n == null || n == a + b }
-    res["DL-1"] = acts.count { it == "dl_submit" } <= acts.count { it == "dl_end" }
-    res["DL-2"] = ev.filter { it.action == "dl_end" && it.result == "FAIL" }
-        .all { !it.extra["reason"].isNullOrBlank() }
-    res["PAN-1"] = ev.filter { it.action == "pan_op" && it.result == "FAIL" }
-        .all { !it.extra["reason"].isNullOrBlank() }
+    // DL-1/DL-2：dl_submit/dl_end 零发射点 → 两边都 0 时 null（D 级不假绿）
+    val dlSubmit = acts.count { it == "dl_submit" }
+    val dlEnd = acts.count { it == "dl_end" }
+    res["DL-1"] = if (dlSubmit == 0 && dlEnd == 0) null else dlSubmit <= dlEnd
+    val dlFails = ev.filter { it.action == "dl_end" && it.result == "FAIL" }
+    res["DL-2"] = if (dlEnd == 0) null else dlFails.all { !it.extra["reason"].isNullOrBlank() }
+
+    val panOps = ev.filter { it.action == "pan_op" && it.result == "FAIL" }
+    res["PAN-1"] = if (panOps.isEmpty()) null else panOps.all { !it.extra["reason"].isNullOrBlank() }
     res["LED-1"] = null   // 未接入：iAn 台账为仓内 LEDGER.jsonl，运行时不可达且无 criteria_id
     return res
 }
@@ -262,7 +280,12 @@ fun DiagCenterScreen(role: Role, license: com.netdisk.app.core.LicenseInfo, devi
         }
 
         // ③ M0 事件流判据（v2 收口第4步）：读 EventLog.recent() 真判定，LED-1 未接入灰显
-        var mVerdicts by remember { mutableStateOf(evalMCriteria(ctx)) }
+        // INSTR-122 性能：evalMCriteria 读盘+解析 JSON，不能在 composition 主线程跑——
+        // 初始空 Map（12 条先灰显），LaunchedEffect(Unit) 切 IO 异步填充，避免点开诊断中心卡帧。
+        var mVerdicts by remember { mutableStateOf<Map<String, Boolean?>>(emptyMap()) }
+        LaunchedEffect(Unit) {
+            mVerdicts = withContext(Dispatchers.IO) { evalMCriteria(ctx) }
+        }
         val mGreen = mVerdicts.values.count { it == true }
         val mRed   = mVerdicts.values.count { it == false }
         PanelCard(Modifier.fillMaxWidth()) {
@@ -285,12 +308,17 @@ fun DiagCenterScreen(role: Role, license: com.netdisk.app.core.LicenseInfo, devi
                         Text(when { na -> "N/A"; ok -> "PASS"; else -> "FAIL" },
                              fontSize = 11.sp, color = dc, fontFamily = FontFamily.Monospace)
                     }
-                    if (na) Text("未接入：iAn 台账为仓内 LEDGER.jsonl，无 criteria_id 字段",
-                                 fontSize = 10.sp, color = Color.Gray,
-                                 modifier = Modifier.padding(start = 18.dp))
+                    // INSTR-122 C2：null 提示按判据区分——LED-1 保留原文案，其余统一「无数据」。
+                    if (na) Text(
+                        if (c.id == "LED-1") "未接入：iAn 台账为仓内 LEDGER.jsonl，无 criteria_id 字段"
+                        else "无数据",
+                        fontSize = 10.sp, color = Color.Gray,
+                        modifier = Modifier.padding(start = 18.dp))
                 }
                 Spacer(Modifier.height(4.dp))
-                TextButton(onClick = { mVerdicts = evalMCriteria(ctx) }) { Text("重跑判定") }
+                TextButton(onClick = {
+                    scope.launch { mVerdicts = withContext(Dispatchers.IO) { evalMCriteria(ctx) } }
+                }) { Text("重跑判定") }
             }
         }
 

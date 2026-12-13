@@ -2,7 +2,6 @@ package com.netdisk.app.control
 
 import android.content.Context
 import org.json.JSONObject
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.RandomAccessFile
 import java.util.concurrent.ArrayBlockingQueue
@@ -128,8 +127,9 @@ object EventLog {
     }
 
     /**
-     * A1：读磁盘 events.jsonl 尾部至多 limit 行——从文件末尾反向逐字节收集，
-     * 收集到 limit 个换行即停，再把字节整体反转恢复文件正序（reversedArray 保 UTF-8 多字节正确）。
+     * A1（性能收口）：读磁盘 events.jsonl 尾部至多 limit 行——一次 readFully 读入尾部 ≤256KB，
+     * 从尾往前数 limit 个换行定位起点，只解码这段（起点落在 '\n' 后，UTF-8 多字节不被切断）。
+     * 相比逐字节 seek+read（20万字节≈40万 syscall 秒级），此处 1 次 seek + 1 次 readFully（毫秒级）。
      * dir 为空 / 文件不存在 / 读盘异常 → 空列表，由 recent() 退回纯 ring，绝不抛。
      */
     private fun readDiskTailLines(limit: Int): List<String> {
@@ -140,21 +140,22 @@ object EventLog {
             RandomAccessFile(f, "r").use { raf ->
                 val size = raf.length()
                 if (size <= 0L) return emptyList()
-                val buf = ByteArrayOutputStream()
-                var pos = size - 1
+                val take = minOf(size, 256L * 1024)
+                val buf = ByteArray(take.toInt())
+                raf.seek(size - take)
+                raf.readFully(buf)
+                var start = 0   // 不足 limit 个换行时读全部，与旧版逐字节实现等价
                 var newlines = 0
-                while (pos >= 0) {
-                    raf.seek(pos)
-                    val b = raf.read()
-                    if (b < 0) break
-                    buf.write(b)
-                    if (b == '\n'.toInt()) {
+                for (i in buf.indices.reversed()) {
+                    if (buf[i] == '\n'.toByte()) {
                         newlines++
-                        if (newlines >= limit) break
+                        if (newlines >= limit) {
+                            start = i + 1   // 起点落在换行之后，必在字符边界
+                            break
+                        }
                     }
-                    pos--
                 }
-                val text = String(buf.toByteArray().reversedArray(), Charsets.UTF_8)
+                val text = String(buf, start, buf.size - start, Charsets.UTF_8)
                 return text.lineSequence()
                     .map { it.trim() }
                     .filter { it.startsWith("{") && it.endsWith("}") }

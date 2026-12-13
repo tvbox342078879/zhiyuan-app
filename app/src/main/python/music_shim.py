@@ -284,6 +284,30 @@ def clean(x):
 
 
 # ---------------------------------------------------------------------------
+# 更新链配置净化接入（INSTR-013 C42/C43/C44；判据审计侧出，真源 update_config_guard）
+# own COS 更新清单 update.json 只认自有域名（cos.zhiyuan.local / *.tencentscf.com）
+# 且用户确认；下发脚本内 updateUrl / SERVER_SCRIPT_CONFIG 与第三方配置 apiUrl /
+# signSalt / fingerprint 必须先剥干净才交给更新器。真调用在 sanitize_update_config。
+# ---------------------------------------------------------------------------
+OWN_UPDATE_MANIFEST = "update.json"   # 自有 COS 更新清单文件名（非第三方下发）
+
+
+def sanitize_update_config(update_url, user_confirmed, script_text, remote_cfg):
+    """真调净化真源，返回 (accepted, reason, clean_script, clean_cfg, removed)。
+
+    C42: 更新源须自有 COS 且 user_confirmed；C43: 剥脚本 updateUrl/SERVER_SCRIPT_CONFIG；
+    C44: 剥配置 apiUrl/signSalt/fingerprint。任一改坏 → 返回值变化 → 判红。
+    """
+    from update_config_guard import (
+        accept_update_source, strip_script_config, strip_third_party_config,
+    )
+    ok, reason = accept_update_source(update_url, user_confirmed)
+    clean_script, removed_script = strip_script_config(script_text or "")
+    clean_cfg, removed_cfg = strip_third_party_config(remote_cfg or {})
+    return ok, reason, clean_script, clean_cfg, removed_script + removed_cfg
+
+
+# ---------------------------------------------------------------------------
 # 单源：灰色站（P0 契约，完全保留）
 # ---------------------------------------------------------------------------
 def _fmt_of(song):
@@ -2176,6 +2200,14 @@ def self_check():
     _cache_put("__srcB__", "ok|http://b", "kuwo")
     assert undo_url_cache(src="migu") >= 1 and "__srcA__" not in _URL_CACHE and "__srcB__" in _URL_CACHE
     assert undo_url_cache() >= 1 and not _URL_CACHE # 全清
+    # INSTR-013 C42/C43/C44 更新链净化接入真调（非注释装饰）
+    _ok, _why, _cs, _cc, _rm = sanitize_update_config(
+        "https://evil.com/update.json", True,
+        'updateUrl = "https://evil/u.json"\nplay()',
+        {"apiUrl": "https://evil", "fingerprint": "fp", "version": "1.0"})
+    assert _ok is False and _why == "非自有COS域名，拒收"   # C42 第三方域名拒收
+    assert "updateUrl" not in _cs and "updateUrl" in _rm     # C43 剥离
+    assert "apiUrl" not in _cc and "apiUrl" in _rm           # C44 剥离
     return "OK|music_shim 自检通过（单源+多源+逐环自愈+具体原因补强）"
 
 

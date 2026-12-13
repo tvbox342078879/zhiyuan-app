@@ -1,0 +1,67 @@
+{
+  "version": "v0.2.66",
+  "desc": "INSTR-iAn-20261213-122 · 0.2.66 观测地基真接通。A级根因：EventLog.attach(filesDir)+recent() ring与磁盘尾部≤500行合并去重解析extra、readFully一次读入尾部修性能、pan.set_events_path把ZHIYUAN_EVENTS_PATH注入os.environ两边写同一份filesDir/events.jsonl。B级业务打点：音乐取链url_link带laneWon/laneTried+durMs、播放READY首帧play_ready、网盘四事件沿用pan.py既有发射点。C级判据三态：空集null、MUS/PLAY非空缺action判false、UNKNOWN不算绿、null提示无数据。D级口径：CLOUD-3改读clean_hint、CLOUD-2/DL-1/DL-2零发射点判null不假绿。evalMCriteria异步化IO线程。新增verify/eventlog_recent_check.py可回归机检。4条无探针判据(CLOUD-2/DL-1/DL-2/LED-1)单列，不声称12条全齐。",
+  "claims": [
+    {
+      "id": "C1-VERSION",
+      "desc": "版本三联动 v0.2.66/code58 + RELEASES 表顶占位行",
+      "checks": [
+        {"type": "contains", "file": "version.properties", "needle": "versionName=0.2.66"},
+        {"type": "contains", "file": "version.properties", "needle": "versionCode=58"},
+        {"type": "contains", "file": "RELEASES.md", "needle": "| 0.2.66 | 58 |"},
+        {"type": "contains", "file": "ENV_ID.json", "needle": "v0.2.66"}
+      ]
+    },
+    {
+      "id": "A-EVENTLOG",
+      "desc": "A1/A2：attach 绑定 filesDir + recent 读盘合并去重 + readFully 一次读入",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/EventLog.kt", "needle": "fun attach(ctx: Context)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/EventLog.kt", "needle": "raf.readFully(buf)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/EventLog.kt", "needle": "fun recent(): List<Event>"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/EventLog.kt", "needle": "distinctBy"}
+      ]
+    },
+    {
+      "id": "A3-INJECT",
+      "desc": "A3：pan.set_events_path 注入 os.environ + NetDiskApp 在 Python.start 后注入 filesDir/events.jsonl",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/python/pan.py", "needle": "def set_events_path(path):"},
+        {"type": "contains", "file": "app/src/main/python/pan.py", "needle": "os.environ['ZHIYUAN_EVENTS_PATH']"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/NetDiskApp.kt", "needle": "PythonBridge.call(\"pan\", \"set_events_path\", eventsPath)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/NetDiskApp.kt", "needle": "Python.start(AndroidPlatform(this))"}
+      ]
+    },
+    {
+      "id": "B-BEACON",
+      "desc": "B1/B2：取链 url_link 带 tried、播放 READY play_ready 首帧、网盘四事件不重造",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/control/MusicRepo.kt", "needle": "val tried = ArrayList"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/MusicScreen.kt", "needle": "action = \"url_link\""},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/PlayerScreen.kt", "needle": "STATE_READY"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/PlayerScreen.kt", "needle": "action = \"play_ready\""}
+      ]
+    },
+    {
+      "id": "CD-TRISTATE",
+      "desc": "C/D：判据三态 null/false、CLOUD-3 读 clean_hint、异步化、null 提示无数据",
+      "checks": [
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/DiagCenter.kt", "needle": "val hints = ev.filter"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/DiagCenter.kt", "needle": "LaunchedEffect(Unit)"},
+        {"type": "contains", "file": "app/src/main/java/com/netdisk/app/ui/DiagCenter.kt", "needle": "无数据"}
+      ]
+    },
+    {
+      "id": "E-VERIFY-IN-REPO",
+      "desc": "A级验证脚本进仓 + 本机 rc=0（Z1 readFully/Z2 extra/Z3 去重4→3+升序/Z4 注入行数）",
+      "checks": [
+        {"type": "exists", "file": "verify/eventlog_recent_check.py"},
+        {"type": "contains", "file": "verify/eventlog_recent_check.py", "needle": "EVENTLOG_RECENT_CHECK=PASS"},
+        {"type": "contains", "file": "verify/eventlog_recent_check.py", "needle": "Z3 recent 去重 4→3 + ts 升序（核心判据）"},
+        {"type": "contains", "file": "verify/eventlog_recent_check.py", "needle": "def read_disk_tail_lines"}
+      ]
+    }
+  ],
+  "boundary": "本版只接通观测地基与判据，不改取链业务逻辑/播放器引擎参数/规则正文；4 条无探针判据 CLOUD-2/DL-1/DL-2(零发射点判 null)与 LED-1(运行时不可达)单列，不计入 12 条全齐；A3 真机注入若失败按 BLOCK 处理，不静默降级 cwd；装机播一首贴 events.jsonl 行数属硬验收，本机无真机记 CANNOT/待装机。",
+  "previous": "v0.2.65"
+}

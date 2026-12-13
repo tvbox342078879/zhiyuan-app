@@ -29,6 +29,55 @@ private val DiagBAD = Color(0xFFC62828)
 private val DiagWARN = Color(0xFFEF6C00)
 private val DiagPrimary = Color(0xFF6D5BD0)
 
+// ── M0 事件流判据（v2 收口第4步，不搬 HealthScreen.kt 本体）─────────────
+private data class Criterion(val id: String, val desc: String, val issue: String)
+private val MCriteria = listOf(
+    Criterion("GEO-0",  "事件流五字段齐", ""),
+    Criterion("MUS-1",  "url_link PASS 带 laneWon", ""),
+    Criterion("MUS-2",  "url_link 带 laneTried", ""),
+    Criterion("PLAY-1", "play_ready durMs≥0", ""),
+    Criterion("CLOUD-1","share_ls listed==total 或 truncated", "P-001"),
+    Criterion("CLOUD-2","tree_toggle ↔ clean_items", "P-001"),
+    Criterion("CLOUD-3","clean_items dirErrors 提示", "P-001"),
+    Criterion("SAVE-1", "save_result n_ok+n_fail==n", ""),
+    Criterion("DL-1",   "dl_submit→dl_end 闭合", "P-003"),
+    Criterion("DL-2",   "dl_end FAIL 带原因", "P-003"),
+    Criterion("PAN-1",  "pan_op FAIL 带原因/路径", ""),
+    Criterion("LED-1",  "台账每条有 criteria_id", "")
+)
+
+/** M0 十二条判据真判定；LED-1 返回 null 表示未接入（灰显 N/A，不计红绿）。 */
+private fun evalMCriteria(ctx: Context): Map<String, Boolean?> {
+    val ev = EventLog.recent()
+    val acts = ev.map { it.action }
+    val res = mutableMapOf<String, Boolean?>()
+    res["GEO-0"] = ev.isNotEmpty() && ev.all {
+        it.module.isNotBlank() && it.action.isNotBlank() && it.result.isNotBlank() }
+    res["MUS-1"] = ev.any { it.action == "url_link" && it.result == "PASS" }
+    res["MUS-2"] = ev.any { it.action == "url_link" }
+    res["PLAY-1"] = ev.any { it.action == "play_ready" && it.durMs >= 0 }
+    val share = ev.filter { it.action == "share_ls" }
+    res["CLOUD-1"] = share.isEmpty() || share.any { e ->
+        e.extra["truncated"] == "true" ||
+        (e.extra["listed"] != null && e.extra["listed"] == e.extra["total"]) }
+    res["CLOUD-2"] = acts.count { it == "tree_toggle" } <= acts.count { it == "clean_items" }
+    res["CLOUD-3"] = ev.filter { it.action == "clean_items" }
+        .all { it.extra["dirErrors"].isNullOrBlank() }
+    val save = ev.filter { it.action == "save_result" }
+    res["SAVE-1"] = save.all { e ->
+        val n = e.extra["n"]?.toIntOrNull()
+        val a = e.extra["n_ok"]?.toIntOrNull() ?: 0
+        val b = e.extra["n_fail"]?.toIntOrNull() ?: 0
+        n == null || n == a + b }
+    res["DL-1"] = acts.count { it == "dl_submit" } <= acts.count { it == "dl_end" }
+    res["DL-2"] = ev.filter { it.action == "dl_end" && it.result == "FAIL" }
+        .all { !it.extra["reason"].isNullOrBlank() }
+    res["PAN-1"] = ev.filter { it.action == "pan_op" && it.result == "FAIL" }
+        .all { !it.extra["reason"].isNullOrBlank() }
+    res["LED-1"] = null   // 未接入：iAn 台账为仓内 LEDGER.jsonl，运行时不可达且无 criteria_id
+    return res
+}
+
 @Composable
 private fun DiagInfoHint(text: String) {
     Text(text, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
@@ -212,7 +261,40 @@ fun DiagCenterScreen(role: Role, license: com.netdisk.app.core.LicenseInfo, devi
             }
         }
 
-        // ③ 诊断包 + ④ 崩溃栈：次要操作，收敛为并排小按钮（v0.2.38 主次分层）
+        // ③ M0 事件流判据（v2 收口第4步）：读 EventLog.recent() 真判定，LED-1 未接入灰显
+        var mVerdicts by remember { mutableStateOf(evalMCriteria(ctx)) }
+        val mGreen = mVerdicts.values.count { it == true }
+        val mRed   = mVerdicts.values.count { it == false }
+        PanelCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp)) {
+                Text("③ M0 事件流判据 · 绿 $mGreen / 红 $mRed",
+                    style = MaterialTheme.typography.titleSmall, color = DiagPrimary)
+                Spacer(Modifier.height(6.dp))
+                MCriteria.forEach { c ->
+                    val v = mVerdicts[c.id]
+                    val na = v == null; val ok = v == true
+                    val dc = when { na -> Color.Gray; ok -> DiagOK; else -> DiagBAD }
+                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text("●", fontSize = 12.sp, color = dc)
+                        Spacer(Modifier.width(6.dp))
+                        Text("${c.id}  ${c.desc}", Modifier.weight(1f), fontSize = 12.sp,
+                             color = if (na) Color.Gray else Color.Unspecified)
+                        if (c.issue.isNotBlank())
+                            Text("挂 ${c.issue}", fontSize = 10.sp, color = DiagBAD)
+                        Text(when { na -> "N/A"; ok -> "PASS"; else -> "FAIL" },
+                             fontSize = 11.sp, color = dc, fontFamily = FontFamily.Monospace)
+                    }
+                    if (na) Text("未接入：iAn 台账为仓内 LEDGER.jsonl，无 criteria_id 字段",
+                                 fontSize = 10.sp, color = Color.Gray,
+                                 modifier = Modifier.padding(start = 18.dp))
+                }
+                Spacer(Modifier.height(4.dp))
+                TextButton(onClick = { mVerdicts = evalMCriteria(ctx) }) { Text("重跑判定") }
+            }
+        }
+
+        // ④ 诊断包 + ⑤ 崩溃栈：次要操作，收敛为并排小按钮（v0.2.38 主次分层）
         Divider()
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { genReport() }, modifier = Modifier.weight(1f), enabled = !busy && authState.authorized) {

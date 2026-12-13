@@ -5,6 +5,7 @@ import android.media.AudioManager
 import android.net.Uri
 import android.view.ViewGroup
 import com.netdisk.app.control.DiagLog
+import com.netdisk.app.control.EventLog
 import androidx.activity.ComponentActivity
 import coil.compose.AsyncImage
 import androidx.compose.animation.core.animateFloat
@@ -132,7 +133,20 @@ internal fun buildPlayer(ctx: Context, item: PlayItem, onError: (String) -> Unit
         .setAudioAttributes(audioAttrs, true)
         .build()
         .apply {
+            // INSTR-122 B2：从构建（≈点播放）到首次 READY 的实测毫秒；实例级只记一次，seek/循环不重复刷。
+            val readyT0 = System.currentTimeMillis()
+            var readyLogged = false
             addListener(object : Player.Listener {
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    if (playbackState == Player.STATE_READY && !readyLogged) {
+                        readyLogged = true
+                        val dur = (System.currentTimeMillis() - readyT0).coerceAtLeast(0)
+                        runCatching {
+                            EventLog.emit(module = "music", page = "", action = "play_ready",
+                                target = item.name, result = "PASS", durMs = dur, ctx = ctx)
+                        }
+                    }
+                }
                 override fun onPlayerError(error: PlaybackException) {
                     // INSTR-076 埋点①：PLAY_ERR 落 DiagLog（B12 取证）。
                     // 键名用 ec/nm/host，避开 DiagLog.mask 的 "code=" 脱敏正则；

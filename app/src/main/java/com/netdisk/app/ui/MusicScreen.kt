@@ -42,6 +42,7 @@ import com.netdisk.app.control.Podcast
 import com.netdisk.app.control.MusicAccess
 import com.netdisk.app.control.TraceLog
 import com.netdisk.app.control.DiagLog
+import com.netdisk.app.control.EventLog
 import com.netdisk.app.control.LicenseManager
 import com.netdisk.app.control.AccountClient
 import com.netdisk.app.core.LicenseStatus
@@ -216,11 +217,22 @@ fun MusicScreen(deviceId: String, onBack: () -> Unit) {
         val t = tracks[idx]
         busy = true; tip = "取链中：${t.name}"
         scope.launch {
+            // INSTR-122 B1：取链实测毫秒（旁路计时，不改业务）
+            val linkT0 = System.currentTimeMillis()
             val linkR = withContext(Dispatchers.IO) { MusicRepo.urlSmart(ctx, t, laneOverride) }
+            val linkDur = (System.currentTimeMillis() - linkT0).coerceAtLeast(0)
             val lyricR = withContext(Dispatchers.IO) { MusicRepo.lyrics(t.name, t.artist) }
             busy = false
+            val evTarget = "${t.platform}/${t.name}"
             when (linkR) {
                 is OpResult.Ok -> {
+                    // B1 成功打点：module=music / action=url_link / laneWon=via / laneTried=实走线路
+                    runCatching {
+                        EventLog.emit(module = "music", page = "音乐", action = "url_link",
+                            target = evTarget, result = "PASS", durMs = linkDur,
+                            extra = mapOf("laneWon" to linkR.data.via,
+                                "laneTried" to linkR.data.tried.joinToString("→")), ctx = ctx)
+                    }
                     tip = "播放中：${t.name}"
                     // 兜底原因留痕（仅当插件未用上/指定线路失败），让诊断包能看到「为何没走插件」。
                     if (linkR.data.via.contains("失败") || linkR.data.via.contains("未用上")) {
@@ -258,6 +270,12 @@ fun MusicScreen(deviceId: String, onBack: () -> Unit) {
                         tip = "取链失败：${linkR.reason}（点其他曲目重试）"
                         TraceLog.trace(ctx, "i Music", "取链", "FAIL ${t.name}/${t.platform}：${linkR.reason}")
                         DiagLog.log(ctx, DiagLog.Level.E, "i Music", "urlSmart FAIL lane=${lane?.name ?: "自动"}: ${linkR.reason}")
+                        // B1 失败打点：reason 截 60 字
+                        runCatching {
+                            EventLog.emit(module = "music", page = "音乐", action = "url_link",
+                                target = evTarget, result = "FAIL", durMs = linkDur,
+                                extra = mapOf("reason" to linkR.reason.take(60)), ctx = ctx)
+                        }
                     }
                 }
                 is OpResult.Unknown -> {
@@ -268,6 +286,12 @@ fun MusicScreen(deviceId: String, onBack: () -> Unit) {
                         tip = "无法判定：${linkR.reason}"
                         TraceLog.trace(ctx, "i Music", "取链", "UNKNOWN ${t.name}/${t.platform}：${linkR.reason}")
                         DiagLog.log(ctx, DiagLog.Level.W, "i Music", "urlSmart UNKNOWN lane=${lane?.name ?: "自动"}: ${linkR.reason}")
+                        // B1 UNKNOWN 打点：UNKNOWN 不算绿
+                        runCatching {
+                            EventLog.emit(module = "music", page = "音乐", action = "url_link",
+                                target = evTarget, result = "UNKNOWN", durMs = linkDur,
+                                extra = mapOf("reason" to linkR.reason.take(60)), ctx = ctx)
+                        }
                     }
                 }
             }

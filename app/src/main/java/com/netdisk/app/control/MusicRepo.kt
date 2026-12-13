@@ -25,8 +25,9 @@ data class MusicTrack(
  *  或交 cmd_pan_fetch_direct 走 dl_engine 16 路分片下载。 */
 data class MusicLink(val url: String, val ua: String, val ref: String, val cookie: String)
 
-/** 取链结果 + 来源标注：via=「插件·xx」或「i Music 曲库」，给状态条展示。 */
-data class SmartLink(val link: MusicLink, val via: String)
+/** 取链结果 + 来源标注：via=「插件·xx」或「i Music 曲库」，给状态条展示。
+ *  tried=本次真实尝试过的线路名序列（INSTR-122 B1），只记实际走过的，缺省空（不改既有构造点）。 */
+data class SmartLink(val link: MusicLink, val via: String, val tried: List<String> = emptyList())
 
 /** 播放线路：插件一条一线路（isPlugin=true，id=插件id），曲库一条（id="builtin:平台"）。 */
 data class MusicLane(val id: String, val name: String, val isPlugin: Boolean)
@@ -127,12 +128,25 @@ object MusicRepo {
 
     /** 自动调度核心（原 urlSmart 逻辑）：插件优先 → i Music 曲库兜底（曲库仅作者/存量/解锁者可用）。 */
     private suspend fun urlSmartAuto(ctx: Context, track: MusicTrack): OpResult<SmartLink> {
+        // INSTR-122 B1：旁路累计本次真实尝试过的线路名（只记走过的，失败路径也带），不改变任何业务分支/返回值。
+        val tried = ArrayList<String>()
         val plugin = LxPluginRepo.bestUrlFor(ctx, track)
         if (plugin is OpResult.Ok) {
+            val via = "插件·${plugin.data.plugin.ifBlank { "LX" }}"
+            tried.add(via)
             return OpResult.Ok(SmartLink(
                 MusicLink(plugin.data.url, plugin.data.ua, plugin.data.ref, plugin.data.cookie),
-                "插件·${plugin.data.plugin.ifBlank { "LX" }}"))
+                via, tried))
         }
+        // 插件确实尝试过（有明确插件名才记，未知不凑格式）
+        val pluginReason = when (plugin) {
+            is OpResult.Err -> plugin.reason
+            is OpResult.Unknown -> plugin.reason
+            else -> null
+        }
+        val pluginName = pluginReason?.let { Regex("插件「([^」]+)」").find(it)?.groupValues?.getOrNull(1) }
+            ?.takeIf { it.isNotBlank() }?.let { "插件·$it" }
+        if (pluginName != null) tried.add(pluginName)
         if (!MusicAccess.canBuiltin(ctx)) {
             val why = when (plugin) {
                 is OpResult.Err -> "插件:${plugin.reason.take(60)}｜"
@@ -141,12 +155,14 @@ object MusicRepo {
             }
             return OpResult.Err("${why}i Music 曲库未启用：贴曲库解锁码或作者号可用", true)
         }
+        val builtin = "i Music·${track.platform}"
+        tried.add(builtin)   // 曲库这条确实尝试了
         return when (val fallback = url(track)) {
             is OpResult.Ok -> OpResult.Ok(SmartLink(fallback.data, when (plugin) {
                 is OpResult.Err -> "i Music 曲库（插件未用上：${plugin.reason.take(60)}）"
                 is OpResult.Unknown -> "i Music 曲库（插件未用上：${plugin.reason.take(60)}）"
                 else -> "i Music 曲库"
-            }))
+            }, tried))
             is OpResult.Err -> {
                 // 插件失败原因无论 Err/Unknown 都带上：真机状态条直接可见，不再吞
                 val pre = when (plugin) {

@@ -13,6 +13,7 @@
   python3 audit/landing_gate.py --proj iAn --dlv INSTR...   # --dlv 缺省取 inbox 最新 DLV
   python3 audit/landing_gate.py --proj 520 --landing-repo /home/user/520pro \
         --check-repo /home/user/520pro --check-repo /home/user/work/hub-main
+  python3 audit/landing_gate.py --dlv-file <本地单.md>   # 写单前置：读本地单，INBOX 记 LOCAL
   python3 audit/landing_gate.py --selftest
 
 rc: 0 全过 / 2 有不过（逐条报哪条、实际值） / 3 用法或环境错
@@ -91,19 +92,27 @@ def newest_dlv(hub, inbox_ref, proj):
     return None
 
 
-def check(proj, dlv, hub, landing_repo, check_repos, against, quiet=False):
+def check(proj, dlv, hub, landing_repo, check_repos, against, quiet=False, dlv_file=None):
     inbox_ref = f'origin/inbox/{proj}'
     res = []
-    if not dlv:
-        dlv = newest_dlv(hub, inbox_ref, proj)
+    if dlv_file:
+        # --dlv-file：写单前置专用。读本地单，INBOX 记 LOCAL，不验远端入库。
+        # 不传此参数时下面 else 分支原逻辑一字未改。
+        if not os.path.isfile(dlv_file):
+            return 2, [("INBOX", "FAIL", f"本地单不存在：{dlv_file}（--dlv-file）")]
+        txt = open(dlv_file, encoding='utf-8').read()
+        res.append(("INBOX", "PASS(LOCAL)", f"{dlv_file} 本地单（未验远端入库，写单前置专用）"))
+    else:
         if not dlv:
-            return 2, [("INBOX", "FAIL", "inbox/{0} 里没有任何 DLV 单（会话说完了但没入库）".format(proj))]
-    path = f'inbox/{proj}/{dlv}'
-    txt, rc = sh(f'git -c core.quotepath=false show {inbox_ref}:{path}', hub)
-    if rc != 0:
-        res.append(("INBOX", "FAIL", f"{path} 在 {inbox_ref} 不存在（单没入库）"))
-        return 2, res
-    res.append(("INBOX", "PASS", f"{path} 在 {inbox_ref}"))
+            dlv = newest_dlv(hub, inbox_ref, proj)
+            if not dlv:
+                return 2, [("INBOX", "FAIL", "inbox/{0} 里没有任何 DLV 单（会话说完了但没入库）".format(proj))]
+        path = f'inbox/{proj}/{dlv}'
+        txt, rc = sh(f'git -c core.quotepath=false show {inbox_ref}:{path}', hub)
+        if rc != 0:
+            res.append(("INBOX", "FAIL", f"{path} 在 {inbox_ref} 不存在（单没入库）"))
+            return 2, res
+        res.append(("INBOX", "PASS", f"{path} 在 {inbox_ref}"))
     h = parse_head(txt)
     commit = h.get("commit", "")
     instr = h.get("instr_sha", "")
@@ -185,6 +194,9 @@ def selftest():
         f'---\ncommit: deadbeef00000000000000000000000000000000\ninstr_sha: {main_sha}\n---\n')
     open(os.path.join(hub, 'inbox/T/DLV-nodlv.md'), 'w').write('not a delivery')
     sh('git add -A && git -c user.name=t -c user.email=t@t commit -q -m inbox && git update-ref refs/remotes/origin/inbox/T HEAD', hub)
+    # 写单前置用的本地单（还没入库）：INBOX 记 LOCAL，其余三项照查
+    local_dlv = os.path.join(tmp, 'DLV-local.md')
+    open(local_dlv, 'w', encoding='utf-8').write(f'---\ncommit: {main_sha}\ninstr_sha: {hub_sha}\n---\n')
 
     cases = [
         ("全过", "DLV-ok.md", 0),
@@ -193,10 +205,14 @@ def selftest():
         ("sha不存在", "DLV-ghost.md", 2),
         ("悬空提交", "DLV-orphan.md", 2),
         ("单没入库", "DLV-none.md", 2),
+        ("本地单LOCAL", "@local", 0),
     ]
     ok = 0
     for name, d, want in cases:
-        rc, det = check("T", d, hub, biz, [biz, hub], "origin/main")
+        if d == "@local":
+            rc, det = check("T", None, hub, biz, [biz, hub], "origin/main", dlv_file=local_dlv)
+        else:
+            rc, det = check("T", d, hub, biz, [biz, hub], "origin/main")
         st = "ok" if rc == want else "fail"
         if st == "fail":
             for x in det: print("    ", x)
@@ -216,6 +232,7 @@ def main():
     ap.add_argument("--landing-repo", default=None)
     ap.add_argument("--check-repo", action="append", default=None)
     ap.add_argument("--against", default="origin/main")
+    ap.add_argument("--dlv-file", default=None)
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
     if a.selftest:
@@ -225,7 +242,7 @@ def main():
     sh('git fetch -q origin "+refs/heads/*:refs/remotes/origin/*" --prune', a.hub)
     repos = a.check_repo or CHECK_DEFAULT.get(a.proj, [a.hub])
     land = a.landing_repo or LANDING_DEFAULT.get(a.proj, a.hub)
-    rc, res = check(a.proj, a.dlv, a.hub, land, repos, a.against)
+    rc, res = check(a.proj, a.dlv, a.hub, land, repos, a.against, dlv_file=a.dlv_file)
     for k, st, msg in res:
         print(f"[LANDING-GATE] {k:<8} {st:<5} {msg}")
     print(f"[LANDING-GATE] 汇总：{'PASS' if rc == 0 else 'BLOCK'} rc={rc}  proj={a.proj} against={a.against}")

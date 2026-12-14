@@ -166,8 +166,11 @@ if [ -n "$DLV_STAGED" ] && [ -f "$ROOT/protocol/bin/landing_gate.py" ]; then
     fail "BLOCKED-ON-HUB-ACCESS：hub 仓不可用（$HUB_REPO）" \
          "landing_gate 需 hub 仓核 instr_sha；设 DLV_HUB=<本机hub路径> 后重试，不绕过"
   fi
+  # INSTR-114 §2：显式传本次暂存的单名（带 .md）+ against，杜绝"暂存伪单却验 inbox 最新单"绕过。
+  # 只传 basename：闸内部按 inbox/<proj>/<dlv> 拼路径，传全路径会拼错。
+  DLV_NAME="$(basename "$DLV_STAGED")"
   python3 "$ROOT/protocol/bin/landing_gate.py" \
-    --proj iAn --hub "$HUB_REPO" \
+    --proj iAn --dlv "$DLV_NAME" --against origin/main --hub "$HUB_REPO" \
     --landing-repo "$ROOT" --check-repo "$ROOT" --check-repo "$HUB_REPO" 2>&1 \
     | sed 's/^/   /'
   LG_RC="${PIPESTATUS[0]}"

@@ -56,11 +56,22 @@ def parse_head(txt):
 
 
 def reachable(sha, repos):
+    """对象可达判定（v1.1 修 2026-12-14，见 CI-013）。
+
+    旧实现只认 {sha}^{commit}，而 instr_sha 实际是「令文件」的 blob sha →
+    所有真实交付单 INSTR 判恒 FAIL（520 在 RAM-CI003 报出，审计侧复核成立）。
+    新口径：commit 与 blob 都算可达；tree 不收（防拿目录 sha 蒙过去）。
+    """
+    if not sha:
+        return False, None
     for r in repos:
         if not os.path.isdir(r):
             continue
-        _, rc = sh(f'git cat-file -e {sha}^{{commit}}', r)
-        if rc == 0:
+        _, rc = sh(f'git cat-file -e {sha}', r)
+        if rc != 0:
+            continue
+        kind, rc2 = sh(f'git cat-file -t {sha}', r)
+        if rc2 == 0 and kind.strip() in ("commit", "blob"):
             return True, r
     return False, None
 
@@ -192,6 +203,17 @@ def selftest():
         f'---\ncommit: {ghost_sha}\ninstr_sha: {hub_sha}\n---\n')
     open(os.path.join(hub, 'inbox/T/DLV-ghost.md'), 'w').write(
         f'---\ncommit: deadbeef00000000000000000000000000000000\ninstr_sha: {main_sha}\n---\n')
+    # v1.1 新增 fixture：instr_sha 是 blob（真实用法）/ 是 tree（应拒）/ 是 PENDING
+    bp = os.path.join(hub, 'blob_src.txt')
+    open(bp, 'w').write('instr is a blob\n')
+    blob_sha, _ = sh(f'git hash-object -w {bp}', hub)
+    tree_sha, _ = sh('git rev-parse HEAD^{tree}', hub)
+    open(os.path.join(hub, 'inbox/T/DLV-instrblob.md'), 'w').write(
+        f'---\ncommit: {main_sha}\ninstr_sha: {blob_sha}\n---\n')
+    open(os.path.join(hub, 'inbox/T/DLV-instrtree.md'), 'w').write(
+        f'---\ncommit: {main_sha}\ninstr_sha: {tree_sha}\n---\n')
+    open(os.path.join(hub, 'inbox/T/DLV-instrpending.md'), 'w').write(
+        f'---\ncommit: {main_sha}\ninstr_sha: PENDING\n---\n')
     open(os.path.join(hub, 'inbox/T/DLV-nodlv.md'), 'w').write('not a delivery')
     sh('git add -A && git -c user.name=t -c user.email=t@t commit -q -m inbox && git update-ref refs/remotes/origin/inbox/T HEAD', hub)
     # 写单前置用的本地单（还没入库）：INBOX 记 LOCAL，其余三项照查
@@ -206,6 +228,9 @@ def selftest():
         ("悬空提交", "DLV-orphan.md", 2),
         ("单没入库", "DLV-none.md", 2),
         ("本地单LOCAL", "@local", 0),
+        ("instr是blob", "DLV-instrblob.md", 0),
+        ("instr是tree", "DLV-instrtree.md", 2),
+        ("instr是PENDING", "DLV-instrpending.md", 2),
     ]
     ok = 0
     for name, d, want in cases:

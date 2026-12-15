@@ -1,3 +1,7 @@
+---
+responds_to: INSTR-iAn-20261211-081
+---
+
 # 历史回执 commit 补账（INSTR-iAn-20261211-081）
 
 > 响应 INSTR-iAn-20261211-081：审计侧逐单 `git cat-file -e` 发现 16 单回执里的 commit 查不到。本表给三态结论，FIXED 行的 commit 均经 `git cat-file -e <sha>^{commit}` 验证 rc=0。

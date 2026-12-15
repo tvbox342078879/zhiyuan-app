@@ -171,7 +171,8 @@ if [ -n "$DLV_STAGED" ] && [ -f "$ROOT/protocol/bin/landing_gate.py" ]; then
   DLV_NAME="$(basename "$DLV_STAGED")"
   python3 "$ROOT/protocol/bin/landing_gate.py" \
     --proj iAn --dlv "$DLV_NAME" --against origin/main --hub "$HUB_REPO" \
-    --landing-repo "$ROOT" --check-repo "$ROOT" --check-repo "$HUB_REPO" 2>&1 \
+    --landing-repo "$ROOT" --check-repo "$ROOT" --check-repo "$HUB_REPO" \
+    --dlv-file "$DLV_STAGED" 2>&1 \
     | sed 's/^/   /'
   LG_RC="${PIPESTATUS[0]}"
   if [ "$LG_RC" -ne 0 ]; then

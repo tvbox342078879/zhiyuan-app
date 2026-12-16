@@ -9,6 +9,9 @@
 > 归属真源：`hub protocol/PROJECTS.json`；单据归属见 `hub audit/单据归属清单.md`。
 > 本线范围：B0 口径 / B1 iAn 收尾 / B2 观测地基 / B3 拆壳瘦身 / B4 能力目录 / B5a Python / B5b 判据挂接 / B6 创作工位 / B7 接入与商店 / B8 社区 / B9 并 520 / B10 购物只读 / B11 统一账本。
 
+**读法（防串线，先读这段）**：本册正文里出现的「V2」一律是历史称谓，指 **知源 App 第二版 = 本线 iAn（`com.netdisk.app`）**，不是 Ai520。
+B12/B13/B14（互传 / 诊断中心 / 签发台）与 `com.tsy.tidy` 的任何活都不在本册，只在 Ai520 自己的册子（`delivery-hub` `ai520` 分支 `docs/规划/MASTER-ai520.md`）。两册不互相引用批次号。
+
 ---
 
 

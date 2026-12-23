@@ -1,0 +1,32 @@
+diff --git a/app/src/main/java/com/netdisk/app/ui/MainActivity.kt b/app/src/main/java/com/netdisk/app/ui/MainActivity.kt
+index 46660d81..4a2b80cc 100644
+--- a/app/src/main/java/com/netdisk/app/ui/MainActivity.kt
++++ b/app/src/main/java/com/netdisk/app/ui/MainActivity.kt
+@@ -6421,15 +6421,17 @@ fun ConsoleScreen(deviceId: String, role: Role = Role.AUTHOR, accountAuthor: Boo
+         ConsoleTile("ledger", "📒", "签发台账", Color(0xFF7A7F9A), rightKey = "审计导出 / 签发台账"),
+         ConsoleTile("users", "📇", "用户账台", Color(0xFF2E7D6B), rightKey = "用户账台"),
+         ConsoleTile("updatepolicy", "⚙️", "更新策略", Color(0xFF9B6BC7), rightKey = "发授权码 / 规则设置"),
++        ConsoleTile("issuekey", "🗝", "签发台", Color(0xFF6B8E6B), rightKey = "发授权码 / 规则设置"),
+     )
+     val consoleOrder = remember(VaultState.hiddenVersion) { OrderStore.read(ctx, "console", tiles.map { it.key }) }
+     val tileList = orderedBy(consoleOrder, tiles, { it.key }, OrderStore.hiddenIds(ctx, "console"))
+     val detailOf = mapOf(
+         "issue" to items[0].second, "rules" to items[1].second, "audit" to items[2].second,
+-        "board" to items[3].second, "demands" to items[4].second)
++        "board" to items[3].second, "demands" to items[4].second,
++        "issuekey" to "签发冷启动口令：填签发口令 + 项目，点生成得到一行；对方整行拿去执行即可开工。票一次性，用过即废。")
+     val labelOf = mapOf(
+         "issue" to "发授权码", "rules" to "规则设置", "audit" to "审计导出",
+-        "board" to "监测看板", "cloudmon" to "云盘监测", "demands" to "需求汇总", "ledger" to "签发台账", "users" to "用户账台", "updatepolicy" to "更新策略")
++        "board" to "监测看板", "cloudmon" to "云盘监测", "demands" to "需求汇总", "ledger" to "签发台账", "users" to "用户账台", "updatepolicy" to "更新策略", "issuekey" to "签发台")
+ 
+     if (open == null) {
+         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+@@ -6496,6 +6498,7 @@ fun ConsoleScreen(deviceId: String, role: Role = Role.AUTHOR, accountAuthor: Boo
+                     "users" -> AccountBoardBody()
+                     "cloudmon" -> CloudMonitorBoard(ctx)
+                     "updatepolicy" -> AuthorPolicyConsole()
++                    "issuekey" -> IssuanceConsole()
+                     else -> Text(detailOf[cur] ?: "", style = MaterialTheme.typography.bodySmall)
+                 }
+             }

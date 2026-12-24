@@ -20,7 +20,7 @@
     }
   },
   "updated_at": "2026-12-24T19:20:00+08:00",
-  "note": "P8 翻向 S1（审计 NOTICE-520-20261224-RULES-P8-GRANT）：本仓 protocol/DELIVERY-RULES.md 为 128813B 真源全文，full_* 与 rules_blob 指真源全文；pointer_sha256/pointer_bytes 按 FT-20261224-01 §5 纠正为上批错填（上批误把全文 sha256 25f2269e 填进 pointer_*，与 full_sha256 重复且名字说反话），现填 hub 侧 4835B 指针页自身指纹 63e0223/4835，与 hub RULES.ref.json 一致。pointer_* 供无 git 自包含包兜底与 pull_rules 校验，与 full_* 语义不同，不得混填。",
+  "note": "P8 翻向 S1：本仓 protocol/DELIVERY-RULES.md 为真源全文（版本读本文件 semver，字节数读 full_bytes，sha1/sha256 读 full_sha1/full_sha256）。full_* 与 rules_blob 均指真源全文。pointer_sha256/pointer_bytes 为 hub 侧指针页自身指纹，供无 git 自包含包兜底与 pull_rules 校验，与 full_* 语义不同，不得混填。本 note 不写任何具体字节数或哈希——字数一硬编就会随换版漂移，以字段为唯一真值（FT-20261224-08/10 教训：hub 与 v2n 均因 note 硬编旧值出过账实不符）。",
   "pointer_sha256": "eab662a94caeefc1ee5f5a9532ce5cb1eb396c5898516edf2b5e209edaddc903",
   "pointer_bytes": 5256,
   "rules_blob": "a6061ec683ee45473d6322b0ad22bf5a8daa2d18"

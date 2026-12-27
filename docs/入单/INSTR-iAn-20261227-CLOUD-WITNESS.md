@@ -6,7 +6,7 @@ actor: audit
 to: iAn
 repo: iAn
 branch: origin/main
-modules: unpushed_delivery
+modules: cloud_witness
 ts: 2026-12-27T19:45+08:00
 ddl: 2026-12-30 18:00
 rules_version: v1.69
@@ -91,3 +91,28 @@ priority: P1
 - 你出的见证报告，是审计侧判 520 云端落库真伪的**唯一依据**
 - 你的结论只作事实陈述，不作对 520 的处分依据——发现 MISMATCH/ABSENT 由审计侧另行处理
 - 若你报 UNKNOWN，该项在审计侧一律记 UNKNOWN，不记 PASS、不记 FAIL
+
+## §7 交付＝推仓三件（D-40.7）
+
+本单交付按推仓三件计，**不设推码令、不等令**：
+
+1. **见证报告提交**：`docs/交付/WITNESS-iAn-20261230-CLOUD-PROOF.md` 入仓并 push
+2. **判据 rc 原文**：`python3 verify/cloud_witness_check.py --root .` 的完整输出与 rc 原文贴进报告
+3. **交付单**：`docs/交付/DLV-iAn-20261230-CLOUD-WITNESS.md`，七证齐全
+
+判据文件已随单配套建于你仓 `verify/cloud_witness_check.py`（IAN-WITNESS-1），四项结构检查：报告存在 / 四态齐全 / 数据行逐行有结论 / 回执标识齐。**它只查结构，UNKNOWN 是否诚实仍由人判**。
+
+## §8 收到自证
+
+回执首行必须写明：
+
+```
+已收 INSTR-iAn-20261227-CLOUD-WITNESS，commit=<你的提交短哈希>
+```
+
+并附两样原文：
+
+1. `git log --oneline -1` 输出
+2. 本单文件在你仓的 blob sha：`git rev-parse HEAD:docs/入单/INSTR-iAn-20261227-CLOUD-WITNESS.md`
+
+**不接受只写"已收到"三个字。** 这条是为了确认你读到的是投放版本，不是你仓里残留的旧口径。

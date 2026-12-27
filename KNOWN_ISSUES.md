@@ -67,7 +67,25 @@
 - **根因**：`verify/judge.py:251` 扫 `verify/criteria/*.json`，本仓该目录未入仓（`git ls-files | grep criteria` 只有 `docs/判定/criteria_map_check.py`、`docs/诊断/CRITERIA-FORMAT.md`、`docs/诊断/D-criteria-map.json`）。
 - **出处**：`verify/judge.py:251`；`docs/诊断/CRITERIA-FORMAT.md`（约定 `verify/criteria/*.json` 七字段）；本轮 087 A4 复跑原文。
 - **防复发判据**：补 `verify/criteria/*.json` 判据集后重跑 `judge.py --repo .` 至 rc=0；本单禁改判据（087 §2/§5），仅如实登记，不许伪造 rc=0。
-- **状态**：OPEN（判据集缺失属存量，非本单引入；087 禁改判据）
+- **状态**：FIXED（2026-12-27 判据集 `verify/criteria/*.json` 12 份随审计侧入仓，重跑 `python3 verify/judge.py --repo .` → 绿 12 / 红 0，rc=0）
+
+## KI-008 090 实物在审计侧容器 zy4，施工容器欠投致误判 BLOCK
+
+- **编号**：KI-008
+- **现象**：`DLV-iAn-20261224-090` 判 BLOCK（三文件/`.keys_env`/stash 全盘不存在），一度按令 §6.2「zy4 stash@{0}」以为本容器应有。
+- **根因**：`zy4` 是审计侧机器，其实物从未投到施工容器；审计侧 2026-12-25 承认欠投（`NOTICE-iAn-20261225-090-FILES`），该 BLOCK 成立、不记逾期。
+- **出处**：`docs/入单/NOTICE-iAn-20261225-090-FILES.md`；`docs/入单/INSTR-iAn-20261217-090-files/README.md`；`docs/交付/DLV-iAn-20261224-090.md`。
+- **防复发判据**：开工先验投递目录 `docs/入单/INSTR-*-files/` 与 blob sha256，核不上即停手报欠投；实物在他人容器时不得凭 S-07 编造，按 B-02 判 BLOCK 给反证。
+- **状态**：FIXED（审计侧已投三件实物并核 sha256 一致，本批归仓；Q5 口令仍待安全通道，见 KI-009）
+
+## KI-009 签发口令 ISSUE_TOKEN 不进仓，Q5 全链无法由施工侧自证
+
+- **编号**：KI-009
+- **现象**：090 Q5 需真实口令签票→整行执行→取包/换钥匙/接入并验一次性；施工侧 `.keys_env` 不存在，无 `ISSUE_TOKEN`。
+- **根因**：口令按令 §6.1 只进云端 SCF 环境变量与审计侧本机 `.keys_env`（600），值不入仓、不入 md、不回显；施工侧无安全通道取得。
+- **出处**：`docs/入单/INSTR-iAn-20261217-090.md` §6.1；`docs/入单/NOTICE-iAn-20261225-090-FILES.md` §2。
+- **防复发判据**：Q5 分两段报——无口令部分（接口存在性、`issue_ui` 403 `ISSUE_TOKEN_REQUIRED`）实测贴原文；需口令部分写 UNKNOWN 并注明"待审计侧安全通道交付口令"，禁拿假 token 刷通过（NOTICE §2/§4）。
+- **状态**：OPEN（待审计侧安全通道交付口令；未伪造）
 
 ---
 

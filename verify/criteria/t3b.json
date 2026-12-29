@@ -1,0 +1,63 @@
+{
+ "id": "T3B",
+ "issue": "rule_copies_consolidation_ian",
+ "instr": "INSTR-iAn-20261229-T3B",
+ "created_by": "audit",
+ "ts": "2026-12-29T17:20+08:00",
+ "note": "boot 退役后剩 5 处规则正文副本，全部与真源不符。protocol/DELIVERY-RULES.md 是规程全文（v1.68 / 50775f93 / 130601B），不换指针页——iAn 可能离线判案，指针页没有条文正文等于从错版变缺版；改由 T3-A 生成器产出 + RULES.ref.json + 复用 T1-0 pull_rules 三态验真。其余 4 处 docs 副本改指针页。同目录工具箱不动。",
+ "assert": {
+  "files": [
+   "protocol/DELIVERY-RULES.md",
+   "protocol/RULES.ref.json",
+   "docs/core-8.md",
+   "docs/施工纪律.md"
+  ],
+  "command": "cd <repo> && sha256sum protocol/DELIVERY-RULES.md docs/core-8.md docs/施工纪律.md docs/判定/判定真源.md '05-规则与纪律/判定真源/判定真源.md'",
+  "all_of": [
+   "T3B-1",
+   "T3B-2",
+   "T3B-3",
+   "T3B-4",
+   "T3B-5",
+   "T3B-6",
+   "T3B-7"
+  ]
+ },
+ "expect": [
+  {
+   "id": "T3B-1",
+   "desc": "5 个文件 sha256 前缀 50775f93/a644277d/a14d01aa/eb4d7674 零命中",
+   "neg": "任一旧副本仍在"
+  },
+  {
+   "id": "T3B-2",
+   "desc": "protocol/DELIVERY-RULES.md 实算 full_sha256=9ae8cd7249aa… bytes=144218",
+   "neg": "与真源不符"
+  },
+  {
+   "id": "T3B-3",
+   "desc": "造本地落后（追加一行）→ 验真器 rc=5 且打印新旧 sha；还原 rc=0",
+   "neg": "rc 仍 0 或不给新旧 sha"
+  },
+  {
+   "id": "T3B-4",
+   "desc": "造真源不可达（source_repo 改不存在仓）→ rc=6，不与 5 混用",
+   "neg": "5/6 码位混用"
+  },
+  {
+   "id": "T3B-5",
+   "desc": "4 处 docs 指针页各 < 3000B、含真源地址与 full_sha256、不含条文正文",
+   "neg": "指针页里塞了正文或没给指纹"
+  },
+  {
+   "id": "T3B-6",
+   "desc": "README-先读这个.md / claim_count_check.py / copy_consistency_check.py / selfcheck_paths.py / 判定真源-粘贴版.txt 的 blob sha 未变",
+   "neg": "动了工具箱"
+  },
+  {
+   "id": "T3B-7",
+   "desc": "新增 verify/tests/test_rules_copies.py：断言 5 处不再回落到旧指纹",
+   "neg": "无 fixture 反锁"
+  }
+ ]
+}

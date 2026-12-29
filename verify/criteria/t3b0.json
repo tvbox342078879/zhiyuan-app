@@ -1,0 +1,56 @@
+{
+ "id": "T3B0",
+ "issue": "retire_boot_packaging_pipeline",
+ "instr": "INSTR-iAn-20261229-T3B0",
+ "created_by": "audit",
+ "ts": "2026-12-29T17:20+08:00",
+ "note": "boot/ 不是规则副本堆，是 520-boot 冷启动包源（672 文件、version 0.8.89、commit a458842）。包里两份规则副本比真源旧两代，继续发 COS 包等于持续对外扩散多份真源。审计侧上轮把 hooks/pre-push 第 13 行注释里的 boot/install.sh 误判为活调用，本判据以「真依赖只有 boot_snapshot.sh 调 check_boot_fresh.sh」为事实基准。",
+ "assert": {
+  "files": [
+   "hooks/pre-push",
+   "scripts/boot_snapshot.sh",
+   "scripts/test_install_parity.py"
+  ],
+  "command": "cd <repo> && git ls-files boot/ | wc -l",
+  "all_of": [
+   "BOOT-1",
+   "BOOT-2",
+   "BOOT-3",
+   "BOOT-4",
+   "BOOT-5",
+   "BOOT-6"
+  ]
+ },
+ "expect": [
+  {
+   "id": "BOOT-1",
+   "desc": "git ls-files boot/ | wc -l 输出 0",
+   "neg": "仍列出任何 boot/ 下文件即红"
+  },
+  {
+   "id": "BOOT-2",
+   "desc": "git grep -n 'boot/install.sh' 在 *.sh/*.py/hooks/* 中 0 命中；docs/交付/*.md 历史单据保留须列清单",
+   "neg": "活代码或钩子仍指向 boot/install.sh"
+  },
+  {
+   "id": "BOOT-3",
+   "desc": "直接跑 bash hooks/pre-push 能跑完三闸，无 command not found",
+   "neg": "出现 command not found 或三闸任一被改动"
+  },
+  {
+   "id": "BOOT-4",
+   "desc": "回滚点 git archive 演练：文件数 672、boot/install.sh 在、hooks/pre-push 可执行",
+   "neg": "文件数不符或恢复后缺文件"
+  },
+  {
+   "id": "BOOT-5",
+   "desc": "boot_snapshot.sh / test_install_parity.py 不存在，或存在但首行即 exit 0 且标 RETIRED-T3B0",
+   "neg": "残留活逻辑（仍会打 COS 包）"
+  },
+  {
+   "id": "BOOT-6",
+   "desc": "新增 verify/tests/test_boot_retired.py：断言 boot/ 不存在 + 打包链已退役",
+   "neg": "纯删无护栏（无 fixture 反锁）"
+  }
+ ]
+}

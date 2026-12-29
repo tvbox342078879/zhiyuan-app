@@ -8,9 +8,9 @@ type: RV
 phase: P2
 instr_sha: 831fe029083bed3d54f8380716e9b02d3e0cee72
 responds_to: INSTR-iAn-20261230-RULEGUARD
-commit: df9755d877ba2f44338fe53825ebed74bd06a7b6
-parent: 49eee11ab24ade3985970334a3a49d89fc35c8a7
-landing_ref: df9755d877ba2f44338fe53825ebed74bd06a7b6
+commit: 5d308a294d2a98f9703cb03394376c1845ece554
+parent: 6fd8e35fac28b2ee37b9e9047c227d2599450b22
+landing_ref: 5d308a294d2a98f9703cb03394376c1845ece554
 rollback_ref: refs/heads/main
 progress_ref: "docs/交付/DLV-iAn-20261230-RULEGUARD.md"
 rules_version: v1.71
@@ -157,7 +157,7 @@ rc=0
 
 ## 【三 改动】
 
-代码提交 `df9755d877ba2f44338fe53825ebed74bd06a7b6`，6 个文件：
+代码提交 `6fd8e35fac28b2ee37b9e9047c227d2599450b22`，6 个文件：
 
 | 文件 | 动作 |
 |---|---|
@@ -178,7 +178,7 @@ rc=0
 
 ## 【五 回滚】
 
-`git revert df9755d877ba2f44338fe53825ebed74bd06a7b6` 或 `git checkout refs/heads/main~1 -- <本次 6 文件>`；不动工作区三个存量业务改动。
+`git revert 6fd8e35fac28b2ee37b9e9047c227d2599450b22` 或 `git checkout refs/heads/main~1 -- <本次 6 文件>`；不动工作区三个存量业务改动。
 
 ## 【六 待拍板】
 

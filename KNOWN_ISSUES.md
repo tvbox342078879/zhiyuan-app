@@ -87,6 +87,24 @@
 - **防复发判据**：Q5 分两段报——无口令部分（接口存在性、`issue_ui` 403 `ISSUE_TOKEN_REQUIRED`）实测贴原文；需口令部分写 UNKNOWN 并注明"待审计侧安全通道交付口令"，禁拿假 token 刷通过（NOTICE §2/§4）。
 - **状态**：OPEN（待审计侧安全通道交付口令；未伪造）
 
+## KI-010 新投放判据 t3b0/t3b schema 与 judge.py 引擎不兼容
+
+- **编号**：KI-010
+- **现象**：`python3 verify/judge.py --repo .` 读取 12-29 新入仓 `verify/criteria/t3b0.json`、`t3b.json` 时抛 `KeyError: 'file'` 并中断（此前 12 判据绿 12/红 0）。
+- **根因**：两份新判据 `assert` 用 `files/command/all_of/expect` 新结构，`verify/judge.py:176-189` 的 `eval_assert` 只认 `file`/`any_of`/`ast` 旧结构。
+- **出处**：`verify/criteria/t3b0.json`；`verify/criteria/t3b.json`；`verify/judge.py:176-189`；`docs/交付/DLV-iAn-20261229-T3B0.md` 【四】。
+- **防复发判据**：新 criteria 入仓前跑 `judge.py --repo .` 应 rc=0；或由审侧统一 schema 后再投放。本单禁改判据/未擅改 judge.py，如实报审。
+- **状态**：OPEN（待审计侧裁定改 schema 还是扩引擎）
+
+## KI-011 T3-B0 令漏列 judge_sync.sh 写 boot/ 的复活路径
+
+- **编号**：KI-011
+- **现象**：删 `boot/` 后，若有人再跑 `scripts/judge_sync.sh`，其 `DST="$ROOT/boot/judge"` 与 `boot/rules` 会重建 `boot/`，破坏 BOOT-1（`git ls-files boot/`=0）与 boot 不可复活 fixture。
+- **根因**：T3-B0 令 §一 只列 `boot_snapshot.sh` / `test_install_parity.py` 为删 boot 会断的脚本；实查 `judge_sync.sh` 才是写 boot 的活脚本。
+- **出处**：原 `scripts/judge_sync.sh:22,131`；`verify/tests/test_boot_retired.py`；`docs/交付/DLV-iAn-20261229-T3B0.md` 【四】。
+- **防复发判据**：`python3 verify/tests/test_boot_retired.py` 断言 `boot/` 不存在、`judge_sync.sh` 含 `RETIRED-T3B0` 首行 `exit 0`；已随 T3-B0 同链退役。
+- **状态**：FIXED（commit `54b0fa7` 置 stub + fixture 反锁）
+
 ---
 
 ## 作废留痕

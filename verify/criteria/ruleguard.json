@@ -1,33 +1,43 @@
 {
   "id": "RULEGUARD",
   "issue": "ian_missing_rules_gate_and_stale_handoff_checker",
-  "instr": "INSTR-iAn-20261229-RULEGUARD",
+  "instr": "INSTR-iAn-20261230-RULEGUARD",
   "created_by": "audit",
   "ts": "2026-12-30T00:20+08:00",
-  "note": "RULECLOSE-C 复核带出的两处：①iAn 仓没有 rules_gate.sh / sync_ref.py，VERSION.json 升了 v1.71 但本仓无闸可自查漂移，本次靠借 520pro 脚本才验过；②handoff_identity_check.py 仍硬编码查 docs/handoff_latest.md，而该文件已降指针页、真源迁 HANDOVER.md（D-41 八节结构），现靠「更新：」一行侥幸 freshness PASS、identity/fails 恒红。本单两段同批。",
+  "note": "RULECLOSE-C 复核带出的两处：①iAn 仓没有 rules_gate.sh / sync_ref.py，VERSION.json 升了 v1.71 但本仓无闸可自查漂移，本次靠借 520pro 脚本才验过；②handoff_identity_check.py 仍硬编码查 docs/handoff_latest.md，而该文件已降指针页、真源迁 HANDOVER.md（D-41 八节结构），现靠「更新：」一行侥幸 freshness PASS、identity/fails 恒红。 2026-12-30 重派：原单写死「ab172804d2cf1bc7 / 145 行」与「9ced0e654e592182」，而 520pro 已把 rules_gate 改到 aa394677/182 行、sync_ref 改到 dba25fa2，锚点全部过期。新版改为 bring_commit 自报 + 可取回复核，判据不再写死指纹，避免每次上游改动就误红。",
   "assert": {
     "files": [
       "protocol/bin/rules_gate.sh",
       "protocol/bin/sync_ref.py",
-      "verify/handoff_identity_check.py"
+      "verify/handoff_identity_check.py",
+      "docs/交付/DLV-iAn-20261230-RULEGUARD.md"
     ],
-    "all_of": ["R-1", "R-2", "R-3", "R-4", "R-5", "R-6", "R-7"]
+    "all_of": [
+      "R-1",
+      "R-2",
+      "R-3",
+      "R-4",
+      "R-5",
+      "R-6",
+      "R-7",
+      "R-8"
+    ]
   },
   "expect": [
     {
       "id": "R-1",
-      "desc": "protocol/bin/rules_gate.sh 入仓，且与 520pro origin/main 同路径文件逐字节相同（sha256 前缀 ab172804d2cf1bc7，145 行）",
-      "neg": "文件缺失，或被本地化改造导致 sha256 与 520pro 真源不同，则红"
+      "desc": "protocol/bin/rules_gate.sh 入仓，且与 520pro origin/main 上交付单自报的 bring_commit 同路径文件逐字节相同（sha256 以搬时点实算为准，不在判据里写死；搬时点参考值 aa3946770a90fd28 / 182 行）",
+      "neg": "文件缺失、被本地化改造，或交付单未给 bring_commit / 给的 commit 在 520pro origin/main 祖先链上不存在，则红"
     },
     {
       "id": "R-2",
-      "desc": "protocol/bin/sync_ref.py 入仓，且与 520pro origin/main 同路径文件逐字节相同（sha256 前缀 9ced0e654e592182，220 行）",
-      "neg": "文件缺失或内容被改，则红"
+      "desc": "protocol/bin/sync_ref.py 入仓，且与同一 bring_commit 上同路径文件逐字节相同（搬时点参考值 dba25fa251ab3e31 / 220 行）",
+      "neg": "文件缺失、内容被改，或 bring_commit 对不上，则红"
     },
     {
       "id": "R-3",
-      "desc": "本仓跑 bash protocol/bin/rules_gate.sh --check . → rc=0，输出含 semver=v1.71 与 PASS",
-      "neg": "rc!=0，或仍需借用 520pro 脚本才能跑，则红"
+      "desc": "本仓跑 bash protocol/bin/rules_gate.sh → rc=0，输出含 PASS 且 semver 与本仓 VERSION.json 一致（不写死具体版本号，随真源升版自动跟随）",
+      "neg": "rc!=0，或仍需借用 520pro 脚本才能跑，或判据里写死某一版 semver 导致升版后误红，则红"
     },
     {
       "id": "R-4",
@@ -48,6 +58,11 @@
       "id": "R-7",
       "desc": "改造后不得失去检测力：人工造一份非指针页的旧格式摘要（含错 env_id 或超 7 天的更新日期）→ 脚本仍判 FAIL rc=1；给出该反例命令与输出",
       "neg": "改造后对错误摘要也一律放行（rc=0），则红"
+    },
+    {
+      "id": "R-8",
+      "desc": "交付单 frontmatter 或正文给出 bring_commit（520pro 提交全 sha）+ 两文件 bring_sha256 实算值，且与仓内文件实算逐字相等",
+      "neg": "缺 bring_commit / 缺项实算值 / 与仓内实算不符，则红"
     }
   ]
 }

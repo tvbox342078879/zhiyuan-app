@@ -1,6 +1,9 @@
 # 交付纪律 v1（唯一真源）
 
-rules_version: v1.68
+rules_version: v1.71
+rules_version_note: v1.71（2026-12-29 用户批）：**规则落后态与闸坏态分流——落后不等于闸坏，豁免不等于没人看**——新增 D-26 附八。起因：`rules_fresh.sh` 判「本机规则副本落后于真源」时返 `rc=1`，按 D-26 附三原判据「`rc≠0` 连续 3 次同脚本同日」会被误报成 `GATE_STUCK`（闸自己坏了），而它其实是健康闸在如实报告落后态——两者处置完全不同：落后该拉新，闸坏该修环境。同时 `rc`（0/1/2）与 `enforce`（soft/hard）两层语义此前混在一个字段里，「硬态开工码」无处安放。本版一并收口：① 两层语义分开、`enforce` 不落盘由 `next_anchor.py` 现算、硬态开工码 7（与 6 `BOOT_STALE` 分开）；② `rules_fresh.sh` 豁免 `GATE_STUCK`，改由 `RULES_BEHIND_STUCK` 连续 **5** 条盯（`note` 带 `behind_streak=N`）；③ 豁免的三条兜底（恒 2 由 `SOURCE_UNREACHABLE`、恒误报 1 由 `sync_ref.py --check` 反证、恒 0 由 `BOOT_STALE`/`SOURCE_DRIFT`）；④ `full_*` 是缓存不是真值，`pull_rules` 证拉取完整性、`SOURCE_DRIFT` 证 ref 是否当前真值，两闸必须都跑。同步把 `_gate_log.py` 的 docstring 口径改为「会计两条红即停」。
+rules_version_note: v1.70（2026-12-27 用户批）：**覆盖率闸——每个模块必须有判据，缺一块不许发版**——新增 D-47。起因：诊断中心规划 §8 闸2「coverage = 有判据模块数 / 全部模块数，<100% 不许发版」自 2026-12-16 定稿起一直未实现；ai520 vc28 手机端 12 项自检全绿而电脑侧 4 个判据脚本里 3 个是坏的（基线过期 / 探针编译不过 / 读已删文件直接崩），形成「假绿」。落点选在**交付闸**（`dlv_check`）而非派单闸（`instr_lint`）：规划口径是"<100% 不许发版"，不是"不许派单"；落派单闸会把未覆盖模块的施工全部卡死。同时补两条防冤案：① 模块名与判据文件名对不上时允许 `declared_modules.json` 用对象形式给显式 `criteria`（如 `core` 的判据在 `verify/base01_check.py`、`scan` 的在 `verify/qr_push_check.py`），只写字符串名会被误判为缺失；② 明确覆盖率闸只管"有没有判据"，判据是否跑得动不在本条范围（脚本崩溃/超时/抛异常一律记 FAIL，不得静默，见 D-47.7）。`forward: true`，按 `dlv_id` 的 `YYYYMMDD ≥ 20261228` 判定生效。
+rules_version_note: v1.69（2026-12-26 用户批）：**结论取证四要素——治「结论无锚」模式**——新增 D-46（FT-520-20261226-D46-CONCLUSION-FOUR，审计 `NOTICE-520-20261226-D46-APPROVED`）；四字段 `source_head`/`commands[]`/`observed_output[]`/`minimal_repro`、12 个红标签与 `forward: true` 全部按批准稿原文入真源，并补明 `forward` 边界按单号日期 `YYYYMMDD` 判定（DLV front-matter 无 `ts` 字段）；判据 `protocol/bin/conclusion_gate.py` 原样迁 hub，不得改字段名与红标签口径。
 rules_version_note: v1.68（2026-12-24 用户批）：**规则分发退役 keysrv——git 是唯一分发通道**（FT-20261224-03）——D-26 附四加 v1.68 修订块：① 规则分发只走 git 真源（现为 520pro），keysrv 的 `manifest` 与 `action=rules` 降为历史只读；② 许可（`halt`/`whoami`/`task`/`verify`）仍留云端，与规则版本解耦。起因：P8 翻向后全文真源已在 520pro，而 keysrv 实测 manifest 无鉴权可读、报 v1.65（落后两版）、blob 仅为 author 分片指纹、本机 ADMIN_TOKEN 已 403、store.json 样例 v1.55 与线上 v1.65 本就脱节——规则强控名存实亡。同步改 D-41.6②「不一致先 `pull_rules`」为「按 `rules_gate` 自证修复，`pull_rules` 降历史兜底」。
 rules_version_note: v1.67（2026-12-20）：**编号空间隔离——规则号与决策号不得互占**——新增 D-45。起因：12-18 写的三条决策记录编号 D-41/D-42/D-43，与 12-20 新编的规则 D-42/D-43/D-44 直接撞车；`NOTICE-iAn-20261218-108109-REPLY.md` 里「已记 D-43」指决策（派单编号全局唯一），而规则 D-43 是「交付单闸的判定面」，同号两义，`trace.py verify` 按 id 匹配时把规则号当决策号校验、连报缺字段。根因＝规则与决策长期共用 `D-` 前缀，新增一方时无人核对另一方是否已占号。
 rules_version_note: v1.66（2026-12-20）：**闸本身也要被审**——新增三条。D-42 摘要四件（吸收 CI-024）：交接摘要只写 `fails/unknowns/verdict + env/snap/host`，红项名一律指机检产物 `fail_items`、不在摘要复述，生成器自动带三字段禁人手补，末尾声明「本机真值跨机不可比」；起因=520 handoff 列了两条红项名，审计机同仓同 commit 实跑零交集，接手者被引向幻影待办。D-43 交付单闸的判定面：`DLV` 纳入白名单、front-matter 解析须归一引号与行内注释（`project: "520"` ≡ `520`）、卡点段认【待拍板】与拉令认单头 `instr_sha+commit`（过渡口径，下批收紧）、身份自洽在审计侧（在册名 audit）豁免、D-41 两档自本版起真执行；起因=拿真实 DLV 单撞闸，BLOCK 4 项无一是单的问题，闸恒红被当噪音（KI-003）。D-44 闸健康度：恒红检测（≥90% 样本都报即报警）、抽样须跨全历史（取最近 N 张＝恒绿）、新机检必须附反向样本自证、降 warn 须写明原因与复查期限；起因=一天三撞同形态（dlv_check 恒红 / D-41 不可达 / CI-006 只 warn 不 BLOCK），恒红与恒绿同样等于没闸（KI-008）。
@@ -329,7 +332,7 @@ python3 protocol/bin/receipt_gate.py --project <iAn|520> --repo <施工仓> --hu
 1. **留痕**：每次闸跑完（不论 rc）调一句 `python3 protocol/bin/_gate_log.py <条号> <脚本名> <rc>`，append 到 `protocol/gates/runlog.jsonl`；`rules_gate.sh`、`copy_norm.py` 已接，其余闸由各施工方在自己工单里接（D-28 入口）。
 2. **读账**：`rules_audit.py` 的活性 = `max(红码数, runlog 跑过次数)`；不再拿「脚本名出现在 commit message」当活性（那只能证明文件被写过，证明不了闸被执行）。
 
-**判据**：`GATE_LOG` 行必须有 `ts/rule/gate/rc` 四字段；`rc≠0` 连续 3 次同脚本同日 → 报 `GATE_STUCK`（闸恒红，可能环境坏或判据写死）。**禁 `LOG_AS_PROOF`**：留痕只证「跑过」，不证「判对」，判对仍看判据本身。
+**判据**：`GATE_LOG` 行必须有 `ts/rule/gate/rc` 四字段；`rc≠0` 连续 3 次同脚本同日 → 报 `GATE_STUCK`（闸恒红，可能环境坏或判据写死）。**豁免（v1.71）**：`rules_fresh.sh` 不参与 `GATE_STUCK` 判定——它的 `rc=1` 是「本机落后于真源」的落后态，不是闸坏，改由 `RULES_BEHIND_STUCK`（连续 5 条）盯，细则见 D-26 附八。**禁 `LOG_AS_PROOF`**：留痕只证「跑过」，不证「判对」，判对仍看判据本身。
 
 **D-26 附四：钥匙上云，git 只做账本（v1.43，不新增条号）。** 钥匙（哪版算数 / 这单给不给 / 这张签不签 / 停不停）原全放 git：git 分发的是**副本**，clone 一次就有一整套，控制力只剩「事后说你不对」。App 侧之所以能停能推，是因为钥匙在云端（`?action=version`）。生态要同样强控，三样必须上云：
 
@@ -404,6 +407,30 @@ builder 现在能：`fetch/commit/push/dlv/real_device/deliver`；**不能**：`
 
 **能力表必须留痕（v1.47）**：表不会自动箍住人，只有"跑之前调一次"才算生效。故定死：`push`、`deliver` 两个动作**每次**都要调 `capgate.py --action <动作>` 并把输出贴进交付说明；缺则判 `CAP_NOT_ENFORCED`，RV 一律 PARTIAL（与"未贴 runlog"同级）。作者本人在自己仓里跑可免，但对外交付同样要贴。
 **首跑读数（2026-12-10，v1.38）**：35 条 ｜ ACTIVE **1** ｜ INERT **11** ｜ DECORATIVE **23** → **超线，判 `RULES_BLOATED`**。这条读数本身就是结论：**三分之二的规矩只有文字，另外三分之一装上没响过。**
+
+**D-26 附八：规则落后态与闸坏态分流（v1.71，不新增条号）。** 附三的 `GATE_STUCK` 判的是「闸自己坏了」——环境坏、判据写死、脚本跑不通。但 `rules_fresh.sh` 判的是一件完全不同的事：**本机规则副本落后于真源**。它返 `rc=1` 时闸本身是健康的、判断也是对的，只是结论为「该拉新」。把这两件事塞进同一个 `GATE_STUCK`，等于把体检报告当成仪器故障。
+
+**① 两层语义分开。** `rc`（0/1/2）回答「这一跑得出了什么结论」，`enforce`（soft/hard）回答「这个结论要怎么拦」。
+
+| 层 | 取值 | 含义 |
+|---|---|---|
+| `rc` | 0 | FRESH / PASS，一切正常 |
+| `rc` | 1 | BEHIND / FAIL，结论是「落后」，不是「坏」 |
+| `rc` | 2 | CANNOT，无法判定（真源不可达、缺件），**不退化 BEHIND** |
+| `enforce` | `soft` | 只告警，不拦开工 |
+| `enforce` | `hard` | 拦开工，退出码 **7** |
+
+`enforce` **不落盘**，由 `next_anchor.py` 按当时规则版本现算——落盘会与真源漂移，且 `enforce` 是策略不是事实。硬态开工码定为 **7**，与 **6**（`BOOT_STALE`：装了但内容不对）分开：6 是「装错了」，7 是「装的旧了」，处置路径不同。
+
+**② `rules_fresh.sh` 豁免 + `RULES_BEHIND_STUCK`。** 该脚本 `rc=1` 不进 `GATE_STUCK` 计数，改由 `RULES_BEHIND_STUCK` 盯：连续 **5** 条 `rc=1` 才报。为什么是 5 不是 3——`rc=1` 的正常生命周期是「真源已更新、本机尚未拉新」，这个窗口本来就要存在几轮；3 条在正常迭代期就会误报，5 条才说明「确实拉了、拉了很多次仍落后」，那才是真问题。每次记录在 `note` 里带 `behind_streak=N`，审计读 runlog 即可还原当时是否已转 hard。
+
+**③ 豁免不等于没人看。** 三条兜底：
+
+- 恒 `rc=2`（真源长期不可达）→ 由 `SOURCE_UNREACHABLE` 探针盯，不许靠「反正没红」混过去；
+- 恒误报 `rc=1`（其实已同步）→ 由 `sync_ref.py --check` 反证，它直接比字段与重算值；
+- 恒 `rc=0`（闸形同虚设）→ 由 `BOOT_STALE` / `SOURCE_DRIFT` 兜底。
+
+**④ `full_*` 是缓存不是真值。** `RULES.ref.json` 的 `full_sha256` / `full_sha1` / `full_bytes` 记的是「上次已知良好状态」，用于判「自上次以来正文有没有被动过」，**不是**「当前真源长什么样」——当前真值只能实时算。分工：`pull_rules` 证**拉取完整性**（下发的字节到没到），`SOURCE_DRIFT` 证 **ref 是否当前真值**（实时对真源），**两闸必须都跑**，缺一不可。
 
 ### D-27 记忆不构成证据（认知同源）
 
@@ -1036,6 +1063,8 @@ D-36 管的是「第三次收自证权」；本条更早——**第二次就必�
 
 **D-41.4 同窗口更新。** 交付时 `HANDOVER.md` 的第 ① ② ⑧ 三节必须与 DLV 在**同一动作窗口**更新（承 D-40.7）；DLV 中出现「已修/已填坑/已整改」字样时，KI 台账当次必须新增或改状态一条，否则 `dlv_check` 报 `KI_UNLOGGED`。
 
+**D-41.4 附：多单跨日的交接记录（FT-520-20261230-HANDOVER-MULTI）。** `HANDOVER.md` 第 ② 节的「交接时间」允许**滚动追加多条**，格式 `交接时间：YYYY-MM-DD`，一条一行，按时间正序排列，每轮交付追加一条，不覆盖历史。`dlv_check` 判定改为：① 取 `HANDOVER` 中**全部**「交接时间」匹配项；② 只要存在任一条与 DLV 交付日相差 ≤1 天，即判同窗口通过；③ 一条都对不上才报 `HANDOVER_NOT_UPDATED`；④ `STALE_HANDOVER`（D-41.5 超 7 天红）仍按**最新一条**计算。同时明确：`HANDOVER` 只保留最近 10 条交接记录，超出时由施工方人工归档到 `docs/HANDOVER-ARCHIVE.md`，不得无界增长。判据 `verify/handover_multi_check.py`（HM-1~HM-4 正反）。
+
 **D-41.5 时效两档。** 交接时间超 3 天未更新 → 看板标 `STALE`（黄标，不阻工）；超 7 天 → `dlv_check` 报 `STALE_HANDOVER` 红。看板与巡查据此判断该仓是否在裸奔。
 
 **D-41.6 开机自检三件（治"新环境规则失效"）。** 新机、新会话、换设备开工前必须跑完三条，任一条不过即 BLOCK 并如实报缺件名，不许以"应该没问题"开工：
@@ -1122,3 +1151,54 @@ fails=N/unknowns=M/verdict=V  env=<ENV_ID>  snap=<快照ts>  host=<机器标识>
 **D-45.4 撞号不得靠改历史单据解决。** 已发出的 INSTR / NOTICE / DLV 里对编号的字面引用一律不改——改历史等于篡改记录。改名方在自己的记录里留 `former_id` 字段供追溯（如 `DEC-20261218-01` 的 `former_id: D-42`），旧号在历史单据里的含义由该字段锚定。
 
 **配套机检（v1.67 起）**：`protocol/bin/trace.py` —— `cmd_decide` 正则为 `^(D|DEC)-\d{8}-\d{2}$`；`verify` 第 4b 段校验账本内编号格式。
+
+## D-46 结论取证四要素：治「结论无锚」模式（v1.69 新增，FT-520-20261226-D46-CONCLUSION-FOUR）
+
+**起因**：同型「结论无锚」反复出现——① 审计侧「只看 600 字符就断言 `repo_map.json` 没有 ai520」，实查 `:38-44` 一直有；② 520 按本地过期 `origin/main=4a7e8f0` 判「P1 未落笔、FT 票 PENDING」，实为 `fb97ca6` 已落；③ 520 提出四要素要求却从未把四字段写成规则条款，审计侧无从落闸。结论必须指回观察面，禁止凭记忆或截断取证下断言（比照 B-06 / B-18 / 判定真源 §4）。
+
+**D-46.1 适用范围。** 凡给出「判定 / 复核 / 诊断 / 审计结论」的正式单据（`NOTICE` / `DLV` / `RPT` 判定段 / `RV` / `RCA` / `CAP`）与聊天定性结论，须带齐四要素；纯派单 `INSTR`、规则提案 `FT` 票出稿（本票自身）、已声明 `UNKNOWN` 且给客观不可测理由的条目按 D-46.5 处理。**本条与 §八.2 派工四要素（批次号/前提取证/出口判据/目录白名单）是两个命名空间，不得互指或互相替代**（比照 D-45 编号空间隔离）。`forward: true`：只约束生效后的新结论，不追溯历史单；**D-46.1 的 `forward` 边界：以单据编号中的日期（`YYYYMMDD`）判定，早于 D-46 生效日的单据不适用本条**（DLV front-matter 无 `ts` 字段）。
+
+**D-46.2 四字段定义（字段名固定，禁同义改写）。**
+
+| 字段 | 人话说明 | 硬要求 |
+|---|---|---|
+| `source_head` | 结论当时看的是哪个提交 | 每个依据仓的 `ref:sha` 或裸 sha，7~40 位十六进制；多仓逗号/分号分隔；与结论发布时 HEAD 不符即 `STALE_HEAD`（观察面过期） |
+| `commands[]` | 实际跑过什么命令 | 非空数组，逐条命令原文含必要参数与路径；禁「略 / TODO / ... / <...>」占位符 |
+| `observed_output[]` | 命令真实吐出什么 | 非空数组，与 `commands[]` **逐条等长**，含 rc 或关键数值/原文；自述、记忆、他人转述不算输出 |
+| `minimal_repro` | 别人怎么最少步骤复现这个结论 | ≥8 字，写清前提、输入、预期红/绿与判据落点；用于回答「孤例还是模式」（B-15） |
+
+载体择一且唯一：front-matter、单个 ` ```conclusion ` JSON 块、或整体 JSON 对象；同时出现两种载体判 `AMBIGUOUS_CARRIER`。
+
+**D-46.3 三态诚实（与 B-02 / 判定真源 §4 对齐）。** 命令报错、超时、无输出、被拦截、远端不可达一律记 `UNKNOWN` 并附尝试命令与原始输出；**「没查到」≠「没有」**，禁止用「大体 / 基本可用 / 应该没问题 / 差不多 / 大概率」等模糊词替代定性，除非同文声明 `UNKNOWN`。声明 `UNKNOWN` 而 `commands[]` 为空判 `UNKNOWN_WITHOUT_PROOF`。
+
+**D-46.4 判据落点。** `protocol/bin/conclusion_gate.py`（520pro 已落可执行附件，自证 16/16 正反例 GREEN）：`0` 全绿 / `1` 有红 / `2` 输入不足无法判定；红标签 `MISSING_SOURCE_HEAD` / `BAD_SOURCE_HEAD` / `STALE_HEAD` / `MISSING_COMMANDS` / `MISSING_OBSERVED_OUTPUT` / `PAIR_MISMATCH` / `PLACEHOLDER` / `MISSING_MINIMAL_REPRO` / `VAGUE_CLAIM` / `UNKNOWN_WITHOUT_PROOF` / `AMBIGUOUS_CARRIER` / `NO_CARRIER`。审计侧落闸时按本脚本原样迁 hub 并接 `audit/accept.sh` ① 单格式之后、② 事实核验之前，以及判定/复核类 `NOTICE`；**不得自行改字段名与红标签口径**（M6：不在副本打补丁）。
+
+**D-46.5 收单与判定分离。** 比照 v1.59「收单与判定分离」（D-37 附五）：四要素缺失只冻结「结账 / 判定 PASS」，**绝不冻结收单 / 上报**；单照收照判，缺项判 `FAIL` 或 `UNKNOWN`（客观不可测），禁止以「四要素不全」为由拒收或让施工方停止交付。
+
+**配套机检（v1.69 起）**：`protocol/bin/conclusion_gate.py`（原样迁 hub，两仓 sha256 逐位全等）。
+
+## D-47 覆盖率闸：每个模块必须有判据，缺一块不许发版（v1.70 新增，用户批 2026-12-27）
+
+**D-47.1 适用范围与生效域。** 凡产出 APK 或可执行产物并交付的 `DLV` 单，其业务仓须有 `verify/declared_modules.json`。`forward: true`：以 `dlv_id` 中的日期 `YYYYMMDD ≥ 20261228` 判定适用；早于此日期的单不适用，不追旧账。
+
+**D-47.2 覆盖率定义与判据形态。** `coverage = 有判据模块数 / declared 模块数`。判据"存在"的四种形态：`rule/criteria/<模块>.json`、`verify/criteria/<模块>.json`、`rule/<模块>.json`、`verify/<模块>*_check.py`。`coverage < 100%` 即 `BLOCK`，不得发版。
+
+**D-47.3 显式映射（防冤案，必读）。** 模块名与判据文件名对不上时，`declared_modules.json` 的 `modules` 可用对象形式显式给出判据路径：
+
+```json
+{"modules": ["app", "geo",
+  {"name": "scan", "criteria": ["verify/qr_push_check.py"]},
+  {"name": "core", "criteria": ["verify/base01_check.py"]}]}
+```
+
+给了 `criteria` 就**只按它判**，不再按命名猜。不给映射而只写字符串名 → 按缺失处理。实测 ai520 的 `scan` 判据在 `qr_push_check.py`、`core` 判据在 `base01_check.py`，只写名字必被判缺——**这是误伤，不是真缺**，故设此款。
+
+**D-47.4 下降即拒。** 与 `verify/coverage_history.json` 末条比，覆盖率下降即 `BLOCK`（比照规划 §8「较上版下降 → 拒」）。
+
+**D-47.5 declared 的归属权。** `declared_modules.json` 由施工方填初稿、**审计侧核定**。审计侧抽查发现漏声明的（例如把某个模块整个不列），按缺失记，不得以"少声明"凑满 100%。这条是本闸的命门：declared 若由施工方自填自认，闸即为纸。
+
+**D-47.6 落点与核不了的处理。** 本条落**交付闸** `dlv_check`，不落派单闸 `instr_lint`（理由见 v1.70 note）。缺 `declared_modules.json`、JSON 不可解析、业务仓不可达 → 记 `UNKNOWN` 并 `warn`，**不许当绿**；机检自身跑不动记 `D47_CHECK_ERROR` 并 `BLOCK`。红标签：`D47_COVERAGE` / `D47_REGRESS` / `D47_CHECK_ERROR`。
+
+**D-47.7 与判据健康严格分离。** 覆盖率闸只回答"有没有判据"，**不回答"判据跑不跑得动"**。判据脚本崩溃、超时、抛异常一律记 `FAIL`/`ERROR`，不得静默跳过、不得算 `PASS` 或 `SKIP`（与 D-24 三态诚实一致）。**覆盖率 100% 而判据全坏属"假绿"，比没有覆盖更危险**——ai520 vc28 即为此例：覆盖率 9/9=100%，而 `diag_m1` 4/5、`diag_m2` 8/13、`diag_m3`/`diag_m45` 直接崩。判据自身的健康由各仓的 `instrument_selfcheck`（逐个跑所有判据脚本、崩溃记 FAIL）承担，两条闸须同时存在。
+
+**D-47.8 派单侧的既有约束不变。** 派单侧仍由 D-40（判据随单交付）约束"本单碰到的模块必须带判据"，与本条并行不替代：D-40 管"单"，D-47 管"版"。

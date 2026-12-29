@@ -4,6 +4,8 @@
 > 配套 `KNOWN_ISSUES.md`（坑台账）：本单第②节指 OPEN 项，逐条根因与防复发判据在坑台账里。
 > 落点：`INSTR-iAn-20261216-087` §3②（blob `78c744033849744096177a0ca49e2068fb69e9b7`）；旧 `HANDOFF.md` 保留，首行指到本文件。
 
+> 交接唯一真源：本文件（2026-12-29 起）；`docs/handoff_latest.md` 已降为指针页，仅留历史指针不再维护。
+
 ---
 
 ## ① 当前状态
@@ -41,7 +43,7 @@
 | `docs/项目地图.md` / `docs/真源登记表.md` | 关键文件行号指针 / 真源唯一登记表 |
 | `verify/` | 机检脚本集：`judge.py` / `core8_sync_check.py` / `landing_guard.py` / `release_check.py` / `eventlog_recent_check.py` / `landing_gate_prepush.sh` |
 | `boot/judge/hooks/commit-msg` | 提交闸（四字段 Verify/Lesson/Next/Reuse + hook⑥ `--dlv-file` 传参） |
-| `protocol/` | 交付规则副本（v1.68）与闸脚本 |
+| `protocol/` | 规则全文（v1.71，144218 B / 9ae8cd72）与闸脚本；`RULES.ref.json` 记 full_* 与 pointer_* 两套指纹 |
 | `KNOWN_ISSUES.md` / `HANDOVER.md` | D-41 两档：坑台账 / 交接单（本文件） |
 | `HANDOFF.md` | 旧交接真源（停 2026-12-05，首行指向本文件） |
 

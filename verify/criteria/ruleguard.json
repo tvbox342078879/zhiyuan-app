@@ -1,0 +1,53 @@
+{
+  "id": "RULEGUARD",
+  "issue": "ian_missing_rules_gate_and_stale_handoff_checker",
+  "instr": "INSTR-iAn-20261229-RULEGUARD",
+  "created_by": "audit",
+  "ts": "2026-12-30T00:20+08:00",
+  "note": "RULECLOSE-C 复核带出的两处：①iAn 仓没有 rules_gate.sh / sync_ref.py，VERSION.json 升了 v1.71 但本仓无闸可自查漂移，本次靠借 520pro 脚本才验过；②handoff_identity_check.py 仍硬编码查 docs/handoff_latest.md，而该文件已降指针页、真源迁 HANDOVER.md（D-41 八节结构），现靠「更新：」一行侥幸 freshness PASS、identity/fails 恒红。本单两段同批。",
+  "assert": {
+    "files": [
+      "protocol/bin/rules_gate.sh",
+      "protocol/bin/sync_ref.py",
+      "verify/handoff_identity_check.py"
+    ],
+    "all_of": ["R-1", "R-2", "R-3", "R-4", "R-5", "R-6", "R-7"]
+  },
+  "expect": [
+    {
+      "id": "R-1",
+      "desc": "protocol/bin/rules_gate.sh 入仓，且与 520pro origin/main 同路径文件逐字节相同（sha256 前缀 ab172804d2cf1bc7，145 行）",
+      "neg": "文件缺失，或被本地化改造导致 sha256 与 520pro 真源不同，则红"
+    },
+    {
+      "id": "R-2",
+      "desc": "protocol/bin/sync_ref.py 入仓，且与 520pro origin/main 同路径文件逐字节相同（sha256 前缀 9ced0e654e592182，220 行）",
+      "neg": "文件缺失或内容被改，则红"
+    },
+    {
+      "id": "R-3",
+      "desc": "本仓跑 bash protocol/bin/rules_gate.sh --check . → rc=0，输出含 semver=v1.71 与 PASS",
+      "neg": "rc!=0，或仍需借用 520pro 脚本才能跑，则红"
+    },
+    {
+      "id": "R-4",
+      "desc": "本仓跑 python3 protocol/bin/sync_ref.py --check → rc=0 REF_OK；且 --write 在副本仓被明确禁用或加护栏（写前校验来源是真源仓），不会把副本 sha 误写成真源指纹",
+      "neg": "--check 不可用，或 --write 在 iAn 副本仓可直接执行且无来源校验，则红"
+    },
+    {
+      "id": "R-5",
+      "desc": "verify/handoff_identity_check.py 对当前 docs/handoff_latest.md（5 行指针页）→ 打印 SKIP 类说明并 rc=0，不再输出 identity/fails 恒红",
+      "neg": "对指针页仍 rc=1 或仍打印两项 FAIL，则红"
+    },
+    {
+      "id": "R-6",
+      "desc": "同一脚本对 HANDOVER.md（D-41 八节结构）可判：identity 取「## ①」段内的 env_id，freshness 取「## ⑧ 交接时间」或全文「交接时间：YYYY-MM-DD」，fails 项因该格式无 fails=N 判「不适用」而非 FAIL；整脚本 rc=0",
+      "neg": "查 HANDOVER.md 仍 rc!=0，或把无 fails 字段判成 FAIL，则红"
+    },
+    {
+      "id": "R-7",
+      "desc": "改造后不得失去检测力：人工造一份非指针页的旧格式摘要（含错 env_id 或超 7 天的更新日期）→ 脚本仍判 FAIL rc=1；给出该反例命令与输出",
+      "neg": "改造后对错误摘要也一律放行（rc=0），则红"
+    }
+  ]
+}

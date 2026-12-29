@@ -8,12 +8,12 @@
 
 ## ① 当前状态
 
-**一句话**：iAn 主线在收 `NOTICE-iAn-20261224-OVD` 四条逾期令；120/121 已补反证 DLV，087 双档本批落地，090 前置实物缺失待审计侧投递。
+**一句话**：iAn 已收口 OVD 四令与 090/CLOUD-WITNESS；`boot/` 已退役（T3-B0），规则副本已收口 v1.71 全文 + 验真器（T3-B，`64182ea`），主线转入等审侧裁定 T3B-5 指针页元数据头与不变量。
 
 - 身份认领真源：`ENV_ID.json` → `env_id=zhiyuan-app-main`，role=i安 模型（施工）· 知源 Android 客户端，版本 `v0.2.66`，repo `tvbox342078879/zhiyuan-app`，branch `main`；开工首条须贴 `pwd -P` + git 顶目录 + HEAD + `ENV_ID.json` 三锚，env_id 不含 `zhiyuan-app` 即判身份错位停手。
 - 施工前基线：`main = b5b903a`（`docs(iAn): 补 120/121 反证交付单`）；本批交付 commit 见 `docs/交付/DLV-iAn-20261224-087.md` 单头与 `git rev-parse HEAD`。
 - 令道：`hub` 真源 `delivery-hub`（`inbox/iAn/` 派单正本），本仓 `docs/入单/` 为只读收单副本；交付落 `docs/交付/`，DLV 编号沿用原令号。
-- 规则副本：`protocol/DELIVERY-RULES.md` / `RULES.ref.json` / `VERSION.json` 已同步 v1.68（`a6061ec6` / sha256 `50775f93` / 130601B），回执 `DLV-iAn-20261224-RULES-168.md`。
+- 规则副本：`protocol/DELIVERY-RULES.md` / `RULES.ref.json` 已同步 v1.71（`9ae8cd72` / 144218 字节），配 `protocol/bin/pull_rules.sh` 验真器与 `verify/tests/test_rules_copies.py` fixture，回执 `DLV-iAn-20261229-T3B.md`（commit `64182ea`）。
 - 工作区：仓根即施工目录，用 `pwd -P` 确认，不写死绝对路径；既有未提交业务改动（LicenseManager.kt / DiagCenter.kt / MainActivity.kt / delivery_debt.json）非本批，不夹带。
 
 ## ② 未填坑（OPEN 项）
@@ -89,6 +89,6 @@ bash pkg.sh
 
 ## ⑧ 交接时间
 
-交接时间：2026-12-24
+交接时间：2026-12-29
 
 下次交付若超过 2026-12-31 未更新本单，看板标 `STALE`；超 2027-01-01 则 `dlv_check` 报 `STALE_HANDOVER` 红（D-41.5）。

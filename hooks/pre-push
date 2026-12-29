@@ -10,8 +10,9 @@
 # ★ 铁律（INSTR-104 §1.1）：本钩子只做校验，绝不执行任何 git push，也绝不调会执行 git push 的脚本
 #   （投影/安装类脚本内部若 push 会再触发 pre-push → 无限递归，实测卡死 2min+）。
 #   闸3 直接调 verify/landing_gate_full.py（审计统一版，纯 git show/merge-base 只读）。
-# ★ 装法：bash boot/judge/install.sh 装到 <仓根>/.git/hooks/pre-push；本文件即版本化真源，
-#   换机 pull 后跑 install.sh 即得（INSTR-105 §2③ 要求钩子随仓分发，不只装不入库的 .git/hooks）。
+# ★ 装法（T3B0 后留存正门）：由 520pro/install.sh 安装用户级钩子（本仓 boot/ 已退役，勿再装 boot）；
+#   本文件即版本化真源，换机 pull 后按 520pro/install.sh 重装即得（INSTR-105 §2③）。
+#   本仓 pre-push 只做离线自检（三闸纯 git 只读），不调任何装机器。
 set -uo pipefail
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
 cd "$ROOT" || exit 1

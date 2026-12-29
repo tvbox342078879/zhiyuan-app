@@ -56,7 +56,7 @@ priority: P2
 - 生成方式：同样走 T3-A 生成器（`--mode pointer`），不手写。
 - **只动这 4 个 `.md`**；同目录的 `README-先读这个.md`、`claim_count_check.py`、`copy_consistency_check.py`、`selfcheck_paths.py`、`判定真源-粘贴版.txt` 等**一律不动**（它们是工具箱与说明，不是副本）。
 
-## 三 判据
+## 三 验收
 
 | # | 查什么 | 期望 |
 |---|---|---|
@@ -76,6 +76,12 @@ for p in ['protocol/DELIVERY-RULES.md','docs/core-8.md','docs/施工纪律.md',
     h = sha256(open(p,'rb').read())[:12]
     assert h not in BANNED, f'{p} 回落到旧副本（{h}）'
 ```
+
+## 三·五 收到自证（开工第一条先做）
+
+1. 先贴本单 blob：`git hash-object docs/入单/INSTR-iAn-20261229-T3B.md`，与审计侧投放值比对，对不上停下问。
+2. 贴 `git rev-parse HEAD` + `origin/main`，确认 T3-A 与 T3-B0 都已在本仓 main 上（`git log --oneline origin/main | grep -E 'T3A|T3B0'`）。
+3. 贴 T3-A 生成器的 `--help` 或一次 dry 产物 sha，证明生成器可用（不是手抄）。
 
 ## 四 不做的事
 

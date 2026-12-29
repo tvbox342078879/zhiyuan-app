@@ -1,0 +1,25 @@
+{
+  "id": "RULECLOSE",
+  "issue": "ian_stale_version_json_and_dual_handoff_source",
+  "instr": "INSTR-iAn-20261229-RULECLOSE-C",
+  "created_by": "audit",
+  "ts": "2026-12-29T23:55+08:00",
+  "note": "iAn 三处存量不一致（均早于 T3-B，非 T3-B 造成）：① protocol/VERSION.json 停在 v1.68 / rules_blob=a6061ec6，而正文与 RULES.ref.json 已 v1.71，跑 rules_gate 会 VERSION_DRIFT + VERSION_STALE 双红；② HANDOVER.md:44 文件地图仍写「交付规则副本（v1.68）」；③ docs/handoff_latest.md 自称唯一真源但停在 2026-12-12，与 HANDOVER.md 形成双真源。VERSION.json 必须走 --write，不许手改。",
+  "assert": {
+    "files": [
+      "protocol/VERSION.json",
+      "HANDOVER.md",
+      "docs/handoff_latest.md"
+    ],
+    "all_of": ["C-1", "C-2", "C-3", "C-4", "C-5", "C-6", "C-7"]
+  },
+  "expect": [
+    {"id": "C-1", "desc": "bash protocol/bin/rules_gate.sh 在 iAn 本仓 rc=0，输出含 semver=v1.71", "neg": "仍报 VERSION_DRIFT 或 VERSION_STALE，则红"},
+    {"id": "C-2", "desc": "protocol/VERSION.json 的 semver=v1.71、rules_blob=f76fb282e2237df464d2478526cc5867f6e28ac0", "neg": "semver 仍 v1.68 或 blob 仍旧值，则红"},
+    {"id": "C-3", "desc": "protocol/DELIVERY-RULES.md 的 sha256 仍为 9ae8cd72…5342（证明正文一字未动）", "neg": "正文被改，则红"},
+    {"id": "C-4", "desc": "grep -n \"v1.68\" HANDOVER.md → 0 命中", "neg": "仍写着 v1.68，则红"},
+    {"id": "C-5", "desc": "「唯一真源」表述只剩 HANDOVER.md 一处；docs/handoff_latest.md 首行指向 HANDOVER.md", "neg": "两个文件仍各自自称唯一真源，则红"},
+    {"id": "C-6", "desc": "verify/handoff_identity_check.py 的 freshness 不再 FAIL，或明确打印已降指针页", "neg": "freshness 仍 FAIL 且无说明，则红"},
+    {"id": "C-7", "desc": "git diff --stat 只涉及 protocol/VERSION.json、HANDOVER.md、docs/handoff_latest.md 三个文件", "neg": "越界改了别的文件，则红"}
+  ]
+}

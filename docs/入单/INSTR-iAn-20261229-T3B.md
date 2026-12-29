@@ -1,3 +1,20 @@
+---
+type: INSTR
+project: iAn
+instr_id: INSTR-iAn-20261229-T3B
+actor: audit
+to: iAn
+repo: zhiyuan-app
+branch: origin/main
+modules: t3b
+ts: 2026-12-29T17:10+08:00
+ddl: 2027-01-09 18:00
+rules_version: v1.71
+status: READY
+batch: T3
+priority: P2
+---
+
 # INSTR-iAn-20261229-T3B · 规则副本收口（5 处）· 全文保留但必须可验
 
 发出：2026-12-29（审计）｜type: hard｜依据：T3 副本治理·阶段 B｜**前置：T3-A 生成器已交付验收 + T3-B0 已收口**
@@ -70,7 +87,7 @@ for p in ['protocol/DELIVERY-RULES.md','docs/core-8.md','docs/施工纪律.md',
 
 ## 五 交付
 
-三件：① 代码提交（全文 + `RULES.ref.json` + 验真器 + fixture + 4 处指针页）② 交付单 `docs/交付/DLV-iAn-20261229-T3B.md` ③ T3B-1~7 真实 rc 原文。回传审计侧。
+交付=推仓三件：① 代码提交（全文 + `RULES.ref.json` + 验真器 + fixture + 4 处指针页）② 交付单 `docs/交付/DLV-iAn-20261229-T3B.md` ③ T3B-1~7 真实 rc 原文。回传审计侧。
 
 ## 六 前置未满足时怎么办
 
